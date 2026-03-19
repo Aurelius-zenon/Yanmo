@@ -1,0 +1,17 @@
+<h2>薄弱章节</h2>
+{% if weak_chapters %}
+<ul class="weak-list">
+  {% for w in weak_chapters %}
+  <li class="weak-item" style="--rate: {{ (w.error_rate * 100) | int }}%">
+    <span class="weak-subject">{{ w.subject }}</span>
+    <span class="weak-chapter">{{ w.chapter }}</span>
+    <span class="weak-bar"><span class="weak-fill"></span></span>
+    <span class="weak-rate {% if w.error_rate > 0.5 %}rate-high{% elif w.error_rate > 0.2 %}rate-mid{% endif %}">
+      {{ (w.error_rate * 100) | int }}%
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">暂无薄弱章节数据</p>
+{% endif %}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>错题追踪 · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker" class="active">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review">复习</a>
+</nav>
+<main>
+  <section class="card">
+    <h2>记录错题</h2>
+    <form hx-post="/htmx/error" hx-target="#weak-section" hx-swap="outerHTML">
+      <select name="card_id" required>
+        <option value="">选择卡片…</option>
+        {% for c in cards %}
+        <option value="{{ c.id }}">[{{ c.chapter }}] {{ c.front[:60] }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="note" placeholder="备注（可选）">
+      <label>错因类型
+        <select name="error_type">
+          <option value="">未分类</option>
+          <option value="calculation">计算错误（粗心）</option>
+          <option value="concept">概念理解错误</option>
+          <option value="method">方法选择错误</option>
+          <option value="reading">审题错误</option>
+        </select>
+      </label>
+      <button type="submit" class="btn-error">标记错题</button>
+    </form>
+  </section>
+
+  <!-- Error type stats -->
+  {% if type_stats %}
+  <section class="card">
+    <h2>错因分布</h2>
+    <div class="stat-bars">
+      {% for s in type_stats %}
+      <a href="/tracker/type/{{ s.error_type }}" class="stat-bar-row">
+        <span class="error-type error-type-{{ s.error_type }}">
+          {{ type_labels.get(s.error_type, s.error_type) }}
+        </span>
+        <span class="stat-bar"><span class="stat-fill" style="width: {{ (s.count / type_stats[0].count * 100) | int }}%"></span></span>
+        <span class="stat-count">{{ s.count }} 次</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Chapter error stats (drill-down) -->
+  {% if chapter_stats %}
+  <section class="card">
+    <h2>按章节归集</h2>
+    <div class="chapter-error-list">
+      {% for s in chapter_stats[:10] %}
+      <a href="/tracker/chapter/{{ s.chapter }}" class="chapter-error-item">
+        <span class="chapter-name">{{ s.subject }} / {{ s.chapter }}</span>
+        <span class="badge-warn">{{ s.error_count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section id="weak-section" class="card">
+    {% include "partials/weak_chapters.html" %}
+  </section>
+
+  <section class="card">
+    <h2>错题记录</h2>
+    {% if error_logs %}
+    <ul class="error-list">
+      {% for e in error_logs[:20] %}
+      <li>
+        <span class="card-id">卡片 #{{ e.card_id }}</span>
+        {% if e.error_type %}<span class="error-type error-type-{{ e.error_type }}">{{ type_labels.get(e.error_type, e.error_type) }}</span>{% endif %}
+        <span class="note">{{ e.note or "—" }}</span>
+        <span class="meta">{{ e.reviewed_at[:10] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">暂无错题记录</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

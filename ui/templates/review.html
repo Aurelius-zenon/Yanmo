@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>复习 · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="zen-body">
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review" class="active">复习</a>
+</nav>
+<main class="zen-main">
+  <div id="review-area">
+    {% include "partials/review_card.html" %}
+  </div>
+</main>
+<script>
+// Track time spent on each card
+let cardStartTime = Date.now();
+document.body.addEventListener('htmx:beforeRequest', function() {
+  const el = document.querySelector('[name="elapsed_ms"]');
+  if (el) el.value = Date.now() - cardStartTime;
+});
+document.body.addEventListener('htmx:afterSwap', function() {
+  cardStartTime = Date.now();
+});
+</script>
+</body>
+</html>

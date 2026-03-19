@@ -1,0 +1,16 @@
+<form hx-post="/htmx/reader/create-card" hx-target="#card-form-result" hx-swap="innerHTML">
+  <input type="hidden" name="source_id" value="{{ source.id }}">
+  <input type="hidden" name="page_number" value="{{ page }}">
+  <input type="hidden" name="ann_id" id="form-ann-id" value="0">
+  <label>章节
+    <input type="text" name="chapter" value="未分类">
+  </label>
+  <label>正面（问题）
+    <textarea name="front" rows="2" id="form-front"></textarea>
+  </label>
+  <label>背面（答案）
+    <textarea name="back" rows="3" id="form-back"></textarea>
+  </label>
+  <button type="submit" class="btn-primary btn-small">创建卡片</button>
+</form>
+<div id="card-form-result"></div>

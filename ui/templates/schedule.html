@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>复习日程 · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule" class="active">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review">复习</a>
+</nav>
+<main>
+  <section class="card">
+    <h2>今日到期 <span class="badge-warn">{{ today_count }}</span></h2>
+    {% if today %}
+    <ul class="schedule-list">
+      {% for r in today %}
+      <li class="schedule-item">
+        <span class="schedule-chapter">{{ r.chapter }}</span>
+        <span class="schedule-front">{{ r.front[:80] }}</span>
+        <span class="meta">{{ r.source_title }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <a href="/review" class="btn-primary">开始复习</a>
+    {% else %}
+    <p class="empty">今日无到期卡片</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>本周到期 <span class="badge-neutral">{{ week_count }}</span></h2>
+    {% if week %}
+    <ul class="schedule-list">
+      {% for r in week %}
+      <li class="schedule-item">
+        <span class="schedule-chapter">{{ r.chapter }}</span>
+        <span class="schedule-front">{{ r.front[:80] }}</span>
+        <span class="meta">{{ r.scheduled_at[:10] }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">本周无更多到期卡片</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

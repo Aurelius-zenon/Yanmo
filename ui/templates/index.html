@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>考研学习工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review">复习</a>
+</nav>
+
+<main>
+  <!-- Exam countdown -->
+  <section class="card">
+    <div class="countdown-row">
+      <div id="countdown-display">
+        {% include "partials/countdown.html" %}
+      </div>
+      <form hx-post="/htmx/exam-date" hx-target="#countdown-display" class="exam-form">
+        <label>考试日期
+          <input type="date" name="exam_date" value="{{ plan.exam_date or '' }}">
+        </label>
+        <button type="submit" class="btn-small btn-primary">设置</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>今日计划 · {{ plan.date }}</h2>
+    {% if plan.sprint_mode %}<p class="sprint-banner">冲刺模式：聚焦薄弱点，跳过已掌握内容</p>{% endif %}
+    {% if plan.is_done %}
+    <div class="review-zero">
+      <span class="done-check">✓</span> 今日复习已完成
+    </div>
+    {% else %}
+    <p class="meta">今日复习 Mix：<span class="badge-warn">{{ plan.mix_count }}</span> 张卡片</p>
+    <a href="/review" class="btn-primary">开始复习</a>
+    {% endif %}
+    <ul class="session-list">
+      {% for s in plan.suggested_sessions %}
+      <li class="session session-{{ s.type }}">
+        {{ s.label }}
+        {% if s.duration_min %}<span class="duration">~{{ s.duration_min }}分钟</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>已导入资料</h2>
+    {% if sources %}
+    <table>
+      <thead><tr><th>标题</th><th>学科</th><th>页数</th><th>导入时间</th></tr></thead>
+      <tbody>
+      {% for s in sources %}
+      <tr>
+        <td><a href="/reader/{{ s.id }}">{{ s.title }}</a></td>
+        <td>{{ s.subject }}</td>
+        <td>{{ s.page_count }}</td>
+        <td>{{ s.imported_at[:10] }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">暂无资料，<a href="/import">去导入</a></p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

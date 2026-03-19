@@ -1,0 +1,523 @@
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Generator
+
+from core.models import (
+    Annotation, Card, ErrorLog, Review, Source, Space, WeakChapter, DEFAULT_SPACE,
+)
+
+DB_PATH = Path("data/study.db")
+
+
+def get_connection() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+@contextmanager
+def transaction() -> Generator[sqlite3.Connection, None, None]:
+    conn = get_connection()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@contextmanager
+def read_conn() -> Generator[sqlite3.Connection, None, None]:
+    """Read-only connection with guaranteed cleanup."""
+    conn = get_connection()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def migrate():
+    """Create all tables and FTS index. Safe to run multiple times."""
+    with transaction() as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS spaces (
+                id      TEXT PRIMARY KEY,
+                name    TEXT NOT NULL,
+                subject TEXT NOT NULL
+            );
+
+            INSERT OR IGNORE INTO spaces (id, name, subject)
+            VALUES ('default', '默认', '通用');
+
+            CREATE TABLE IF NOT EXISTS sources (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                path        TEXT NOT NULL UNIQUE,
+                title       TEXT NOT NULL,
+                subject     TEXT NOT NULL,
+                page_count  INTEGER NOT NULL,
+                space_id    TEXT NOT NULL DEFAULT 'default',
+                imported_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS cards (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id        INTEGER NOT NULL REFERENCES sources(id),
+                chapter          TEXT NOT NULL,
+                card_type        TEXT NOT NULL,
+                front            TEXT NOT NULL,
+                back             TEXT NOT NULL,
+                page_number      INTEGER NOT NULL DEFAULT 0,
+                context_snippet  TEXT NOT NULL DEFAULT '',
+                space_id         TEXT NOT NULL DEFAULT 'default',
+                created_at       TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS reviews (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                card_id      INTEGER NOT NULL REFERENCES cards(id),
+                rating       INTEGER NOT NULL,
+                scheduled_at TEXT NOT NULL,
+                reviewed_at  TEXT,
+                stability    REAL NOT NULL DEFAULT 0.0,
+                difficulty   REAL NOT NULL DEFAULT 0.0,
+                elapsed_ms   INTEGER NOT NULL DEFAULT 0,
+                space_id     TEXT NOT NULL DEFAULT 'default'
+            );
+
+            CREATE TABLE IF NOT EXISTS error_logs (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                card_id     INTEGER NOT NULL REFERENCES cards(id),
+                note        TEXT NOT NULL,
+                error_type  TEXT NOT NULL DEFAULT '',
+                space_id    TEXT NOT NULL DEFAULT 'default',
+                reviewed_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS weak_chapters (
+                subject      TEXT NOT NULL,
+                chapter      TEXT NOT NULL,
+                error_rate   REAL NOT NULL DEFAULT 0.0,
+                space_id     TEXT NOT NULL DEFAULT 'default',
+                last_updated TEXT NOT NULL,
+                PRIMARY KEY (subject, chapter, space_id)
+            );
+
+            -- FTS5 index: content is managed manually (not synced via triggers)
+            -- because we need to tokenize Chinese text at the application layer.
+            CREATE VIRTUAL TABLE IF NOT EXISTS cards_fts USING fts5(
+                front, back, chapter
+            );
+
+            CREATE TABLE IF NOT EXISTS annotations (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id   INTEGER NOT NULL REFERENCES sources(id),
+                page_number INTEGER NOT NULL,
+                ann_type    TEXT NOT NULL,
+                color       TEXT NOT NULL DEFAULT '#FBBF24',
+                x0          REAL NOT NULL,
+                y0          REAL NOT NULL,
+                x1          REAL NOT NULL,
+                y1          REAL NOT NULL,
+                content     TEXT NOT NULL DEFAULT '',
+                card_id     INTEGER REFERENCES cards(id),
+                space_id    TEXT NOT NULL DEFAULT 'default',
+                created_at  TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_ann_source_page
+                ON annotations(source_id, page_number);
+        """)
+
+
+def rebuild_fts_index():
+    """Drop and rebuild the FTS index from cards table with tokenization."""
+    from search.tokenizer import tokenize
+    conn = get_connection()
+    try:
+        conn.execute("DROP TABLE IF EXISTS cards_fts")
+        conn.execute("""CREATE VIRTUAL TABLE cards_fts USING fts5(
+            front, back, chapter
+        )""")
+        rows = conn.execute("SELECT id, front, back, chapter FROM cards").fetchall()
+        for r in rows:
+            conn.execute(
+                "INSERT INTO cards_fts(rowid, front, back, chapter) VALUES (?,?,?,?)",
+                (r["id"], tokenize(r["front"]), tokenize(r["back"]), tokenize(r["chapter"])),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ── Sources ──────────────────────────────────────────────────────────────────
+
+def insert_source(path: str, title: str, subject: str, page_count: int,
+                  space_id: str = DEFAULT_SPACE) -> int:
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO sources (path, title, subject, page_count, space_id, imported_at)
+               VALUES (?,?,?,?,?,?)""",
+            (path, title, subject, page_count, space_id, datetime.now().isoformat()),
+        )
+        return cur.lastrowid
+
+
+def get_source(source_id: int) -> Source | None:
+    with read_conn() as conn:
+        row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+        return Source(**dict(row)) if row else None
+
+
+def list_sources(space_id: str = DEFAULT_SPACE) -> list[Source]:
+    with read_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM sources WHERE space_id=? ORDER BY imported_at DESC",
+            (space_id,),
+        ).fetchall()
+        return [Source(**dict(r)) for r in rows]
+
+
+# ── Cards ─────────────────────────────────────────────────────────────────────
+
+def insert_card(source_id: int, chapter: str, card_type: str,
+                front: str, back: str, page_number: int = 0,
+                context_snippet: str = "",
+                space_id: str = DEFAULT_SPACE) -> int:
+    from search.tokenizer import tokenize
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO cards
+               (source_id, chapter, card_type, front, back,
+                page_number, context_snippet, space_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (source_id, chapter, card_type, front, back,
+             page_number, context_snippet, space_id,
+             datetime.now().isoformat()),
+        )
+        card_id = cur.lastrowid
+        conn.execute(
+            "INSERT INTO cards_fts(rowid, front, back, chapter) VALUES (?,?,?,?)",
+            (card_id, tokenize(front), tokenize(back), tokenize(chapter)),
+        )
+        return card_id
+
+
+def get_card(card_id: int) -> Optional[Card]:
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM cards WHERE id=?", (card_id,)).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return Card(**dict(row))
+
+
+def list_cards(source_id: Optional[int] = None,
+               space_id: str = DEFAULT_SPACE) -> list[Card]:
+    conn = get_connection()
+    if source_id:
+        rows = conn.execute(
+            "SELECT * FROM cards WHERE source_id=? AND space_id=? ORDER BY chapter",
+            (source_id, space_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM cards WHERE space_id=? ORDER BY chapter",
+            (space_id,),
+        ).fetchall()
+    conn.close()
+    return [Card(**dict(r)) for r in rows]
+
+
+# ── Search ────────────────────────────────────────────────────────────────────
+
+def search_cards(query: str, limit: int = 20) -> list[dict]:
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT c.id, c.source_id, c.chapter, c.card_type,
+                  c.page_number, c.space_id,
+                  snippet(cards_fts, 0, '<mark>', '</mark>', '…', 20) AS front_snippet,
+                  snippet(cards_fts, 1, '<mark>', '</mark>', '…', 20) AS back_snippet
+           FROM cards_fts
+           JOIN cards c ON c.id = cards_fts.rowid
+           WHERE cards_fts MATCH ?
+           ORDER BY rank
+           LIMIT ?""",
+        (query, limit),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ── Error Logs ────────────────────────────────────────────────────────────────
+
+def insert_error_log(card_id: int, note: str, error_type: str = "",
+                     space_id: str = DEFAULT_SPACE) -> int:
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO error_logs (card_id, note, error_type, space_id, reviewed_at)
+               VALUES (?,?,?,?,?)""",
+            (card_id, note, error_type, space_id, datetime.now().isoformat()),
+        )
+        return cur.lastrowid
+
+
+def list_error_logs(card_id: Optional[int] = None,
+                    space_id: str = DEFAULT_SPACE) -> list[ErrorLog]:
+    conn = get_connection()
+    if card_id:
+        rows = conn.execute(
+            "SELECT * FROM error_logs WHERE card_id=? AND space_id=? ORDER BY reviewed_at DESC",
+            (card_id, space_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM error_logs WHERE space_id=? ORDER BY reviewed_at DESC",
+            (space_id,),
+        ).fetchall()
+    conn.close()
+    return [ErrorLog(**dict(r)) for r in rows]
+
+
+# ── Weak Chapters ─────────────────────────────────────────────────────────────
+
+def upsert_weak_chapter(subject: str, chapter: str, error_rate: float,
+                        space_id: str = DEFAULT_SPACE):
+    with transaction() as conn:
+        conn.execute(
+            """INSERT INTO weak_chapters (subject, chapter, error_rate, space_id, last_updated)
+               VALUES (?,?,?,?,?)
+               ON CONFLICT(subject, chapter, space_id) DO UPDATE SET
+                   error_rate=excluded.error_rate,
+                   last_updated=excluded.last_updated""",
+            (subject, chapter, error_rate, space_id, datetime.now().isoformat()),
+        )
+
+
+def list_weak_chapters(subject: Optional[str] = None,
+                       space_id: str = DEFAULT_SPACE) -> list[WeakChapter]:
+    conn = get_connection()
+    if subject:
+        rows = conn.execute(
+            "SELECT * FROM weak_chapters WHERE subject=? AND space_id=? ORDER BY error_rate DESC",
+            (subject, space_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM weak_chapters WHERE space_id=? ORDER BY error_rate DESC",
+            (space_id,),
+        ).fetchall()
+    conn.close()
+    return [WeakChapter(**dict(r)) for r in rows]
+
+
+# ── Reviews ───────────────────────────────────────────────────────────────────
+
+def insert_review(card_id: int, rating: int, scheduled_at: datetime,
+                  stability: float, difficulty: float,
+                  elapsed_ms: int = 0,
+                  space_id: str = DEFAULT_SPACE,
+                  reviewed_at: datetime | None = None) -> int:
+    with transaction() as conn:
+        ra = (reviewed_at or datetime.now()).isoformat()
+        cur = conn.execute(
+            """INSERT INTO reviews
+               (card_id, rating, scheduled_at, reviewed_at, stability, difficulty,
+                elapsed_ms, space_id)
+               VALUES (?,?,?,?,?,?,?,?)""",
+            (card_id, rating, scheduled_at.isoformat(), ra,
+             stability, difficulty, elapsed_ms, space_id),
+        )
+        return cur.lastrowid
+
+
+def get_due_reviews(as_of: Optional[datetime] = None,
+                    space_id: str = DEFAULT_SPACE) -> list[Review]:
+    as_of = as_of or datetime.now()
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT * FROM reviews
+           WHERE reviewed_at IS NULL AND scheduled_at <= ? AND space_id=?
+           ORDER BY scheduled_at""",
+        (as_of.isoformat(), space_id),
+    ).fetchall()
+    conn.close()
+    return [Review(**dict(r)) for r in rows]
+
+
+# ── Error Stats ───────────────────────────────────────────────────────────────
+
+def error_stats_by_type(space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Count errors grouped by error_type."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT error_type, COUNT(*) as count
+           FROM error_logs WHERE space_id=? AND error_type != ''
+           GROUP BY error_type ORDER BY count DESC""",
+        (space_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def error_stats_by_chapter(space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Count errors grouped by chapter, with card details."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT c.chapter, s.subject, COUNT(e.id) as error_count
+           FROM error_logs e
+           JOIN cards c ON c.id = e.card_id
+           JOIN sources s ON s.id = c.source_id
+           WHERE e.space_id=?
+           GROUP BY c.chapter, s.subject
+           ORDER BY error_count DESC""",
+        (space_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def list_errors_by_chapter(chapter: str,
+                           space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Get all error logs for a specific chapter with card details."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
+                  c.front, c.back, c.chapter, c.page_number,
+                  s.title as source_title
+           FROM error_logs e
+           JOIN cards c ON c.id = e.card_id
+           JOIN sources s ON s.id = c.source_id
+           WHERE c.chapter=? AND e.space_id=?
+           ORDER BY e.reviewed_at DESC""",
+        (chapter, space_id),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def list_errors_by_type(error_type: str,
+                        space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Get all error logs of a specific error type with card details."""
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
+                  c.front, c.back, c.chapter, c.page_number,
+                  s.title as source_title
+           FROM error_logs e
+           JOIN cards c ON c.id = e.card_id
+           JOIN sources s ON s.id = c.source_id
+           WHERE e.error_type=? AND e.space_id=?
+           ORDER BY e.reviewed_at DESC""",
+        (error_type, space_id),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ── Time-based review views ──────────────────────────────────────────────────
+
+def get_reviews_due_today(space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Cards due today (not yet reviewed)."""
+    today_end = datetime.now().replace(hour=23, minute=59, second=59).isoformat()
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT r.id as review_id, r.card_id, r.scheduled_at,
+                  c.front, c.chapter, c.page_number, c.source_id,
+                  s.title as source_title
+           FROM reviews r
+           JOIN cards c ON c.id = r.card_id
+           JOIN sources s ON s.id = c.source_id
+           WHERE r.reviewed_at IS NULL AND r.scheduled_at <= ? AND r.space_id=?
+           ORDER BY r.scheduled_at""",
+        (today_end, space_id),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_reviews_due_week(space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Cards due this week but not today."""
+    from datetime import timedelta
+    now = datetime.now()
+    today_end = now.replace(hour=23, minute=59, second=59)
+    week_end = (now + timedelta(days=7)).replace(hour=23, minute=59, second=59)
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT r.id as review_id, r.card_id, r.scheduled_at,
+                  c.front, c.chapter, c.page_number, c.source_id,
+                  s.title as source_title
+           FROM reviews r
+           JOIN cards c ON c.id = r.card_id
+           JOIN sources s ON s.id = c.source_id
+           WHERE r.reviewed_at IS NULL
+             AND r.scheduled_at > ? AND r.scheduled_at <= ?
+             AND r.space_id=?
+           ORDER BY r.scheduled_at""",
+        (today_end.isoformat(), week_end.isoformat(), space_id),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ── Annotations ──────────────────────────────────────────────────────────────
+
+def insert_annotation(source_id: int, page_number: int, ann_type: str,
+                      x0: float, y0: float, x1: float, y1: float,
+                      color: str = "#FBBF24", content: str = "",
+                      card_id: int | None = None,
+                      space_id: str = DEFAULT_SPACE) -> int:
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO annotations
+               (source_id, page_number, ann_type, color, x0, y0, x1, y1,
+                content, card_id, space_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (source_id, page_number, ann_type, color, x0, y0, x1, y1,
+             content, card_id, space_id, datetime.now().isoformat()),
+        )
+        return cur.lastrowid
+
+
+def list_annotations(source_id: int, page_number: int,
+                     space_id: str = DEFAULT_SPACE) -> list[Annotation]:
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT * FROM annotations
+           WHERE source_id=? AND page_number=? AND space_id=?
+           ORDER BY created_at""",
+        (source_id, page_number, space_id),
+    ).fetchall()
+    conn.close()
+    return [Annotation(**dict(r)) for r in rows]
+
+
+def delete_annotation(ann_id: int) -> None:
+    with transaction() as conn:
+        conn.execute("DELETE FROM annotations WHERE id=?", (ann_id,))
+
+
+def update_annotation_card(ann_id: int, card_id: int) -> None:
+    with transaction() as conn:
+        conn.execute(
+            "UPDATE annotations SET card_id=? WHERE id=?",
+            (card_id, ann_id),
+        )
+
+
+def list_cards_for_page(source_id: int, page_number: int,
+                        space_id: str = DEFAULT_SPACE) -> list[Card]:
+    conn = get_connection()
+    rows = conn.execute(
+        """SELECT * FROM cards
+           WHERE source_id=? AND page_number=? AND space_id=?
+           ORDER BY created_at""",
+        (source_id, page_number, space_id),
+    ).fetchall()
+    conn.close()
+    return [Card(**dict(r)) for r in rows]

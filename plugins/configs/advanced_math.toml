@@ -1,0 +1,53 @@
+[subject]
+name = "高等数学"
+code = "advanced_math"
+
+[fsrs]
+desired_retention = 0.92
+
+[card_types.concept]
+label = "概念卡"
+fields = ["front", "back"]
+
+[card_types.theorem]
+label = "定理卡"
+fields = ["front", "back"]
+
+[card_types.procedural]
+label = "步骤卡"
+fields = ["front", "steps"]
+
+[card_types.computation]
+label = "计算卡"
+fields = ["front", "back"]
+
+[card_types.judgment]
+label = "判断卡"
+fields = ["front", "choice_a", "choice_b", "answer", "reasoning"]
+
+[card_types.explanation]
+label = "解释卡"
+fields = ["front", "back"]
+
+[error_types]
+calculation = "计算错误"
+concept = "概念理解"
+method = "方法选择"
+reading = "审题错误"
+
+[rules]
+interleave = true
+normal_cap = 30
+sprint_cap = 15
+
+[chapters]
+list = [
+    "函数·极限·连续",
+    "一元函数微分学",
+    "一元函数积分学",
+    "向量代数与空间解析几何",
+    "多元函数微分学",
+    "多元函数积分学",
+    "无穷级数",
+    "常微分方程",
+]

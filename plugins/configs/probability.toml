@@ -1,0 +1,45 @@
+[subject]
+name = "概率论与数理统计"
+code = "probability"
+
+[fsrs]
+desired_retention = 0.90
+
+[card_types.concept]
+label = "概念卡"
+fields = ["front", "back"]
+
+[card_types.theorem]
+label = "定理/公式卡"
+fields = ["front", "back"]
+
+[card_types.computation]
+label = "计算卡"
+fields = ["front", "back"]
+
+[card_types.procedural]
+label = "步骤卡"
+fields = ["front", "steps"]
+
+[error_types]
+calculation = "计算错误"
+concept = "概念理解"
+method = "方法/分布选择错误"
+reading = "审题错误"
+
+[rules]
+interleave = true
+normal_cap = 30
+sprint_cap = 15
+
+[chapters]
+list = [
+    "随机事件与概率",
+    "一维随机变量",
+    "多维随机变量",
+    "数字特征",
+    "大数定律与中心极限定理",
+    "数理统计基本概念",
+    "参数估计",
+    "假设检验",
+]

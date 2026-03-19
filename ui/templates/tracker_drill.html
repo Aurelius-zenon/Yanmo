@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>{{ title }} · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review">复习</a>
+</nav>
+<main>
+  <section class="card">
+    <a href="/tracker" class="back-link">← 返回错题</a>
+    <h2>{{ title }}（{{ errors | length }} 条）</h2>
+    {% if errors %}
+    <ul class="drill-list">
+      {% for e in errors %}
+      <li class="drill-item">
+        <div class="drill-header">
+          <span class="drill-chapter">{{ e.chapter }}</span>
+          {% if e.error_type %}
+          <span class="error-type error-type-{{ e.error_type }}">{{ type_labels.get(e.error_type, e.error_type) }}</span>
+          {% endif %}
+          {% if e.page_number %}<span class="meta">p.{{ e.page_number }}</span>{% endif %}
+          <span class="meta">{{ e.source_title }}</span>
+        </div>
+        <div class="drill-front">{{ e.front[:120] }}</div>
+        {% if e.note %}<div class="drill-note">{{ e.note }}</div>{% endif %}
+        <div class="meta">{{ e.reviewed_at[:10] }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">暂无相关错题</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

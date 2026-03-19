@@ -1,0 +1,55 @@
+{% if is_done %}
+<div class="review-done">
+  <div class="done-icon">✓</div>
+  <h2>今日复习已完成</h2>
+  <p>去做真题吧，卡片复习不是全部。</p>
+  <a href="/" class="btn-primary">返回首页</a>
+</div>
+{% elif current %}
+<div class="review-card" id="card-{{ current.card_id }}">
+  <div class="review-meta">
+    <span>{{ current.source_title }} · {{ current.chapter }}</span>
+    {% if current.page_number %}<span>p.{{ current.page_number }}</span>
+    <a href="/reader/{{ current.source_id }}?page={{ current.page_number }}" class="btn-small" style="font-size:0.75rem">查看原文</a>{% endif %}
+    <span class="review-progress">剩余 {{ remaining }} / {{ total }}</span>
+  </div>
+
+  <div class="review-front" id="front-{{ current.card_id }}">
+    <p>{{ current.front }}</p>
+  </div>
+
+  <div class="review-back" id="back-{{ current.card_id }}" style="display:none">
+    <p>{{ current.back }}</p>
+    {% if current.context_snippet %}
+    <div class="review-context">
+      <small>上下文：{{ current.context_snippet[:150] }}</small>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="review-actions">
+    <button class="btn-flip" onclick="
+      document.getElementById('front-{{ current.card_id }}').style.display='none';
+      document.getElementById('back-{{ current.card_id }}').style.display='block';
+      document.getElementById('rating-buttons-{{ current.card_id }}').style.display='flex';
+      this.style.display='none';
+    ">翻转</button>
+
+    <div id="rating-buttons-{{ current.card_id }}" class="rating-buttons" style="display:none">
+      <form hx-post="/htmx/review" hx-target="#review-area" hx-swap="innerHTML">
+        <input type="hidden" name="card_id" value="{{ current.card_id }}">
+        <input type="hidden" name="elapsed_ms" value="0">
+        <button type="submit" name="rating" value="1" class="btn-rating btn-again">忘了</button>
+        <button type="submit" name="rating" value="2" class="btn-rating btn-hard">模糊</button>
+        <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得</button>
+        <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="review-done">
+  <h2>暂无待复习卡片</h2>
+  <p>先<a href="/import">导入资料</a>，或<a href="/tracker">记录错题</a>。</p>
+</div>
+{% endif %}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>检索 · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search" class="active">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import">导入</a>
+  <a href="/review">复习</a>
+</nav>
+<main>
+  <section class="card">
+    <h2>全文检索</h2>
+    <input
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="输入关键词…"
+      class="search-input"
+      hx-post="/htmx/search"
+      hx-trigger="input changed delay:300ms, search"
+      hx-target="#results"
+      hx-include="[name='q']"
+      autofocus
+    >
+    <div id="results">
+      {% include "partials/search_results.html" %}
+    </div>
+  </section>
+</main>
+</body>
+</html>

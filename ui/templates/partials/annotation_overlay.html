@@ -1,0 +1,7 @@
+{% for ann in annotations %}
+<rect x="{{ ann.x0 }}" y="{{ ann.y0 }}"
+      width="{{ ann.x1 - ann.x0 }}" height="{{ ann.y1 - ann.y0 }}"
+      fill="{{ ann.color }}40" stroke="{{ ann.color }}" stroke-width="0.002"
+      data-id="{{ ann.id }}" data-content="{{ ann.content }}"
+      class="ann-rect" style="cursor:pointer"/>
+{% endfor %}

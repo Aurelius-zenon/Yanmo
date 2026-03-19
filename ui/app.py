@@ -1,0 +1,368 @@
+from fastapi import FastAPI, Request, Form, UploadFile, File
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pathlib import Path
+import shutil
+
+import core.db as db
+from ingest.pdf import ingest_pdf
+from ingest.markdown import ingest_markdown
+from search.search import search
+from tracker.tracker import (
+    log_error, get_weak_chapters, get_error_logs,
+    get_error_type_stats, get_error_chapter_stats,
+    get_errors_for_chapter, get_errors_for_type, ERROR_TYPE_LABELS,
+)
+from planner.planner import daily_plan, set_exam_date, get_exam_date
+from scheduler.scheduler import process_review
+from cards.templates import CARD_TEMPLATES, format_card_back, get_templates
+from plugins.loader import list_profiles, get_card_types, get_error_types
+from reader.renderer import (
+    render_page, get_word_boxes, extract_rect_text, get_toc, get_page_count,
+)
+
+app = FastAPI(title="考研学习工具")
+app.mount("/static", StaticFiles(directory="ui/static"), name="static")
+templates = Jinja2Templates(directory="ui/templates")
+
+UPLOAD_DIR = Path("data/uploads")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@app.on_event("startup")
+def startup():
+    db.migrate()
+
+
+# ── Pages ─────────────────────────────────────────────────────────────────────
+
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request):
+    plan = daily_plan()
+    sources = db.list_sources()
+    return templates.TemplateResponse("index.html", {
+        "request": request,
+        "plan": plan,
+        "sources": sources,
+    })
+
+
+@app.get("/search", response_class=HTMLResponse)
+def search_page(request: Request, q: str = ""):
+    results = search(q) if q else []
+    return templates.TemplateResponse("search.html", {
+        "request": request,
+        "q": q,
+        "results": results,
+    })
+
+
+@app.get("/tracker", response_class=HTMLResponse)
+def tracker_page(request: Request):
+    weak = get_weak_chapters()
+    errors = get_error_logs()
+    cards = db.list_cards()
+    type_stats = get_error_type_stats()
+    chapter_stats = get_error_chapter_stats()
+    return templates.TemplateResponse("tracker.html", {
+        "request": request,
+        "weak_chapters": weak,
+        "error_logs": errors,
+        "cards": cards,
+        "type_stats": type_stats,
+        "chapter_stats": chapter_stats,
+        "type_labels": ERROR_TYPE_LABELS,
+    })
+
+
+@app.get("/import", response_class=HTMLResponse)
+def import_page(request: Request):
+    return templates.TemplateResponse("import.html", {
+        "request": request,
+        "card_templates": CARD_TEMPLATES,
+        "profiles": list_profiles(),
+    })
+
+
+@app.get("/review", response_class=HTMLResponse)
+def review_page(request: Request):
+    plan = daily_plan()
+    mix = plan["mix"]
+    current = mix[0] if mix else None
+    return templates.TemplateResponse("review.html", {
+        "request": request,
+        "current": current,
+        "remaining": len(mix) - 1 if mix else 0,
+        "total": plan["mix_count"],
+        "is_done": plan["is_done"],
+    })
+
+
+# ── HTMX endpoints ────────────────────────────────────────────────────────────
+
+@app.post("/htmx/search", response_class=HTMLResponse)
+def htmx_search(request: Request, q: str = Form("")):
+    results = search(q) if q else []
+    return templates.TemplateResponse("partials/search_results.html", {
+        "request": request,
+        "results": results,
+        "q": q,
+    })
+
+
+@app.post("/htmx/import", response_class=HTMLResponse)
+def htmx_import(
+    request: Request,
+    title: str = Form(...),
+    subject: str = Form(...),
+    chapter: str = Form("未分类"),
+    file: UploadFile = File(...),
+):
+    dest = UPLOAD_DIR / file.filename
+    with dest.open("wb") as f:
+        shutil.copyfileobj(file.file, f)
+    try:
+        ext = Path(file.filename).suffix.lower()
+        if ext == ".pdf":
+            source_id = ingest_pdf(str(dest), title, subject, chapter)
+        elif ext in (".md", ".markdown", ".txt"):
+            source_id = ingest_markdown(str(dest), title, subject, chapter)
+        else:
+            raise ValueError(f"不支持的文件格式：{ext}")
+        source = db.get_source(source_id)
+        msg = f"导入成功：{source.title}（{source.page_count} 页）"
+        ok = True
+    except Exception as e:
+        msg = f"导入失败：{e}"
+        ok = False
+    return templates.TemplateResponse("partials/import_result.html", {
+        "request": request,
+        "ok": ok,
+        "msg": msg,
+    })
+
+
+@app.post("/htmx/error", response_class=HTMLResponse)
+def htmx_log_error(request: Request, card_id: int = Form(...),
+                   note: str = Form(""), error_type: str = Form("")):
+    log_error(card_id, note, error_type=error_type)
+    weak = get_weak_chapters()
+    return templates.TemplateResponse("partials/weak_chapters.html", {
+        "request": request,
+        "weak_chapters": weak,
+    })
+
+
+@app.post("/htmx/review", response_class=HTMLResponse)
+def htmx_review(request: Request, card_id: int = Form(...),
+                rating: int = Form(...), elapsed_ms: int = Form(0)):
+    process_review(card_id, rating, elapsed_ms=elapsed_ms)
+    plan = daily_plan()
+    mix = plan["mix"]
+    current = mix[0] if mix else None
+    return templates.TemplateResponse("partials/review_card.html", {
+        "request": request,
+        "current": current,
+        "remaining": len(mix) - 1 if mix else 0,
+        "total": plan["mix_count"],
+        "is_done": plan["is_done"],
+    })
+
+
+# ── Drill-down endpoints ─────────────────────────────────────────────────────
+
+@app.get("/tracker/chapter/{chapter}", response_class=HTMLResponse)
+def tracker_chapter(request: Request, chapter: str):
+    errors = get_errors_for_chapter(chapter)
+    return templates.TemplateResponse("tracker_drill.html", {
+        "request": request,
+        "title": f"章节：{chapter}",
+        "errors": errors,
+        "type_labels": ERROR_TYPE_LABELS,
+    })
+
+
+@app.get("/tracker/type/{error_type}", response_class=HTMLResponse)
+def tracker_type(request: Request, error_type: str):
+    errors = get_errors_for_type(error_type)
+    label = ERROR_TYPE_LABELS.get(error_type, error_type)
+    return templates.TemplateResponse("tracker_drill.html", {
+        "request": request,
+        "title": f"错因：{label}",
+        "errors": errors,
+        "type_labels": ERROR_TYPE_LABELS,
+    })
+
+
+# ── Schedule view ─────────────────────────────────────────────────────────────
+
+@app.get("/schedule", response_class=HTMLResponse)
+def schedule_page(request: Request):
+    today = db.get_reviews_due_today()
+    week = db.get_reviews_due_week()
+    return templates.TemplateResponse("schedule.html", {
+        "request": request,
+        "today": today,
+        "week": week,
+        "today_count": len(today),
+        "week_count": len(week),
+    })
+
+
+# ── Exam countdown ────────────────────────────────────────────────────────────
+
+@app.post("/htmx/exam-date", response_class=HTMLResponse)
+def htmx_set_exam_date(request: Request, exam_date: str = Form("")):
+    from datetime import date as d
+    if exam_date:
+        set_exam_date(d.fromisoformat(exam_date))
+    else:
+        set_exam_date(None)
+    plan = daily_plan()
+    return templates.TemplateResponse("partials/countdown.html", {
+        "request": request,
+        "plan": plan,
+    })
+
+
+# ── Card creation ─────────────────────────────────────────────────────────────
+
+@app.post("/htmx/create-card", response_class=HTMLResponse)
+def htmx_create_card(
+    request: Request,
+    chapter: str = Form("未分类"),
+    card_type: str = Form("concept"),
+    front: str = Form(...),
+    back: str = Form(""),
+    steps: str = Form(""),
+    choice_a: str = Form(""),
+    choice_b: str = Form(""),
+    answer: str = Form(""),
+    reasoning: str = Form(""),
+):
+    final_back = format_card_back(
+        card_type, back=back, steps=steps,
+        choice_a=choice_a, choice_b=choice_b,
+        answer=answer, reasoning=reasoning,
+    )
+    # Get or create a "manual" source for hand-created cards
+    manual_source = _get_manual_source()
+    db.insert_card(manual_source, chapter, card_type, front, final_back)
+    return HTMLResponse(f'<p class="msg-ok">卡片已创建：{front[:50]}</p>')
+
+
+def _get_manual_source() -> int:
+    """Get or create the 'manual' source for hand-created cards."""
+    sources = db.list_sources()
+    for s in sources:
+        if s.path == "__manual__":
+            return s.id
+    return db.insert_source("__manual__", "手动创建", "通用", 0)
+
+
+# ── Reader ───────────────────────────────────────────────────────────────────
+
+@app.get("/reader/{source_id}", response_class=HTMLResponse)
+def reader_page(request: Request, source_id: int, page: int = 1):
+    source = db.get_source(source_id)
+    if not source:
+        return HTMLResponse("资料不存在", status_code=404)
+    toc = get_toc(source.path) if source.path != "__manual__" else []
+    annotations = db.list_annotations(source_id, page)
+    return templates.TemplateResponse("reader.html", {
+        "request": request,
+        "source": source,
+        "page": page,
+        "toc": toc,
+        "annotations": annotations,
+    })
+
+
+@app.get("/reader/{source_id}/page/{page_num}.png")
+def reader_page_png(source_id: int, page_num: int):
+    source = db.get_source(source_id)
+    if not source:
+        return Response("not found", status_code=404)
+    png = render_page(source.path, page_num, source_id=source_id)
+    return Response(content=png, media_type="image/png")
+
+
+@app.get("/reader/{source_id}/words/{page_num}")
+def reader_words(source_id: int, page_num: int):
+    source = db.get_source(source_id)
+    if not source:
+        return []
+    return get_word_boxes(source.path, page_num)
+
+
+@app.post("/htmx/annotation", response_class=HTMLResponse)
+def htmx_create_annotation(
+    request: Request,
+    source_id: int = Form(...),
+    page_number: int = Form(...),
+    ann_type: str = Form("highlight"),
+    color: str = Form("#FBBF24"),
+    x0: float = Form(...),
+    y0: float = Form(...),
+    x1: float = Form(...),
+    y1: float = Form(...),
+    content: str = Form(""),
+):
+    source = db.get_source(source_id)
+    if source and source.path != "__manual__":
+        text = extract_rect_text(source.path, page_number, x0, y0, x1, y1)
+        if not content:
+            content = text
+    db.insert_annotation(source_id, page_number, ann_type, x0, y0, x1, y1,
+                         color=color, content=content)
+    annotations = db.list_annotations(source_id, page_number)
+    return templates.TemplateResponse("partials/annotation_overlay.html", {
+        "request": request,
+        "annotations": annotations,
+        "source_id": source_id,
+        "page": page_number,
+    })
+
+
+@app.delete("/htmx/annotation/{ann_id}", response_class=HTMLResponse)
+def htmx_delete_annotation(request: Request, ann_id: int,
+                           source_id: int = 0, page_number: int = 1):
+    db.delete_annotation(ann_id)
+    annotations = db.list_annotations(source_id, page_number)
+    return templates.TemplateResponse("partials/annotation_overlay.html", {
+        "request": request,
+        "annotations": annotations,
+        "source_id": source_id,
+        "page": page_number,
+    })
+
+
+@app.get("/htmx/annotations/{source_id}/{page_num}", response_class=HTMLResponse)
+def htmx_annotations(request: Request, source_id: int, page_num: int):
+    annotations = db.list_annotations(source_id, page_num)
+    return templates.TemplateResponse("partials/annotation_overlay.html", {
+        "request": request,
+        "annotations": annotations,
+        "source_id": source_id,
+        "page": page_num,
+    })
+
+
+@app.post("/htmx/reader/create-card", response_class=HTMLResponse)
+def htmx_reader_create_card(
+    request: Request,
+    source_id: int = Form(...),
+    page_number: int = Form(...),
+    ann_id: int = Form(0),
+    chapter: str = Form("未分类"),
+    front: str = Form(...),
+    back: str = Form(""),
+):
+    card_id = db.insert_card(
+        source_id=source_id, chapter=chapter, card_type="concept",
+        front=front, back=back, page_number=page_number,
+    )
+    if ann_id:
+        db.update_annotation_card(ann_id, card_id)
+    return HTMLResponse(f'<p class="msg-ok">卡片已创建（ID: {card_id}）</p>')

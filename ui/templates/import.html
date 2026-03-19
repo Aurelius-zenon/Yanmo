@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>导入资料 · 考研工具</title>
+<script src="https://unpkg.com/htmx.org@1.9.12"></script>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-brand">考研工具</a>
+  <a href="/search">检索</a>
+  <a href="/tracker">错题</a>
+  <a href="/schedule">日程</a>
+  <a href="/import" class="active">导入</a>
+  <a href="/review">复习</a>
+</nav>
+<main>
+  <section class="card">
+    <h2>导入文件</h2>
+    <p class="meta">支持 PDF 和 Markdown（.md）文件</p>
+    <form hx-post="/htmx/import"
+          hx-target="#import-result"
+          hx-encoding="multipart/form-data">
+      <label>标题
+        <input type="text" name="title" required placeholder="例：张宇高数18讲">
+      </label>
+      <label>学科
+        <select name="subject" required>
+          {% for p in profiles %}
+          <option value="{{ p.name }}">{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>章节（可选）
+        <input type="text" name="chapter" placeholder="例：第一章 极限">
+      </label>
+      <label>文件
+        <input type="file" name="file" accept=".pdf,.md,.markdown,.txt" required>
+      </label>
+      <button type="submit" class="btn-primary">开始导入</button>
+    </form>
+    <div id="import-result"></div>
+  </section>
+
+  <section class="card">
+    <h2>手动创建卡片</h2>
+    <form hx-post="/htmx/create-card" hx-target="#card-result">
+      <label>章节
+        <input type="text" name="chapter" placeholder="例：极限" required>
+      </label>
+      <label>卡片类型
+        <select name="card_type" id="card-type-select" onchange="toggleCardFields()">
+          {% for key, tpl in card_templates.items() %}
+          <option value="{{ key }}">{{ tpl.label }} — {{ tpl.description }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>正面（问题）
+        <textarea name="front" rows="2" required placeholder="问题描述"></textarea>
+      </label>
+      <div id="fields-basic">
+        <label>背面（答案）
+          <textarea name="back" rows="3" placeholder="答案内容"></textarea>
+        </label>
+      </div>
+      <div id="fields-procedural" style="display:none">
+        <label>解题步骤
+          <textarea name="steps" rows="4" placeholder="步骤1：...&#10;步骤2：...&#10;步骤3：..."></textarea>
+        </label>
+      </div>
+      <div id="fields-judgment" style="display:none">
+        <label>方法A
+          <input type="text" name="choice_a" placeholder="例：换元积分">
+        </label>
+        <label>方法B
+          <input type="text" name="choice_b" placeholder="例：分部积分">
+        </label>
+        <label>正确选择
+          <input type="text" name="answer" placeholder="A 或 B">
+        </label>
+        <label>理由
+          <textarea name="reasoning" rows="2" placeholder="为什么选这个方法？"></textarea>
+        </label>
+      </div>
+      <button type="submit" class="btn-primary">创建卡片</button>
+    </form>
+    <div id="card-result"></div>
+  </section>
+</main>
+<script>
+function toggleCardFields() {
+  const t = document.getElementById('card-type-select').value;
+  document.getElementById('fields-basic').style.display = (t === 'procedural' || t === 'judgment') ? 'none' : '';
+  document.getElementById('fields-procedural').style.display = t === 'procedural' ? '' : 'none';
+  document.getElementById('fields-judgment').style.display = t === 'judgment' ? '' : 'none';
+}
+</script>
+</body>
+</html>
