@@ -5,8 +5,11 @@ from random import shuffle
 import core.db as db
 from core.models import DEFAULT_SPACE, WeakChapter
 from plugins.loader import get_rules
+from scheduler.scheduler import get_retrievability
 
 MAX_DAILY_CARDS = 30  # fallback
+SPRINT_THRESHOLD_DAYS = 60
+SPRINT_SKIP_RETRIEVABILITY = 0.85  # skip card if R on exam day > this
 
 # ── Exam config (stored in memory, set via UI) ───────────────────────────────
 
@@ -33,7 +36,7 @@ def days_until_exam(target: date | None = None) -> int | None:
 def is_sprint_mode(target: date | None = None) -> bool:
     """Sprint mode activates in the last 60 days before exam."""
     d = days_until_exam(target)
-    return d is not None and d <= 60
+    return d is not None and d <= SPRINT_THRESHOLD_DAYS
 
 
 # ── Daily plan ────────────────────────────────────────────────────────────────
@@ -51,7 +54,7 @@ def daily_plan(target_date: date | None = None,
     remaining = days_until_exam(target_date)
 
     mix = build_review_mix(due_reviews, sprint=sprint, space_id=space_id,
-                           rules=rules)
+                           rules=rules, days_remaining=remaining)
     is_done = len(mix) == 0
 
     return {
@@ -70,7 +73,8 @@ def daily_plan(target_date: date | None = None,
 
 def build_review_mix(due_reviews, sprint: bool = False,
                      space_id: str = DEFAULT_SPACE,
-                     rules: dict | None = None) -> list[dict]:
+                     rules: dict | None = None,
+                     days_remaining: int | None = None) -> list[dict]:
     """Build review mix. Interleaves if rules allow it."""
     if not due_reviews:
         return []
@@ -79,15 +83,23 @@ def build_review_mix(due_reviews, sprint: bool = False,
     cap = rules.get("sprint_cap", 15) if sprint else rules.get("normal_cap", MAX_DAILY_CARDS)
     do_interleave = rules.get("interleave", True)
 
+    # For sprint mode: compute exam datetime for retrievability check
+    exam_dt = None
+    if sprint and days_remaining is not None and days_remaining > 0:
+        from datetime import timedelta
+        exam_dt = datetime.now() + timedelta(days=days_remaining)
+
     items = []
     for rev in due_reviews:
         card = db.get_card(rev.card_id)
         if card is None:
             continue
 
-        # Sprint mode: skip cards with high stability (already mastered)
-        if sprint and rev.stability > 10.0:
-            continue
+        # Sprint mode: skip cards that will still be remembered on exam day
+        if sprint and exam_dt and rev.stability > 0:
+            r_exam = get_retrievability(card.id, at=exam_dt, space_id=space_id)
+            if r_exam > SPRINT_SKIP_RETRIEVABILITY:
+                continue
 
         source = db.get_source(card.source_id)
         items.append({

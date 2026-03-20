@@ -133,13 +133,17 @@ def migrate():
             CREATE INDEX IF NOT EXISTS idx_ann_source_page
                 ON annotations(source_id, page_number);
         """)
+        # Migration: add fsrs_state column to reviews (safe to run multiple times)
+        try:
+            conn.execute("ALTER TABLE reviews ADD COLUMN fsrs_state TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass  # column already exists
 
 
 def rebuild_fts_index():
     """Drop and rebuild the FTS index from cards table with tokenization."""
     from search.tokenizer import tokenize
-    conn = get_connection()
-    try:
+    with transaction() as conn:
         conn.execute("DROP TABLE IF EXISTS cards_fts")
         conn.execute("""CREATE VIRTUAL TABLE cards_fts USING fts5(
             front, back, chapter
@@ -150,9 +154,6 @@ def rebuild_fts_index():
                 "INSERT INTO cards_fts(rowid, front, back, chapter) VALUES (?,?,?,?)",
                 (r["id"], tokenize(r["front"]), tokenize(r["back"]), tokenize(r["chapter"])),
             )
-        conn.commit()
-    finally:
-        conn.close()
 
 
 # ── Sources ──────────────────────────────────────────────────────────────────
@@ -208,50 +209,45 @@ def insert_card(source_id: int, chapter: str, card_type: str,
         return card_id
 
 
-def get_card(card_id: int) -> Optional[Card]:
-    conn = get_connection()
-    row = conn.execute("SELECT * FROM cards WHERE id=?", (card_id,)).fetchone()
-    conn.close()
-    if row is None:
-        return None
-    return Card(**dict(row))
+def get_card(card_id: int) -> Card | None:
+    with read_conn() as conn:
+        row = conn.execute("SELECT * FROM cards WHERE id=?", (card_id,)).fetchone()
+        return Card(**dict(row)) if row else None
 
 
-def list_cards(source_id: Optional[int] = None,
+def list_cards(source_id: int | None = None,
                space_id: str = DEFAULT_SPACE) -> list[Card]:
-    conn = get_connection()
-    if source_id:
-        rows = conn.execute(
-            "SELECT * FROM cards WHERE source_id=? AND space_id=? ORDER BY chapter",
-            (source_id, space_id),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM cards WHERE space_id=? ORDER BY chapter",
-            (space_id,),
-        ).fetchall()
-    conn.close()
-    return [Card(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        if source_id:
+            rows = conn.execute(
+                "SELECT * FROM cards WHERE source_id=? AND space_id=? ORDER BY chapter",
+                (source_id, space_id),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM cards WHERE space_id=? ORDER BY chapter",
+                (space_id,),
+            ).fetchall()
+        return [Card(**dict(r)) for r in rows]
 
 
 # ── Search ────────────────────────────────────────────────────────────────────
 
 def search_cards(query: str, limit: int = 20) -> list[dict]:
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT c.id, c.source_id, c.chapter, c.card_type,
-                  c.page_number, c.space_id,
-                  snippet(cards_fts, 0, '<mark>', '</mark>', '…', 20) AS front_snippet,
-                  snippet(cards_fts, 1, '<mark>', '</mark>', '…', 20) AS back_snippet
-           FROM cards_fts
-           JOIN cards c ON c.id = cards_fts.rowid
-           WHERE cards_fts MATCH ?
-           ORDER BY rank
-           LIMIT ?""",
-        (query, limit),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT c.id, c.source_id, c.chapter, c.card_type,
+                      c.page_number, c.space_id,
+                      snippet(cards_fts, 0, '<mark>', '</mark>', '…', 20) AS front_snippet,
+                      snippet(cards_fts, 1, '<mark>', '</mark>', '…', 20) AS back_snippet
+               FROM cards_fts
+               JOIN cards c ON c.id = cards_fts.rowid
+               WHERE cards_fts MATCH ?
+               ORDER BY rank
+               LIMIT ?""",
+            (query, limit),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── Error Logs ────────────────────────────────────────────────────────────────
@@ -267,21 +263,20 @@ def insert_error_log(card_id: int, note: str, error_type: str = "",
         return cur.lastrowid
 
 
-def list_error_logs(card_id: Optional[int] = None,
+def list_error_logs(card_id: int | None = None,
                     space_id: str = DEFAULT_SPACE) -> list[ErrorLog]:
-    conn = get_connection()
-    if card_id:
-        rows = conn.execute(
-            "SELECT * FROM error_logs WHERE card_id=? AND space_id=? ORDER BY reviewed_at DESC",
-            (card_id, space_id),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM error_logs WHERE space_id=? ORDER BY reviewed_at DESC",
-            (space_id,),
-        ).fetchall()
-    conn.close()
-    return [ErrorLog(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        if card_id:
+            rows = conn.execute(
+                "SELECT * FROM error_logs WHERE card_id=? AND space_id=? ORDER BY reviewed_at DESC",
+                (card_id, space_id),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM error_logs WHERE space_id=? ORDER BY reviewed_at DESC",
+                (space_id,),
+            ).fetchall()
+        return [ErrorLog(**dict(r)) for r in rows]
 
 
 # ── Weak Chapters ─────────────────────────────────────────────────────────────
@@ -299,125 +294,140 @@ def upsert_weak_chapter(subject: str, chapter: str, error_rate: float,
         )
 
 
-def list_weak_chapters(subject: Optional[str] = None,
+def list_weak_chapters(subject: str | None = None,
                        space_id: str = DEFAULT_SPACE) -> list[WeakChapter]:
-    conn = get_connection()
-    if subject:
-        rows = conn.execute(
-            "SELECT * FROM weak_chapters WHERE subject=? AND space_id=? ORDER BY error_rate DESC",
-            (subject, space_id),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM weak_chapters WHERE space_id=? ORDER BY error_rate DESC",
-            (space_id,),
-        ).fetchall()
-    conn.close()
-    return [WeakChapter(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        if subject:
+            rows = conn.execute(
+                "SELECT * FROM weak_chapters WHERE subject=? AND space_id=? ORDER BY error_rate DESC",
+                (subject, space_id),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM weak_chapters WHERE space_id=? ORDER BY error_rate DESC",
+                (space_id,),
+            ).fetchall()
+        return [WeakChapter(**dict(r)) for r in rows]
 
 
 # ── Reviews ───────────────────────────────────────────────────────────────────
+
+_REVIEWED_NOW = object()  # sentinel: default = mark as reviewed now
+
 
 def insert_review(card_id: int, rating: int, scheduled_at: datetime,
                   stability: float, difficulty: float,
                   elapsed_ms: int = 0,
                   space_id: str = DEFAULT_SPACE,
-                  reviewed_at: datetime | None = None) -> int:
+                  reviewed_at: datetime | None = _REVIEWED_NOW,
+                  fsrs_state: str = "") -> int:
     with transaction() as conn:
-        ra = (reviewed_at or datetime.now()).isoformat()
+        if reviewed_at is _REVIEWED_NOW:
+            ra = datetime.now().isoformat()
+        elif reviewed_at is None:
+            ra = None
+        else:
+            ra = reviewed_at.isoformat()
         cur = conn.execute(
             """INSERT INTO reviews
                (card_id, rating, scheduled_at, reviewed_at, stability, difficulty,
-                elapsed_ms, space_id)
-               VALUES (?,?,?,?,?,?,?,?)""",
+                elapsed_ms, space_id, fsrs_state)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
             (card_id, rating, scheduled_at.isoformat(), ra,
-             stability, difficulty, elapsed_ms, space_id),
+             stability, difficulty, elapsed_ms, space_id, fsrs_state),
         )
         return cur.lastrowid
 
 
-def get_due_reviews(as_of: Optional[datetime] = None,
+def get_latest_review(card_id: int, space_id: str = DEFAULT_SPACE) -> dict | None:
+    """Get the most recent completed review for a card (with fsrs_state)."""
+    with read_conn() as conn:
+        row = conn.execute(
+            """SELECT * FROM reviews
+               WHERE card_id=? AND space_id=? AND reviewed_at IS NOT NULL
+               ORDER BY reviewed_at DESC LIMIT 1""",
+            (card_id, space_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_due_reviews(as_of: datetime | None = None,
                     space_id: str = DEFAULT_SPACE) -> list[Review]:
     as_of = as_of or datetime.now()
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT * FROM reviews
-           WHERE reviewed_at IS NULL AND scheduled_at <= ? AND space_id=?
-           ORDER BY scheduled_at""",
-        (as_of.isoformat(), space_id),
-    ).fetchall()
-    conn.close()
-    return [Review(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM reviews
+               WHERE reviewed_at IS NULL AND scheduled_at <= ? AND space_id=?
+               ORDER BY scheduled_at""",
+            (as_of.isoformat(), space_id),
+        ).fetchall()
+        return [Review(**dict(r)) for r in rows]
 
 
 # ── Error Stats ───────────────────────────────────────────────────────────────
 
 def error_stats_by_type(space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Count errors grouped by error_type."""
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT error_type, COUNT(*) as count
-           FROM error_logs WHERE space_id=? AND error_type != ''
-           GROUP BY error_type ORDER BY count DESC""",
-        (space_id,),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT error_type, COUNT(*) as count
+               FROM error_logs WHERE space_id=? AND error_type != ''
+               GROUP BY error_type ORDER BY count DESC""",
+            (space_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def error_stats_by_chapter(space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Count errors grouped by chapter, with card details."""
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT c.chapter, s.subject, COUNT(e.id) as error_count
-           FROM error_logs e
-           JOIN cards c ON c.id = e.card_id
-           JOIN sources s ON s.id = c.source_id
-           WHERE e.space_id=?
-           GROUP BY c.chapter, s.subject
-           ORDER BY error_count DESC""",
-        (space_id,),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT c.chapter, s.subject, COUNT(e.id) as error_count
+               FROM error_logs e
+               JOIN cards c ON c.id = e.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE e.space_id=?
+               GROUP BY c.chapter, s.subject
+               ORDER BY error_count DESC""",
+            (space_id,),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def list_errors_by_chapter(chapter: str,
                            space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Get all error logs for a specific chapter with card details."""
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
-                  c.front, c.back, c.chapter, c.page_number,
-                  s.title as source_title
-           FROM error_logs e
-           JOIN cards c ON c.id = e.card_id
-           JOIN sources s ON s.id = c.source_id
-           WHERE c.chapter=? AND e.space_id=?
-           ORDER BY e.reviewed_at DESC""",
-        (chapter, space_id),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
+                      c.front, c.back, c.chapter, c.page_number,
+                      s.title as source_title
+               FROM error_logs e
+               JOIN cards c ON c.id = e.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE c.chapter=? AND e.space_id=?
+               ORDER BY e.reviewed_at DESC""",
+            (chapter, space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def list_errors_by_type(error_type: str,
                         space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Get all error logs of a specific error type with card details."""
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
-                  c.front, c.back, c.chapter, c.page_number,
-                  s.title as source_title
-           FROM error_logs e
-           JOIN cards c ON c.id = e.card_id
-           JOIN sources s ON s.id = c.source_id
-           WHERE e.error_type=? AND e.space_id=?
-           ORDER BY e.reviewed_at DESC""",
-        (error_type, space_id),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT e.id, e.card_id, e.note, e.error_type, e.reviewed_at,
+                      c.front, c.back, c.chapter, c.page_number,
+                      s.title as source_title
+               FROM error_logs e
+               JOIN cards c ON c.id = e.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE e.error_type=? AND e.space_id=?
+               ORDER BY e.reviewed_at DESC""",
+            (error_type, space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── Time-based review views ──────────────────────────────────────────────────
@@ -425,20 +435,19 @@ def list_errors_by_type(error_type: str,
 def get_reviews_due_today(space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Cards due today (not yet reviewed)."""
     today_end = datetime.now().replace(hour=23, minute=59, second=59).isoformat()
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT r.id as review_id, r.card_id, r.scheduled_at,
-                  c.front, c.chapter, c.page_number, c.source_id,
-                  s.title as source_title
-           FROM reviews r
-           JOIN cards c ON c.id = r.card_id
-           JOIN sources s ON s.id = c.source_id
-           WHERE r.reviewed_at IS NULL AND r.scheduled_at <= ? AND r.space_id=?
-           ORDER BY r.scheduled_at""",
-        (today_end, space_id),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT r.id as review_id, r.card_id, r.scheduled_at,
+                      c.front, c.chapter, c.page_number, c.source_id,
+                      s.title as source_title
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE r.reviewed_at IS NULL AND r.scheduled_at <= ? AND r.space_id=?
+               ORDER BY r.scheduled_at""",
+            (today_end, space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def get_reviews_due_week(space_id: str = DEFAULT_SPACE) -> list[dict]:
@@ -447,22 +456,21 @@ def get_reviews_due_week(space_id: str = DEFAULT_SPACE) -> list[dict]:
     now = datetime.now()
     today_end = now.replace(hour=23, minute=59, second=59)
     week_end = (now + timedelta(days=7)).replace(hour=23, minute=59, second=59)
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT r.id as review_id, r.card_id, r.scheduled_at,
-                  c.front, c.chapter, c.page_number, c.source_id,
-                  s.title as source_title
-           FROM reviews r
-           JOIN cards c ON c.id = r.card_id
-           JOIN sources s ON s.id = c.source_id
-           WHERE r.reviewed_at IS NULL
-             AND r.scheduled_at > ? AND r.scheduled_at <= ?
-             AND r.space_id=?
-           ORDER BY r.scheduled_at""",
-        (today_end.isoformat(), week_end.isoformat(), space_id),
-    ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT r.id as review_id, r.card_id, r.scheduled_at,
+                      c.front, c.chapter, c.page_number, c.source_id,
+                      s.title as source_title
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE r.reviewed_at IS NULL
+                 AND r.scheduled_at > ? AND r.scheduled_at <= ?
+                 AND r.space_id=?
+               ORDER BY r.scheduled_at""",
+            (today_end.isoformat(), week_end.isoformat(), space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── Annotations ──────────────────────────────────────────────────────────────
@@ -486,15 +494,14 @@ def insert_annotation(source_id: int, page_number: int, ann_type: str,
 
 def list_annotations(source_id: int, page_number: int,
                      space_id: str = DEFAULT_SPACE) -> list[Annotation]:
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT * FROM annotations
-           WHERE source_id=? AND page_number=? AND space_id=?
-           ORDER BY created_at""",
-        (source_id, page_number, space_id),
-    ).fetchall()
-    conn.close()
-    return [Annotation(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM annotations
+               WHERE source_id=? AND page_number=? AND space_id=?
+               ORDER BY created_at""",
+            (source_id, page_number, space_id),
+        ).fetchall()
+        return [Annotation(**dict(r)) for r in rows]
 
 
 def delete_annotation(ann_id: int) -> None:
@@ -512,12 +519,11 @@ def update_annotation_card(ann_id: int, card_id: int) -> None:
 
 def list_cards_for_page(source_id: int, page_number: int,
                         space_id: str = DEFAULT_SPACE) -> list[Card]:
-    conn = get_connection()
-    rows = conn.execute(
-        """SELECT * FROM cards
-           WHERE source_id=? AND page_number=? AND space_id=?
-           ORDER BY created_at""",
-        (source_id, page_number, space_id),
-    ).fetchall()
-    conn.close()
-    return [Card(**dict(r)) for r in rows]
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM cards
+               WHERE source_id=? AND page_number=? AND space_id=?
+               ORDER BY created_at""",
+            (source_id, page_number, space_id),
+        ).fetchall()
+        return [Card(**dict(r)) for r in rows]
