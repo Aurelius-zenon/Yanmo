@@ -136,7 +136,7 @@ def migrate():
         # Migration: add fsrs_state column to reviews (safe to run multiple times)
         try:
             conn.execute("ALTER TABLE reviews ADD COLUMN fsrs_state TEXT NOT NULL DEFAULT ''")
-        except Exception:
+        except sqlite3.OperationalError:
             pass  # column already exists
 
 

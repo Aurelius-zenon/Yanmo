@@ -1,7 +1,6 @@
 """Load subject profiles from TOML config files."""
 import tomllib
 from pathlib import Path
-from typing import Optional
 
 CONFIGS_DIR = Path(__file__).parent / "configs"
 

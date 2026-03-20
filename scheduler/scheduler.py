@@ -5,7 +5,6 @@ Falls back to a pure-Python FSRS-6 implementation if py-fsrs is not installed.
 import json
 import math
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 import core.db as db
 from scheduler.balance import balance_load as _balance_load
@@ -28,7 +27,7 @@ except ImportError:
 _schedulers: dict[str, "FSRSScheduler"] = {}
 
 
-def _get_scheduler(subject_code: str = "") -> Optional["FSRSScheduler"]:
+def _get_scheduler(subject_code: str = "") -> "FSRSScheduler | None":
     """Get or create a Scheduler with desired_retention from TOML config."""
     if not _fsrs_available:
         return None
@@ -175,8 +174,8 @@ def optimize_parameters(space_id: str = "default",
             result["optimal_retention"] = optimizer.compute_optimal_retention(
                 parameters=optimal_params
             )
-        except Exception:
-            pass
+        except (RuntimeError, ValueError):
+            pass  # insufficient data or torch error
 
     return result
 
