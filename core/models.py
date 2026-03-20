@@ -48,6 +48,7 @@ class Review:
     difficulty: float
     elapsed_ms: int = 0  # answer time in ms
     space_id: str = DEFAULT_SPACE
+    fsrs_state: str = ""  # JSON-serialized FSRSCard state
 
 
 @dataclass

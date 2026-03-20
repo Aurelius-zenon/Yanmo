@@ -119,7 +119,11 @@ def htmx_import(
     chapter: str = Form("未分类"),
     file: UploadFile = File(...),
 ):
-    dest = UPLOAD_DIR / file.filename
+    dest = UPLOAD_DIR / Path(file.filename).name  # strip directory components
+    if not dest.name or dest.name.startswith('.'):
+        return templates.TemplateResponse("partials/import_result.html", {
+            "request": request, "ok": False, "msg": "无效文件名",
+        })
     with dest.open("wb") as f:
         shutil.copyfileobj(file.file, f)
     try:
@@ -131,9 +135,9 @@ def htmx_import(
         else:
             raise ValueError(f"不支持的文件格式：{ext}")
         source = db.get_source(source_id)
-        msg = f"导入成功：{source.title}（{source.page_count} 页）"
+        msg = f"导入成功：{source.title}（{source.page_count} 页）" if source else "导入完成"
         ok = True
-    except Exception as e:
+    except (FileNotFoundError, ValueError, OSError) as e:
         msg = f"导入失败：{e}"
         ok = False
     return templates.TemplateResponse("partials/import_result.html", {

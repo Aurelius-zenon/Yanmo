@@ -12,32 +12,34 @@ def ingest_pdf(path: str, title: str, subject: str, chapter: str = "未分类") 
         raise FileNotFoundError(path)
 
     doc = fitz.open(path)
-    page_count = doc.page_count
+    try:
+        page_count = doc.page_count
 
-    source_id = db.insert_source(
-        path=str(p.resolve()),
-        title=title,
-        subject=subject,
-        page_count=page_count,
-    )
+        source_id = db.insert_source(
+            path=str(p.resolve()),
+            title=title,
+            subject=subject,
+            page_count=page_count,
+        )
 
-    for page_num in range(page_count):
-        page = doc[page_num]
-        text = (page.get_text() or "").strip()
-        if not text:
-            continue
-        for chunk in _chunk_text(text, size=500):
-            db.insert_card(
-                source_id=source_id,
-                chapter=chapter,
-                card_type="concept",
-                front=f"[p.{page_num + 1}] {chunk[:120]}",
-                back=chunk,
-                page_number=page_num + 1,
-                context_snippet=chunk[:200],
-            )
+        for page_num in range(page_count):
+            page = doc[page_num]
+            text = (page.get_text() or "").strip()
+            if not text:
+                continue
+            for chunk in _chunk_text(text, size=500):
+                db.insert_card(
+                    source_id=source_id,
+                    chapter=chapter,
+                    card_type="concept",
+                    front=f"[p.{page_num + 1}] {chunk[:120]}",
+                    back=chunk,
+                    page_number=page_num + 1,
+                    context_snippet=chunk[:200],
+                )
+    finally:
+        doc.close()
 
-    doc.close()
     return source_id
 
 
