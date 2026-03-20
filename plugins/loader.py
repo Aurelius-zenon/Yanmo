@@ -42,6 +42,11 @@ def load_profile(subject_code: str) -> dict:
     for key in _DEFAULTS:
         profile[key] = {**_DEFAULTS.get(key, {}), **data.get(key, {})}
 
+    # Pass through extra TOML sections not in defaults (schedule, chapters, etc.)
+    for key in data:
+        if key not in profile:
+            profile[key] = data[key]
+
     # card_types needs special handling: TOML has nested tables
     if "card_types" in data:
         ct = data["card_types"]

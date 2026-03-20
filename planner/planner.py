@@ -11,25 +11,29 @@ MAX_DAILY_CARDS = 30  # fallback
 SPRINT_THRESHOLD_DAYS = 60
 SPRINT_SKIP_RETRIEVABILITY = 0.85  # skip card if R on exam day > this
 
-# ── Exam config (stored in memory, set via UI) ───────────────────────────────
-
-_exam_date: date | None = None
+# ── Exam config (persisted to DB) ─────────────────────────────────────────
 
 
 def set_exam_date(d: date | None):
-    global _exam_date
-    _exam_date = d
+    db.set_setting("exam_date", d.isoformat() if d else None)
 
 
 def get_exam_date() -> date | None:
-    return _exam_date
+    val = db.get_setting("exam_date")
+    if val:
+        try:
+            return date.fromisoformat(val)
+        except ValueError:
+            return None
+    return None
 
 
 def days_until_exam(target: date | None = None) -> int | None:
-    if _exam_date is None:
+    exam = get_exam_date()
+    if exam is None:
         return None
     target = target or date.today()
-    delta = (_exam_date - target).days
+    delta = (exam - target).days
     return max(0, delta)
 
 
@@ -66,7 +70,7 @@ def daily_plan(target_date: date | None = None,
         "is_done": is_done,
         "sprint_mode": sprint,
         "days_remaining": remaining,
-        "exam_date": _exam_date.isoformat() if _exam_date else None,
+        "exam_date": get_exam_date().isoformat() if get_exam_date() else None,
         "suggested_sessions": _build_sessions(mix, weak, is_done, sprint, remaining),
     }
 

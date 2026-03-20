@@ -8,7 +8,12 @@
       "Bash(grep:*)",
       "WebSearch",
       "Bash(python -m pytest tests/ -v)",
-      "Bash(find /d/study-tool/tests -type f -name *.py)"
+      "Bash(find /d/study-tool/tests -type f -name *.py)",
+      "WebFetch(domain:www.cogn-iq.org)",
+      "WebFetch(domain:expertium.github.io)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
     ]
   }
 }

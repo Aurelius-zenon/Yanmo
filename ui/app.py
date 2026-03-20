@@ -15,7 +15,7 @@ from tracker.tracker import (
     get_errors_for_chapter, get_errors_for_type, ERROR_TYPE_LABELS,
 )
 from planner.planner import daily_plan, set_exam_date, get_exam_date
-from scheduler.scheduler import process_review
+from scheduler.scheduler import process_review, schedule_new_card
 from cards.templates import CARD_TEMPLATES, format_card_back, get_templates
 from plugins.loader import list_profiles, get_card_types, get_error_types
 from reader.renderer import (
@@ -161,7 +161,12 @@ def htmx_log_error(request: Request, card_id: int = Form(...),
 @app.post("/htmx/review", response_class=HTMLResponse)
 def htmx_review(request: Request, card_id: int = Form(...),
                 rating: int = Form(...), elapsed_ms: int = Form(0)):
-    process_review(card_id, rating, elapsed_ms=elapsed_ms)
+    card = db.get_card(card_id)
+    subject_code = ""
+    if card:
+        source = db.get_source(card.source_id)
+        subject_code = source.subject if source else ""
+    process_review(card_id, rating, elapsed_ms=elapsed_ms, subject_code=subject_code)
     plan = daily_plan()
     mix = plan["mix"]
     current = mix[0] if mix else None
@@ -252,7 +257,8 @@ def htmx_create_card(
     )
     # Get or create a "manual" source for hand-created cards
     manual_source = _get_manual_source()
-    db.insert_card(manual_source, chapter, card_type, front, final_back)
+    card_id = db.insert_card(manual_source, chapter, card_type, front, final_back)
+    schedule_new_card(card_id)
     return HTMLResponse(f'<p class="msg-ok">卡片已创建：{front[:50]}</p>')
 
 
@@ -367,6 +373,7 @@ def htmx_reader_create_card(
         source_id=source_id, chapter=chapter, card_type="concept",
         front=front, back=back, page_number=page_number,
     )
+    schedule_new_card(card_id)
     if ann_id:
         db.update_annotation_card(ann_id, card_id)
     return HTMLResponse(f'<p class="msg-ok">卡片已创建（ID: {card_id}）</p>')

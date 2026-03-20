@@ -70,7 +70,7 @@ def process_review(card_id: int, rating: int,
     scheduler = _get_scheduler(subject_code)
     if scheduler:
         return _process_fsrs(scheduler, card_id, rating, elapsed_ms, space_id)
-    return _process_simple(card_id, rating, elapsed_ms, space_id)
+    return _process_simple(card_id, rating, elapsed_ms, space_id, subject_code)
 
 
 # ── FSRS path (py-fsrs v6 installed) ────────────────────────────────────────
@@ -103,11 +103,14 @@ def _process_fsrs(scheduler, card_id: int, rating: int,
     state_json = json.dumps(fsrs_card.to_dict())
     next_due = fsrs_card.due.astimezone().replace(tzinfo=None)
 
-    # Load balancing: shift to lightest day within ±3 day window
-    # Only for intervals >= 3 days (don't shift short-term reviews)
+    # Load balancing: adaptive window based on interval length
     days_until = (next_due - datetime.now()).days
     if days_until >= 3:
-        next_due = _balance_load(next_due, space_id)
+        next_due = _balance_load(
+            next_due, space_id,
+            interval_days=days_until,
+            difficulty=fsrs_card.difficulty or 5.0,
+        )
 
     db.insert_review(
         card_id=card_id,
@@ -300,17 +303,20 @@ def _stability_after_recall(s: float, d: float, r: float, rating: int) -> float:
     return s * (1 + growth)
 
 
-def _stability_after_lapse(s: float, d: float, r: float) -> float:
+def _stability_after_lapse(s: float, d: float, r: float,
+                           elapsed_days: float = 0.0) -> float:
     """S'_f: stability after forgetting (FSRS-6, min of long-term and short-term)."""
     s_long = _W[11] * (d ** -_W[12]) * ((s + 1) ** _W[13] - 1) * math.exp(
         (1 - r) * _W[14]
     )
-    s_short = s / math.exp(_W[17] * _W[18])
+    # Short-term: decay based on actual elapsed time since last review
+    s_short = s * math.exp(_W[17] * (elapsed_days * _W[19] - _W[18]))
     return max(0.01, min(s_long, s_short))
 
 
 def _process_simple(card_id: int, rating: int,
-                    elapsed_ms: int, space_id: str) -> datetime:
+                    elapsed_ms: int, space_id: str,
+                    subject_code: str = "") -> datetime:
     """Pure-Python FSRS-6 fallback using default parameters."""
     latest = db.get_latest_review(card_id, space_id)
 
@@ -331,20 +337,28 @@ def _process_simple(card_id: int, rating: int,
         r = (1.0 + FSRS_FACTOR * elapsed / old_s) ** FSRS_DECAY if old_s > 0 else 0.0
 
         if rating == 1:  # Again (lapse)
-            stability = _stability_after_lapse(old_s, old_d, r)
+            stability = _stability_after_lapse(old_s, old_d, r, elapsed)
         else:
             stability = _stability_after_recall(old_s, old_d, r, rating)
 
         difficulty = _next_difficulty(old_d, rating)
 
-    # Compute interval from stability and desired retention (default 0.9)
-    interval_days = (stability / FSRS_FACTOR) * (0.9 ** (1.0 / FSRS_DECAY) - 1)
+    # Compute interval from stability and desired retention (from TOML config)
+    from plugins.loader import get_fsrs_config
+    desired_retention = get_fsrs_config(subject_code).get("desired_retention", 0.9)
+    desired_retention = max(0.7, min(0.97, desired_retention))
+    interval_days = (stability / FSRS_FACTOR) * (desired_retention ** (1.0 / FSRS_DECAY) - 1)
     interval_days = max(1, round(interval_days))
     next_due = datetime.now() + timedelta(days=interval_days)
 
-    # Load balancing: shift to lightest day within ±3 day window
+    # Load balancing: adaptive window based on interval length
     if interval_days >= 3:
-        next_due = _balance_load(next_due, space_id)
+        next_due = _balance_load(
+            next_due, space_id,
+            interval_days=interval_days,
+            difficulty=round(difficulty, 4),
+            subject_code=subject_code,
+        )
 
     db.insert_review(
         card_id=card_id,

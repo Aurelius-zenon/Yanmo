@@ -132,6 +132,11 @@ def migrate():
             );
             CREATE INDEX IF NOT EXISTS idx_ann_source_page
                 ON annotations(source_id, page_number);
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         """)
         # Migration: add fsrs_state column to reviews (safe to run multiple times)
         try:
@@ -527,3 +532,23 @@ def list_cards_for_page(source_id: int, page_number: int,
             (source_id, page_number, space_id),
         ).fetchall()
         return [Card(**dict(r)) for r in rows]
+
+
+# ── Settings ────────────────────────────────────────────────────────────────
+
+def get_setting(key: str) -> str | None:
+    with read_conn() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+
+def set_setting(key: str, value: str | None):
+    with transaction() as conn:
+        if value is None:
+            conn.execute("DELETE FROM settings WHERE key=?", (key,))
+        else:
+            conn.execute(
+                """INSERT INTO settings (key, value) VALUES (?, ?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                (key, value),
+            )

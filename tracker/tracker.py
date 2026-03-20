@@ -12,28 +12,36 @@ def log_error(card_id: int, note: str = "", error_type: str = "") -> int:
 
 
 def _refresh_weak_chapters():
-    """Recompute error_rate for all (subject, chapter) pairs."""
-    all_cards = db.list_cards()
-    all_errors = db.list_error_logs()
+    """Recompute error_rate for all (subject, chapter) pairs.
+    error_rate = (unique cards with errors) / (total cards in chapter), capped at 1.0.
+    Uses a single JOIN query to avoid N+1 get_source calls.
+    """
+    with db.read_conn() as conn:
+        # Single query: get chapter stats with subject info via JOIN
+        rows = conn.execute(
+            """SELECT s.subject, c.chapter, c.id as card_id
+               FROM cards c
+               JOIN sources s ON s.id = c.source_id"""
+        ).fetchall()
 
-    error_counts: dict[int, int] = defaultdict(int)
-    for e in all_errors:
-        error_counts[e.card_id] += 1
+        error_card_ids = conn.execute(
+            "SELECT DISTINCT card_id FROM error_logs"
+        ).fetchall()
+
+    errored = {r["card_id"] for r in error_card_ids}
 
     chapter_total: dict[tuple, int] = defaultdict(int)
-    chapter_errors: dict[tuple, int] = defaultdict(int)
+    chapter_error_cards: dict[tuple, set] = defaultdict(set)
 
-    for card in all_cards:
-        source = db.get_source(card.source_id)
-        if source is None:
-            continue
-        key = (source.subject, card.chapter)
+    for row in rows:
+        key = (row["subject"], row["chapter"])
         chapter_total[key] += 1
-        chapter_errors[key] += error_counts.get(card.id, 0)
+        if row["card_id"] in errored:
+            chapter_error_cards[key].add(row["card_id"])
 
     for (subject, chapter), total in chapter_total.items():
-        errors = chapter_errors[(subject, chapter)]
-        rate = errors / total if total else 0.0
+        error_count = len(chapter_error_cards[(subject, chapter)])
+        rate = min(1.0, error_count / total) if total else 0.0
         db.upsert_weak_chapter(subject, chapter, round(rate, 4))
 
 
