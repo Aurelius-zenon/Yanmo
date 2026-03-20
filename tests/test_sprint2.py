@@ -76,7 +76,7 @@ def test_reviews_due_week():
     sid = db.insert_source("b.pdf", "B", "概率", 3)
     cid = db.insert_card(sid, "条件概率", "concept", "贝叶斯", "...")
     future = datetime.now() + timedelta(days=3)
-    db.insert_review(cid, rating=0, scheduled_at=future,
+    db.insert_review(cid, rating=-1, scheduled_at=future,
                      stability=0, difficulty=0, reviewed_at=None)
     week = db.get_reviews_due_week()
     assert len(week) == 1

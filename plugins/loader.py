@@ -78,6 +78,11 @@ def get_rules(subject_code: str) -> dict:
     return load_profile(subject_code).get("rules", _DEFAULTS["rules"])
 
 
+def get_fsrs_config(subject_code: str = "") -> dict:
+    """Get FSRS configuration (desired_retention, etc.) for a subject."""
+    return load_profile(subject_code).get("fsrs", _DEFAULTS["fsrs"])
+
+
 def list_profiles() -> list[dict]:
     """List all available subject profiles."""
     profiles = []
