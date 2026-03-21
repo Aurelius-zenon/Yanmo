@@ -86,8 +86,7 @@ def test_review_mix_interleaving():
         for i in range(3):
             cid = db.insert_card(sid, ch, "concept", f"{ch}题{i}", "...")
             schedule_new_card(cid)
-    due = db.get_due_reviews()
-    mix = build_review_mix(due)
+    mix = build_review_mix()
     # Should have cards from multiple chapters (shuffled)
     chapters_in_mix = set(item["chapter"] for item in mix)
     assert len(chapters_in_mix) > 1

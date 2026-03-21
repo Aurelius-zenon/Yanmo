@@ -17,6 +17,9 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA synchronous=NORMAL")   # safe with WAL, 2-3x faster writes
+    conn.execute("PRAGMA cache_size=-8000")      # 8MB page cache (default 2MB)
+    conn.execute("PRAGMA busy_timeout=5000")     # wait 5s on lock instead of failing
     return conn
 
 
@@ -133,6 +136,31 @@ def migrate():
             CREATE INDEX IF NOT EXISTS idx_ann_source_page
                 ON annotations(source_id, page_number);
 
+            -- reviews: get_latest_review() hot path (called every rating)
+            CREATE INDEX IF NOT EXISTS idx_reviews_card_latest
+                ON reviews(card_id, space_id, reviewed_at DESC);
+
+            -- reviews: get_due_reviews() / balance_load() pending reviews
+            CREATE INDEX IF NOT EXISTS idx_reviews_pending
+                ON reviews(space_id, scheduled_at)
+                WHERE reviewed_at IS NULL;
+
+            -- cards: list_cards(source_id=X), JOIN in weak chapter refresh
+            CREATE INDEX IF NOT EXISTS idx_cards_source
+                ON cards(source_id, space_id);
+
+            -- cards: list_errors_by_chapter JOIN, error_stats_by_chapter
+            CREATE INDEX IF NOT EXISTS idx_cards_chapter
+                ON cards(chapter, space_id);
+
+            -- error_logs: DISTINCT card_id in weak chapter refresh
+            CREATE INDEX IF NOT EXISTS idx_error_logs_card
+                ON error_logs(card_id);
+
+            -- error_logs: error_stats_by_type, list_errors_by_type
+            CREATE INDEX IF NOT EXISTS idx_error_logs_space_type
+                ON error_logs(space_id, error_type);
+
             CREATE TABLE IF NOT EXISTS settings (
                 key   TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -177,6 +205,13 @@ def insert_source(path: str, title: str, subject: str, page_count: int,
 def get_source(source_id: int) -> Source | None:
     with read_conn() as conn:
         row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+        return Source(**dict(row)) if row else None
+
+
+def get_source_by_path(path: str) -> Source | None:
+    """Lookup source by path (uses UNIQUE index on sources.path)."""
+    with read_conn() as conn:
+        row = conn.execute("SELECT * FROM sources WHERE path=?", (path,)).fetchone()
         return Source(**dict(row)) if row else None
 
 
@@ -367,6 +402,29 @@ def get_due_reviews(as_of: datetime | None = None,
             (as_of.isoformat(), space_id),
         ).fetchall()
         return [Review(**dict(r)) for r in rows]
+
+
+def get_due_reviews_with_details(
+    as_of: datetime, space_id: str = DEFAULT_SPACE
+) -> list[dict]:
+    """Load pending reviews with card + source details in a single JOIN query."""
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT r.id AS review_id, r.card_id, r.scheduled_at,
+                      r.stability, r.difficulty, r.fsrs_state,
+                      c.front, c.back, c.chapter, c.card_type,
+                      c.source_id, c.page_number, c.context_snippet,
+                      s.title AS source_title, s.subject AS source_subject
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE r.reviewed_at IS NULL
+                 AND r.scheduled_at <= ?
+                 AND r.space_id = ?
+               ORDER BY r.scheduled_at""",
+            (as_of.isoformat(), space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── Error Stats ───────────────────────────────────────────────────────────────

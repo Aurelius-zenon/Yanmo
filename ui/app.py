@@ -13,6 +13,7 @@ from tracker.tracker import (
     log_error, get_weak_chapters, get_error_logs,
     get_error_type_stats, get_error_chapter_stats,
     get_errors_for_chapter, get_errors_for_type, ERROR_TYPE_LABELS,
+    refresh_all_weak_chapters,
 )
 from planner.planner import daily_plan, set_exam_date, get_exam_date
 from scheduler.scheduler import process_review, schedule_new_card
@@ -60,6 +61,7 @@ def search_page(request: Request, q: str = ""):
 
 @app.get("/tracker", response_class=HTMLResponse)
 def tracker_page(request: Request):
+    refresh_all_weak_chapters()
     weak = get_weak_chapters()
     errors = get_error_logs()
     cards = db.list_cards()
@@ -264,10 +266,9 @@ def htmx_create_card(
 
 def _get_manual_source() -> int:
     """Get or create the 'manual' source for hand-created cards."""
-    sources = db.list_sources()
-    for s in sources:
-        if s.path == "__manual__":
-            return s.id
+    source = db.get_source_by_path("__manual__")
+    if source:
+        return source.id
     return db.insert_source("__manual__", "手动创建", "通用", 0)
 
 
