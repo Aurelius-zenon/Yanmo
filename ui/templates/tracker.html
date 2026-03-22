@@ -135,21 +135,32 @@
                     </div>
                 </div>
 
-                <!-- 模拟热力图 -->
+                <!-- 真实热力图 (来自后端 heatmap_data) -->
                 <div id="heatmap-container" class="flex gap-1.5 overflow-x-auto custom-scrollbar pb-4">
-                    <!-- 热力图由 JS 生成 (固定种子，展示一致) -->
+                    <!-- 热力图由 JS 生成 (使用真实后端数据) -->
                 </div>
                 <script>
-                    // 简易伪随机 (固定种子 → 每次渲染一致)
-                    let _seed = 42;
-                    function seededRandom() { _seed = (_seed * 16807 + 0) % 2147483647; return _seed / 2147483647; }
+                    const heatmapData = {{ heatmap_data | tojson }};
+                    const reviewMap = {};
+                    for (const d of heatmapData) { reviewMap[d.day] = d.reviews; }
 
+                    // 生成过去52周的日期格网
                     const heatmap = document.getElementById('heatmap-container');
+                    const today = new Date();
+                    // 找到本周日（周日为一列的末尾）
+                    const startDay = new Date(today);
+                    startDay.setDate(today.getDate() - today.getDay() - 52 * 7 + 1);
+
+                    const maxReviews = Math.max(...Object.values(reviewMap), 1);
                     for(let w=0; w<52; w++) {
                         const col = document.createElement('div');
                         col.className = 'flex flex-col gap-1.5';
                         for(let d=0; d<7; d++) {
-                            const intensity = seededRandom();
+                            const date = new Date(startDay);
+                            date.setDate(startDay.getDate() + w*7 + d);
+                            const key = date.toISOString().slice(0,10);
+                            const count = reviewMap[key] || 0;
+                            const intensity = count / maxReviews;
                             let colorClass = 'bg-paper-dark border border-paper-border';
                             if(intensity > 0.8) colorClass = 'bg-ink-dark';
                             else if(intensity > 0.6) colorClass = 'bg-ink-base';
@@ -176,23 +187,27 @@
                 </div>
 
                 <!-- 核心数据看板 -->
-                <div class="grid grid-cols-3 gap-8 mb-10">
-                    <div class="flex flex-col">
-                        <span class="text-xs font-sans text-ink-light mb-2">今日专注</span>
-                        <div class="font-serif text-4xl text-ink-dark">4<span class="text-xl mx-0.5 text-ink-base">时</span>15<span class="text-xl mx-0.5 text-ink-base">刻</span></div>
-                        <span class="text-[10px] font-sans text-jade mt-2 flex items-center gap-1">
-                            <span class="inline-block transform -rotate-45">→</span> 较昨日多燃 1时
-                        </span>
+                {% set today_h = focus_stats.today_ms // 3600000 %}
+                {% set today_m = (focus_stats.today_ms % 3600000) // 60000 %}
+                {% set week_h = focus_stats.week_ms // 3600000 %}
+                {% set week_m = (focus_stats.week_ms % 3600000) // 60000 %}
+                {% set month_h = focus_stats.month_ms // 3600000 %}
+                {% set month_m = (focus_stats.month_ms % 3600000) // 60000 %}
+                {% set week_pct = [focus_stats.week_ms * 100 // (40 * 3600000), 100] | min if focus_stats.week_ms > 0 else 0 %}
+                <div class=”grid grid-cols-3 gap-8 mb-10”>
+                    <div class=”flex flex-col”>
+                        <span class=”text-xs font-sans text-ink-light mb-2”>今日专注</span>
+                        <div class=”font-serif text-4xl text-ink-dark”>{{ today_h }}<span class=”text-xl mx-0.5 text-ink-base”>时</span>{{ today_m }}<span class=”text-xl mx-0.5 text-ink-base”>刻</span></div>
                     </div>
-                    <div class="flex flex-col border-l border-ink-pale/30 pl-8">
-                        <span class="text-xs font-sans text-ink-light mb-2">本周累计</span>
-                        <div class="font-serif text-4xl text-ink-base tabular-nums">22<span class="text-xl mx-0.5 text-ink-base">时</span></div>
-                        <span class="text-[10px] font-sans text-ink-light mt-2">目标进度 55%</span>
+                    <div class=”flex flex-col border-l border-ink-pale/30 pl-8”>
+                        <span class=”text-xs font-sans text-ink-light mb-2”>本周累计</span>
+                        <div class=”font-serif text-4xl text-ink-base tabular-nums”>{{ week_h }}<span class=”text-xl mx-0.5 text-ink-base”>时</span>{{ week_m }}<span class=”text-xl mx-0.5 text-ink-base”>刻</span></div>
+                        <span class=”text-[10px] font-sans text-ink-light mt-2”>目标进度 {{ week_pct }}%</span>
                     </div>
-                    <div class="flex flex-col border-l border-ink-pale/30 pl-8">
-                        <span class="text-xs font-sans text-ink-light mb-2">本月累计</span>
-                        <div class="font-serif text-4xl text-ink-base tabular-nums">85<span class="text-xl mx-0.5 text-ink-base">时</span></div>
-                        <span class="text-[10px] font-sans text-ink-light mt-2 italic">“书山有路勤为径”</span>
+                    <div class=”flex flex-col border-l border-ink-pale/30 pl-8”>
+                        <span class=”text-xs font-sans text-ink-light mb-2”>本月累计</span>
+                        <div class=”font-serif text-4xl text-ink-base tabular-nums”>{{ month_h }}<span class=”text-xl mx-0.5 text-ink-base”>时</span>{{ month_m }}<span class=”text-xl mx-0.5 text-ink-base”>刻</span></div>
+                        <span class=”text-[10px] font-sans text-ink-light mt-2 italic”>”书山有路勤为径”</span>
                     </div>
                 </div>
 
@@ -230,26 +245,26 @@
                         </a>
                     </div>
                     <div class="relative pl-4 border-l border-ink-pale space-y-6">
+                        {% if timeline %}
+                        {% for event in timeline %}
                         <div class="relative group">
-                            <span class="absolute right-0 top-0 text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-0.5 border border-paper-border opacity-0 group-hover:opacity-100 transition-opacity">耗时 45m</span>
+                            {% if event.type == 'focus' %}
+                            <span class="absolute right-0 top-0 text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-0.5 border border-paper-border opacity-0 group-hover:opacity-100 transition-opacity">耗时 {{ event.duration_ms // 60000 }}m</span>
+                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-jade"></div>
+                            <p class="text-xs text-ink-light font-sans mb-1">{{ event.time[11:16] }}</p>
+                            <p class="font-serif text-ink-dark text-sm font-bold">专注时段</p>
+                            {% if event.note %}<p class="font-sans text-xs text-ink-light mt-0.5">{{ event.note }}</p>{% endif %}
+                            {% else %}
                             <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-seal"></div>
-                            <p class="text-xs text-ink-light font-sans mb-1">08:30</p>
-                            <p class="font-serif text-ink-dark text-sm font-bold">早功课</p>
-                            <p class="font-sans text-xs text-ink-base mt-1">完成了 32 张 FSRS 政治复习卡片复习。</p>
+                            <p class="text-xs text-ink-light font-sans mb-1">{{ event.time[11:16] }}</p>
+                            <p class="font-serif text-ink-dark text-sm font-bold">{{ event.front }}</p>
+                            {% if event.chapter %}<p class="font-sans text-xs text-ink-light mt-0.5">{{ event.chapter }}</p>{% endif %}
+                            {% endif %}
                         </div>
-                        <div class="relative group">
-                            <span class="absolute right-0 top-0 text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-0.5 border border-paper-border opacity-0 group-hover:opacity-100 transition-opacity">耗时 90m</span>
-                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-ink-light"></div>
-                            <p class="text-xs text-ink-light font-sans mb-1">10:15</p>
-                            <p class="font-serif text-ink-dark text-sm font-bold">文献批注</p>
-                            <p class="font-sans text-xs text-ink-base mt-1">阅读《张宇高等数学18讲》至 第七讲，新增 3 条朱批记录。</p>
-                        </div>
-                        <div class="relative opacity-40">
-                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-paper-border"></div>
-                            <p class="text-xs text-ink-light font-sans mb-1">14:00 (计划)</p>
-                            <p class="font-serif text-ink-dark text-sm font-bold">薄弱加厚</p>
-                            <p class="font-sans text-xs text-ink-base mt-1">进行“图的遍历”算法题目强化。</p>
-                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <p class=”font-sans text-xs text-ink-light”>今日暂无记录</p>
+                        {% endif %}
                     </div>
                 </div>
 
