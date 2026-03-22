@@ -2,9 +2,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# System deps for PyMuPDF and tesseract
+# System deps for PyMuPDF, tesseract, and OpenDataLoader (Java 17)
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends gcc tesseract-ocr && \
+    apt-get install -y --no-install-recommends gcc tesseract-ocr default-jre-headless && \
     rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

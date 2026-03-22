@@ -7,6 +7,9 @@ jinja2==3.1.4
 # PDF
 PyMuPDF>=1.24.0
 
+# Structured PDF parsing (requires Java 11+, optional — PyMuPDF fallback if unavailable)
+opendataloader-pdf>=0.1.0
+
 # OCR (lightweight fallback)
 pytesseract==0.3.13
 Pillow==10.4.0

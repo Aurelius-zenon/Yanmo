@@ -8,6 +8,7 @@ import shutil
 import core.db as db
 from ingest.pdf import ingest_pdf
 from ingest.markdown import ingest_markdown
+from ingest.cache import read_odl_cache
 from search.search import search
 from tracker.tracker import (
     log_error, get_weak_chapters, get_error_logs,
@@ -182,7 +183,7 @@ def htmx_import(
         else:
             raise ValueError(f"不支持的文件格式：{ext}")
         source = db.get_source(source_id)
-        msg = f"导入成功：{source.title}（{source.page_count} 页）" if source else "导入完成"
+        msg = f"导入成功：{source.title}，已收录" if source else "导入完成"
         ok = True
     except (FileNotFoundError, ValueError, OSError) as e:
         msg = f"导入失败：{e}"
@@ -405,6 +406,58 @@ def htmx_reader_create_card(
     if ann_id:
         db.update_annotation_card(ann_id, card_id)
     return HTMLResponse(f'<p class="msg-ok">卡片已创建（ID: {card_id}）</p>')
+
+
+# ── ODL structured elements ─────────────────────────────────────────────────
+
+_ELEMENT_TYPE_TO_CARD_TYPE = {
+    "heading": "concept",
+    "paragraph": "concept",
+    "table": "concept",
+    "list": "concept",
+    "formula": "computation",
+    "caption": "concept",
+    "image": "concept",
+}
+
+
+@app.get("/htmx/reader/elements/{source_id}/{page_num}", response_class=HTMLResponse)
+def htmx_reader_elements(request: Request, source_id: int, page_num: int):
+    """Render ODL-parsed elements for a page as an HTMX partial."""
+    cache = read_odl_cache(source_id)
+    elements = []
+    parser = "none"
+    if cache:
+        parser = cache.get("parser", "unknown")
+        elements = [e for e in cache.get("elements", []) if e.get("page") == page_num]
+    return templates.TemplateResponse("partials/odl_elements.html", {
+        "request": request,
+        "elements": elements,
+        "source_id": source_id,
+        "page_num": page_num,
+        "parser": parser,
+    })
+
+
+@app.post("/htmx/reader/forge-card", response_class=HTMLResponse)
+def htmx_forge_card(
+    request: Request,
+    source_id: int = Form(...),
+    page_number: int = Form(...),
+    element_type: str = Form("paragraph"),
+    content: str = Form(...),
+    chapter: str = Form("未分类"),
+):
+    """Create a card from an ODL element — the '结丹入匣' action."""
+    front = f"[p.{page_number}] {content[:120]}"
+    card_type = _ELEMENT_TYPE_TO_CARD_TYPE.get(element_type, "concept")
+    card_id = db.insert_card(
+        source_id=source_id, chapter=chapter, card_type=card_type,
+        front=front, back=content, page_number=page_number,
+        context_snippet=content[:200],
+    )
+    schedule_new_card(card_id)
+    return HTMLResponse(f'<p class="msg-ok">结丹入匣（ID: {card_id}）</p>')
 
 
 # ── Focus sessions ───────────────────────────────────────────────────────────

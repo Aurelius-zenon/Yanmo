@@ -305,6 +305,24 @@
                 </div>
             </div>
 
+            <!-- ODL 结构化解析元素 (Structured Elements from OpenDataLoader) -->
+            <div class="space-y-2 pt-4 border-t border-paper-border/30">
+                <div class="flex justify-between items-center cursor-pointer" onclick="toggleOdlPanel()">
+                    <label class="font-serif text-xs text-jade font-bold tracking-widest flex items-center gap-2 cursor-pointer">
+                        <span class="w-1 h-1 bg-jade rounded-full"></span> 结构纲要 (ODL 解析)
+                    </label>
+                    <svg id="odl-toggle-icon" class="w-3 h-3 text-ink-pale transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </div>
+                <div id="odl-elements-panel" class="hidden">
+                    <div id="odl-elements-content"
+                         hx-get="/htmx/reader/elements/{{ source.id }}/{{ page }}"
+                         hx-trigger="load"
+                         hx-swap="innerHTML">
+                        <p class="text-xs text-ink-pale text-center py-4 tracking-widest">加载结构解析中...</p>
+                    </div>
+                </div>
+            </div>
+
             <!-- 制卡思考区 (跨学科方法[费曼探讨]介入区) -->
             <div class="space-y-3 flex-1 flex flex-col pt-4 border-t border-paper-border/50 transition-all duration-300" id="method-container">
                 <div class="flex justify-between items-end">
@@ -384,6 +402,16 @@
             rightOpen = !rightOpen;
             if (!rightOpen) { sb.classList.add('collapsed-right'); setTimeout(() => { rb.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-[100%]'); rb.classList.add('opacity-100', 'translate-x-0'); }, 300); }
             else { rb.classList.remove('opacity-100', 'translate-x-0'); rb.classList.add('opacity-0', 'pointer-events-none', 'translate-x-[100%]'); sb.classList.remove('collapsed-right'); }
+        }
+
+        // ==========================================
+        // ODL 结构纲要面板折叠
+        // ==========================================
+        function toggleOdlPanel() {
+            const panel = document.getElementById('odl-elements-panel');
+            const icon = document.getElementById('odl-toggle-icon');
+            panel.classList.toggle('hidden');
+            icon.style.transform = panel.classList.contains('hidden') ? '' : 'rotate(180deg)';
         }
 
         // ==========================================
