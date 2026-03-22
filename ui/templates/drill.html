@@ -1,31 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>中盘 - 专项对弈</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="/static/ink-strokes.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
-        <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: 'var(--color-paper)', light: 'var(--color-paper-light)', dark: 'var(--color-paper-dark)', border: 'var(--color-paper-border)' },
-                        ink: { dark: 'var(--color-ink-dark)', base: 'var(--color-ink-base)', light: 'var(--color-ink-light)', pale: 'var(--color-ink-pale)' },
-                        seal: { DEFAULT: 'var(--color-seal)', light: 'var(--color-seal-light)', bg: 'var(--color-seal-bg)' },
-                        jade: { DEFAULT: 'var(--color-jade)', light: 'var(--color-jade-light)', bg: 'var(--color-jade-bg)' }
-                    },
-                    fontFamily: { serif: ['"Noto Serif SC"', 'serif'], sans: ['"Noto Sans SC"', 'sans-serif'] }
-                }
-            }
-        }
-    </script>
-</head>
-<body class="bg-ink-dark text-paper font-sans antialiased overflow-hidden h-screen flex flex-col relative">
+{% from "_macros.html" import page_base %}
+{% call page_base(title="中盘 - 专项对弈", active_nav="drill", dark_mode=true) %}
     <!-- SVG 飞白滤镜 (Wabi-sabi) -->
     <svg xmlns="http://www.w3.org/2000/svg" version="1.1" class="absolute hidden">
         <defs>
@@ -374,7 +348,4 @@
             to { opacity: 1; transform: translateY(0); }
         }
     </style>
-    <script src="/static/ink-btn-effect.js"></script>
-    <script src="/static/page-transition.js"></script>
-</body>
-</html>
+{% endcall %}

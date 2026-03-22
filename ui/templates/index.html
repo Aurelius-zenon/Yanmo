@@ -1,34 +1,7 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>研墨 - 深度学习心流系统 (叙事版)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="/static/ink-strokes.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
-                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
-                        seal: { DEFAULT: '#8C2220', light: '#A83B39' },
-                        jade: { DEFAULT: '#5D7A6A', light: '#7B9A89' }
-                    },
-                    fontFamily: {
-                        serif: ['"Noto Serif SC"', 'serif'],
-                        sans: ['"Noto Sans SC"', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
+{% from "_macros.html" import page_base %}
+{% call page_base(title="研墨 - 深度学习心流系统", active_nav="home") %}
 
     <!-- 色温昼夜循环控制 (Circadian Rhythm) -->
-    <!-- 内功心法: Circadian: 5000K+ suppresses melatonin (alert); <2700K supports it (rest) -->
     <script>
         function updateCircadianTime() {
             const h = new Date().getHours();
@@ -48,8 +21,6 @@
         .zen-scroll::-webkit-scrollbar-track { background: transparent; }
         .zen-scroll::-webkit-scrollbar-thumb { background: var(--color-ink-pale); border-radius: 4px; }
     </style>
-</head>
-<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative" onload="window.initYanMoAudioEngine()">
 
     <!-- ========================================== -->
     <!-- 背景动效层 (z-1 ~ z-4)                     -->
@@ -154,16 +125,12 @@
         </defs>
     </svg>
 
-    <!-- 【赛博古风】：专注白噪音 (无缝循环引擎) -->
+    <!-- 音频引擎已由 page_base 外壳加载，此处仅保留旧 audio 标签兼容 -->
     <audio id="focus-audio" loop preload="auto">
         <source src="/static/audio/tvari-tvari-tokyo-cafe-159065.mp3" type="audio/mpeg">
     </audio>
 
-    <!-- 引入音频配置与引擎 -->
-    <script src="/static/playlist.js"></script>
-    <script src="/static/audio-engine.js"></script>
-
-    <!-- 【生辰贺彩】设置区：对齐底部书阁把手，摒除系统原生黑匣日历弹窗 -->
+    <!-- 【生辰贺彩】设置区 -->：对齐底部书阁把手，摒除系统原生黑匣日历弹窗 -->
     <div class="absolute bottom-0 right-10 h-12 z-[100] flex items-center gap-3 text-ink-pale hover:text-ink-dark transition-colors font-serif group">
         <label class="cursor-help text-sm tracking-widest relative mt-0.5" data-tip="设此生辰，岁岁破冰有吉乐逢">定生辰<span class="absolute -bottom-1 left-0 w-full h-px bg-current opacity-30 group-hover:opacity-100 transition-opacity"></span></label>
         <div class="relative flex items-center font-sans text-xs mt-1">
@@ -827,7 +794,4 @@
             });
         })();
     </script>
-    <script src="/static/ink-btn-effect.js"></script>
-    <script src="/static/page-transition.js"></script>
-</body>
-</html>
+{% endcall %}

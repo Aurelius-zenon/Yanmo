@@ -1,32 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>印迹 - 学情日历</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="/static/ink-strokes.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
-                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
-                        seal: { DEFAULT: '#8C2220', light: '#A83B39' },
-                        jade: { DEFAULT: '#5D7A6A', light: '#7B9A89' }
-                    },
-                    fontFamily: { serif: ['"Noto Serif SC"', 'serif'], sans: ['"Noto Sans SC"', 'sans-serif'] }
-                }
-            }
-        }
-    </script>
-</head>
-<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative">
-
-    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none static-paper"></div>
+{% from "_macros.html" import page_base %}
+{% call page_base(title="印迹 - 学情日历", active_nav="tracker") %}
     <!-- 次级页面背景山势 (轻量化、淡入) -->
     <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
 <div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
@@ -304,7 +277,4 @@
             </div>
         </div>
     </main>
-    <script src="/static/ink-btn-effect.js"></script>
-    <script src="/static/page-transition.js"></script>
-</body>
-</html>
+{% endcall %}

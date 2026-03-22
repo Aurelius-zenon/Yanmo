@@ -1,28 +1,5 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>阅文 - 研墨文献库 (交互与叙事版)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="/static/style.css">
-    <script src="/static/ink-strokes.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
-        <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: 'var(--color-paper)', light: 'var(--color-paper-light)', dark: 'var(--color-paper-dark)', border: 'var(--color-paper-border)' },
-                        ink: { dark: 'var(--color-ink-dark)', base: 'var(--color-ink-base)', light: 'var(--color-ink-light)', pale: 'var(--color-ink-pale)' },
-                        seal: { DEFAULT: 'var(--color-seal)', light: 'var(--color-seal-light)', bg: 'var(--color-seal-bg)' },
-                        jade: { DEFAULT: 'var(--color-jade)', light: 'var(--color-jade-light)', bg: 'var(--color-jade-bg)' }
-                    },
-                    fontFamily: { serif: ['"Noto Serif SC"', 'serif'], sans: ['"Noto Sans SC"', 'sans-serif'] }
-                }
-            }
-        }
-    </script>
+{% from "_macros.html" import page_base %}
+{% call page_base(title="阅文 - 研墨文献库", active_nav="", zen_mode=true) %}
     <style>
         .collapsed-left { margin-left: -18rem; opacity: 0; pointer-events: none; }
         .collapsed-right { margin-right: -24rem; opacity: 0; pointer-events: none; }
@@ -44,9 +21,6 @@
         .drawn-box.finalized:hover .box-delete-btn { opacity: 1; }
         .box-delete-btn:hover { background: #a33; transform: scale(1.15); }
     </style>
-</head>
-<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex relative leading-[1.8]"> 
-    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none static-paper"></div>
     <!-- 次级页面背景山势 (轻量化、淡入) -->
     <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
 <div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
@@ -963,8 +937,4 @@
 
         // 内功心法: Cowan: WM capacity = 4±1 chunks; never show >4 buttons simultaneously
     </script>
-    <script src="/static/ink-btn-effect.js"></script>
-    <script src="/static/page-transition.js"></script>
-</body>
-
-</html>
+{% endcall %}
