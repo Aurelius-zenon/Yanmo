@@ -49,6 +49,28 @@
                 <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得 (3)</button>
                 <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单 (4)</button>
             </form>
+            <!-- 错题记录 (点击展开) -->
+            <div class="mt-4 text-center">
+                <button type="button" onclick="document.getElementById('error-log-{{ current.card_id }}').classList.toggle('hidden')" class="text-[10px] font-sans text-ink-light hover:text-seal transition-colors border-b border-transparent hover:border-seal pb-0.5">
+                    记录错因 / 标记薄弱点
+                </button>
+                <div id="error-log-{{ current.card_id }}" class="hidden mt-3">
+                    <form hx-post="/htmx/error" hx-target="#error-result-{{ current.card_id }}" hx-swap="innerHTML" class="flex flex-col gap-2 max-w-sm mx-auto">
+                        <input type="hidden" name="card_id" value="{{ current.card_id }}">
+                        <select name="error_type" class="bg-paper-dark border border-paper-border px-2 py-1 font-sans text-xs text-ink-base focus:outline-none focus:border-seal">
+                            <option value="">错因分类 (可选)</option>
+                            <option value="概念混淆">概念混淆</option>
+                            <option value="计算错误">计算错误</option>
+                            <option value="审题不清">审题不清</option>
+                            <option value="方法不熟">方法不熟</option>
+                            <option value="记忆模糊">记忆模糊</option>
+                        </select>
+                        <input type="text" name="note" placeholder="简述错因或盲区..." class="bg-transparent border-b border-ink-pale py-1 font-sans text-xs text-ink-base focus:outline-none focus:border-seal placeholder-ink-pale">
+                        <button type="submit" class="text-xs font-serif text-seal border border-seal/30 px-3 py-1 hover:bg-seal/10 transition-colors self-end">标记</button>
+                    </form>
+                    <div id="error-result-{{ current.card_id }}" class="mt-2 text-xs font-sans"></div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

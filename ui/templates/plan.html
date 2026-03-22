@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>排布 - 研墨每日排卷</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/ink-strokes.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -191,6 +192,25 @@
 
             <!-- 右侧：算法洞察与雷达操作区 -->
             <div class="w-full md:w-72 flex flex-col gap-6">
+                <!-- 考试倒计时设置 -->
+                <div class="zen-card p-6">
+                    <h3 class="font-serif text-sm font-bold text-ink-dark mb-3 pb-2 border-b border-ink-pale flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 bg-seal rounded-full block"></span> 目标日期
+                    </h3>
+                    <form hx-post="/htmx/exam-date" hx-target="#exam-date-result" hx-swap="innerHTML" class="flex flex-col gap-3">
+                        <input type="date" name="exam_date" value="{{ plan.exam_date or '' }}" class="bg-paper-dark border border-paper-border px-3 py-2 font-sans text-sm text-ink-base focus:outline-none focus:border-seal w-full">
+                        <div class="flex gap-2">
+                            <button type="submit" class="flex-1 text-xs font-serif text-paper bg-seal border border-seal px-3 py-1.5 hover:bg-seal-light transition-colors">设定</button>
+                            <button type="button" onclick="clearExamDate()" class="text-xs font-sans text-ink-light border border-ink-pale px-3 py-1.5 hover:text-seal hover:border-seal transition-colors">清除</button>
+                        </div>
+                    </form>
+                    <div id="exam-date-result" class="mt-2 text-xs font-sans">
+                        {% if plan.exam_date %}
+                        <p class="text-ink-base">距考试还有 <span class="text-seal font-bold">{{ plan.days_left }}</span> 天</p>
+                        {% endif %}
+                    </div>
+                </div>
+
                 <!-- 行动令 -->
                 <div class="zen-card p-8 text-center bg-paper-light border-seal/20">
                     <div class="font-serif text-2xl text-ink-light mb-2">待复习</div>
@@ -222,10 +242,16 @@
         </div>
     </main>
     <script>
-        // 内功心法: FSRS-5: R(t) = 0.9^(t/S), 19 weights, recommended retention=0.90
-        // 内功心法: Ebbinghaus: optimal_interval ≈ 0.1~0.2 × retention_period
-        // 内功心法: UCSF 2026: sparse temporally-spaced events > dense repetition for learning
-        // 内功心法: AlphaGo UCT: balance = C * sqrt(ln(N)/n); exploration(new) vs exploitation(review)
+        function clearExamDate() {
+            const formData = new FormData();
+            formData.append('exam_date', '');
+            fetch('/htmx/exam-date', { method: 'POST', body: formData })
+                .then(r => r.text())
+                .then(html => {
+                    document.getElementById('exam-date-result').innerHTML = '<p class="msg-ok">已清除目标日期</p>';
+                    document.querySelector('input[name="exam_date"]').value = '';
+                });
+        }
     </script>
     <script src="/static/ink-btn-effect.js"></script>
     <script src="/static/page-transition.js"></script>

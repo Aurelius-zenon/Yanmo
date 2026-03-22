@@ -140,10 +140,10 @@
         <div class="w-full max-w-3xl flex flex-col gap-6">
 
             <!-- 模拟传统八行笺的表单设计 -->
-            <div class="zen-card p-12 bg-paper-light relative">
+            <form id="add-card-form" class="zen-card p-12 bg-paper-light relative">
+                <input type="hidden" name="card_type" id="ac-card-type" value="concept">
                 <!-- 垂直信笺红线装饰 -->
                 <div class="absolute left-10 top-0 bottom-0 w-px bg-seal opacity-20"></div>
-                <!-- <div class="absolute right-10 top-0 bottom-0 w-px bg-seal opacity-20"></div> -->
 
                 <div class="mb-10 pl-6">
                     <label class="font-serif text-sm text-ink-dark font-bold mb-3 block flex items-center gap-2">
@@ -151,44 +151,44 @@
                     </label>
 
                     <div class="flex gap-4 items-end relative">
-                        <!-- 自定义仿古风下拉菜单，去除原生 Select 的冰冷感 -->
+                        <!-- 自定义仿古风下拉菜单 -->
                         <div class="relative w-40" id="dropdown-container">
                             <button type="button" onclick="toggleDropdown()" class="w-full bg-transparent border-b border-ink-pale py-2 font-sans text-sm text-ink-dark hover:border-ink-dark transition-colors flex justify-between items-center text-left">
-                                <span id="subject-selected" class="font-serif">高等数学</span>
+                                <span id="subject-selected" class="font-serif">通用</span>
                                 <svg class="w-4 h-4 text-ink-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                             </button>
 
                             <!-- 下拉浮层 -->
                             <div id="subject-dropdown" class="absolute left-0 top-full mt-1 w-full bg-paper border border-paper-border shadow-xl z-20 hidden transform transition-all">
                                 <ul class="font-serif text-sm py-1">
-                                    <li><button type="button" onclick="selectSubject('高等数学')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">高等数学</button></li>
-                                    <li><button type="button" onclick="selectSubject('线性代数')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">线性代数</button></li>
-                                    <li><button type="button" onclick="selectSubject('数据结构')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">数据结构</button></li>
-                                    <li><button type="button" onclick="selectSubject('政治理论')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">政治理论</button></li>
+                                    <li><button type="button" onclick="selectSubject('通用')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">通用</button></li>
+                                    {% for p in profiles %}
+                                    <li><button type="button" onclick="selectSubject('{{ p.subject }}')" class="w-full text-left px-4 py-2 hover:bg-seal/10 hover:text-seal transition-colors">{{ p.subject }}</button></li>
+                                    {% endfor %}
                                 </ul>
                             </div>
                         </div>
 
-                        <input type="text" placeholder="章节名，例如：特征值 / 树与二叉树" class="flex-1 bg-transparent border-b border-ink-pale py-2 font-sans text-sm text-ink-dark focus:outline-none focus:border-ink-dark placeholder-ink-pale transition-colors" />
+                        <input type="text" name="chapter" id="ac-chapter" value="未分类" placeholder="章节名，例如：特征值 / 树与二叉树" class="flex-1 bg-transparent border-b border-ink-pale py-2 font-sans text-sm text-ink-dark focus:outline-none focus:border-ink-dark placeholder-ink-pale transition-colors" />
                     </div>
                 </div>
 
                 <!-- 题干 (正面) -->
                 <div class="mb-12 pl-6">
                     <label class="font-serif text-sm text-ink-dark font-bold mb-3 block">题干 (正面) <span class="text-ink-pale font-sans text-xs ml-2 font-normal">落笔之处</span></label>
-                    <textarea class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-serif text-lg text-ink-dark focus:outline-none focus:border-ink-dark resize-y min-h-[120px] leading-loose transition-colors" placeholder="写下纸质试卷上的疑难题目或易混淆概念..."></textarea>
+                    <textarea name="front" id="ac-front" required class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-serif text-lg text-ink-dark focus:outline-none focus:border-ink-dark resize-y min-h-[120px] leading-loose transition-colors" placeholder="写下纸质试卷上的疑难题目或易混淆概念..."></textarea>
 
                     <!-- 多媒体上传区 -->
                     <div class="mt-3 flex gap-3">
-                        <button class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
+                        <button type="button" class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                             贴入残卷 (附图)
                         </button>
-                        <button class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
+                        <button type="button" class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
                             夹入散页 (附件)
                         </button>
-                        <button class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
+                        <button type="button" class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
                             口述语录 (语音)
                         </button>
@@ -198,33 +198,34 @@
                 <!-- 解析 (背面) -->
                 <div class="mb-10 pl-6">
                     <label class="font-serif text-sm text-ink-dark font-bold mb-3 block">解析与破题眼 (背面) <span class="text-ink-pale font-sans text-xs ml-2 font-normal">洞若观火</span></label>
-                    <textarea class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-sans text-sm text-ink-base focus:outline-none focus:border-ink-dark resize-y min-h-[160px] leading-loose italic transition-colors" placeholder="写下正确的解题思路、导致错误的思维盲区，以及关联的考点..."></textarea>
+                    <textarea name="back" id="ac-back" class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-sans text-sm text-ink-base focus:outline-none focus:border-ink-dark resize-y min-h-[160px] leading-loose italic transition-colors" placeholder="写下正确的解题思路、导致错误的思维盲区，以及关联的考点..."></textarea>
 
                     <!-- 多媒体上传区 -->
                     <div class="mt-3 flex gap-4">
-                        <button class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
+                        <button type="button" class="flex items-center gap-1.5 text-xs font-sans text-ink-light hover:text-ink-dark border border-ink-pale px-3 py-1.5 rounded-sm bg-paper-dark hover:bg-paper transition-all">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                             附解题图 (附图)
                         </button>
                     </div>
                 </div>
 
-                <div class="flex justify-end pr-6">
-                    <button onclick="submitCard()" class="font-serif text-sm border border-seal bg-seal text-paper px-8 py-2.5 hover:bg-seal-light transition-all shadow-sm tracking-widest flex items-center gap-2 group">
+                <div class="flex justify-between items-center pr-6 pl-6">
+                    <div id="ac-result" class="text-xs font-sans"></div>
+                    <button type="submit" id="ac-submit-btn" class="font-serif text-sm border border-seal bg-seal text-paper px-8 py-2.5 hover:bg-seal-light transition-all shadow-sm tracking-widest flex items-center gap-2 group">
                         <div class="w-4 h-4 border border-paper rotate-45 transform group-hover:bg-paper transition-colors"></div>
                         盖印落卡 (Enter)
                     </button>
                 </div>
-            </div>
+            </form>
             <p class="text-center font-sans text-xs text-ink-light">卡片生成后将自动汇入 FSRS 间隔重复算法水池</p>
         </div>
     </main>
 
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
     <script>
         // 自定义下拉菜单逻辑
         function toggleDropdown() {
-            const dropdown = document.getElementById('subject-dropdown');
-            dropdown.classList.toggle('hidden');
+            document.getElementById('subject-dropdown').classList.toggle('hidden');
         }
 
         function selectSubject(subject) {
@@ -240,32 +241,59 @@
             }
         });
 
-        // 盖印落卡 (提交卡片)
+        // 盖印落卡 (真实提交)
         function submitCard() {
-            const frontArea = document.querySelectorAll('textarea')[0];
-            const backArea = document.querySelectorAll('textarea')[1];
-            const front = frontArea ? frontArea.value.trim() : '';
+            const front = document.getElementById('ac-front').value.trim();
             if (!front) {
-                frontArea.classList.add('border-seal');
-                frontArea.setAttribute('placeholder', '请先填写题干内容...');
-                setTimeout(() => frontArea.classList.remove('border-seal'), 2000);
+                const el = document.getElementById('ac-front');
+                el.classList.add('border-seal');
+                el.setAttribute('placeholder', '请先填写题干内容...');
+                setTimeout(() => el.classList.remove('border-seal'), 2000);
                 return;
             }
-            // Mock 成功反馈
-            const btn = document.querySelector('[onclick="submitCard()"]');
+
+            const formData = new FormData();
+            formData.append('card_type', document.getElementById('ac-card-type').value);
+            formData.append('chapter', document.getElementById('ac-chapter').value || '未分类');
+            formData.append('front', front);
+            formData.append('back', document.getElementById('ac-back').value);
+
+            const btn = document.getElementById('ac-submit-btn');
             const origHTML = btn.innerHTML;
-            btn.innerHTML = '<span class="font-bold">已落卡 — 汇入 FSRS 复习队列</span>';
-            btn.classList.remove('bg-seal', 'border-seal');
-            btn.classList.add('bg-jade', 'border-jade');
-            // 清空表单
-            frontArea.value = '';
-            if (backArea) backArea.value = '';
-            setTimeout(() => {
-                btn.innerHTML = origHTML;
-                btn.classList.remove('bg-jade', 'border-jade');
-                btn.classList.add('bg-seal', 'border-seal');
-            }, 2500);
+            btn.disabled = true;
+
+            fetch('/htmx/create-card', { method: 'POST', body: formData })
+                .then(r => {
+                    if (!r.ok) throw new Error(r.statusText);
+                    return r.text();
+                })
+                .then(html => {
+                    document.getElementById('ac-result').innerHTML = html;
+                    btn.innerHTML = '<span class="font-bold">已落卡 — 汇入 FSRS 复习队列</span>';
+                    btn.classList.remove('bg-seal', 'border-seal');
+                    btn.classList.add('bg-jade', 'border-jade');
+                    // 清空表单
+                    document.getElementById('ac-front').value = '';
+                    document.getElementById('ac-back').value = '';
+                    setTimeout(() => {
+                        btn.innerHTML = origHTML;
+                        btn.classList.remove('bg-jade', 'border-jade');
+                        btn.classList.add('bg-seal', 'border-seal');
+                        btn.disabled = false;
+                        document.getElementById('ac-result').innerHTML = '';
+                    }, 2500);
+                })
+                .catch(err => {
+                    document.getElementById('ac-result').innerHTML = '<p class="text-seal">提交失败: ' + err.message + '</p>';
+                    btn.disabled = false;
+                });
         }
+
+        // 表单提交拦截（防止页面跳转）
+        document.getElementById('add-card-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            submitCard();
+        });
 
         // Enter 快捷键 (非 textarea 焦点时)
         document.addEventListener('keydown', (e) => {

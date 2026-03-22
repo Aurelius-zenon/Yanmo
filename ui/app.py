@@ -146,6 +146,7 @@ def add_card_page(request: Request):
         "request": request,
         "card_templates": CARD_TEMPLATES,
         "profiles": list_profiles(),
+        "sources": db.list_sources(),
     })
 
 
