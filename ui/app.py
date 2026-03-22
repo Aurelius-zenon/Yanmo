@@ -195,6 +195,7 @@ def htmx_import(
         "request": request,
         "ok": ok,
         "msg": msg,
+        "source_id": source_id if ok else None,
     })
 
 
