@@ -46,7 +46,7 @@ def ingest_pdf(path: str, title: str, subject: str, chapter: str = "未分类") 
         doc.close()
 
     source_id = db.insert_source(
-        path=str(p.resolve()),
+        path=str(p.relative_to(Path("data").resolve())),
         title=title,
         subject=subject,
         page_count=page_count,

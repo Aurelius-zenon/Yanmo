@@ -9,6 +9,14 @@ from core.models import (
 )
 
 DB_PATH = Path("data/study.db")
+DATA_DIR = Path("data")
+
+
+def resolve_source_path(relative_path: str) -> str:
+    """将 sources.path 的相对路径解析为实际文件系统路径。"""
+    if relative_path == "__manual__":
+        return "__manual__"
+    return str(DATA_DIR / relative_path)
 
 
 def get_connection() -> sqlite3.Connection:

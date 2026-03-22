@@ -45,11 +45,13 @@ def index(request: Request):
     sources = db.list_sources()
     # Edge-of-forgetting items for floating title matrix
     due_items = _get_due_items()
+    focus_stats = db.get_focus_stats()
     return templates.TemplateResponse("index.html", {
         "request": request,
         "plan": plan,
         "sources": sources,
         "due_items": due_items,
+        "focus_stats": focus_stats,
     })
 
 
@@ -307,7 +309,7 @@ def reader_page(request: Request, source_id: int, page: int = 1):
     source = db.get_source(source_id)
     if not source:
         return HTMLResponse("资料不存在", status_code=404)
-    toc = get_toc(source.path) if source.path != "__manual__" else []
+    toc = get_toc(db.resolve_source_path(source.path)) if source.path != "__manual__" else []
     annotations = db.list_annotations(source_id, page)
     return templates.TemplateResponse("reader.html", {
         "request": request,
@@ -323,7 +325,7 @@ def reader_page_png(source_id: int, page_num: int):
     source = db.get_source(source_id)
     if not source:
         return Response("not found", status_code=404)
-    png = render_page(source.path, page_num, source_id=source_id)
+    png = render_page(db.resolve_source_path(source.path), page_num, source_id=source_id)
     return Response(content=png, media_type="image/png")
 
 
@@ -332,7 +334,7 @@ def reader_words(source_id: int, page_num: int):
     source = db.get_source(source_id)
     if not source:
         return []
-    return get_word_boxes(source.path, page_num)
+    return get_word_boxes(db.resolve_source_path(source.path), page_num)
 
 
 @app.post("/htmx/annotation", response_class=HTMLResponse)
@@ -350,7 +352,7 @@ def htmx_create_annotation(
 ):
     source = db.get_source(source_id)
     if source and source.path != "__manual__":
-        text = extract_rect_text(source.path, page_number, x0, y0, x1, y1)
+        text = extract_rect_text(db.resolve_source_path(source.path), page_number, x0, y0, x1, y1)
         if not content:
             content = text
     db.insert_annotation(source_id, page_number, ann_type, x0, y0, x1, y1,

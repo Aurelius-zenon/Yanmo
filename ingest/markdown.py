@@ -25,7 +25,7 @@ def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分�
 
     # Create source (page_count = 1 for markdown files)
     source_id = db.insert_source(
-        path=str(p.resolve()),
+        path=str(p.relative_to(Path("data").resolve())),
         title=title,
         subject=subject,
         page_count=1,
