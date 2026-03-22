@@ -110,6 +110,7 @@ def review_page(request: Request):
         "remaining": len(mix) - 1 if mix else 0,
         "total": plan["mix_count"],
         "is_done": plan["is_done"],
+        "mix": mix,
     })
 
 
@@ -305,6 +306,13 @@ def _get_manual_source() -> int:
 
 
 # ── Reader ───────────────────────────────────────────────────────────────────
+
+@app.get("/reader", response_class=HTMLResponse)
+def reader_index(request: Request):
+    """Bare /reader without source_id — redirect back to import page."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/import", status_code=302)
+
 
 @app.get("/reader/{source_id}", response_class=HTMLResponse)
 def reader_page(request: Request, source_id: int, page: int = 1):

@@ -127,6 +127,21 @@ header, #library-drawer, #flow-starter {
 }
 
 /* 宣纸纹理背景 (Base64 SVG) */
+/* 中盘特训暗色模式 */
+.drill-body {
+    background-color: #1A1815;
+    color: #A89F91;
+    --color-paper: #D4CDB3;
+    --color-paper-light: #221F1C;
+    --color-paper-dark: #12100E;
+    --color-paper-border: #2D2924;
+    --color-ink-dark: #D4CDB3;
+    --color-ink-base: #A89F91;
+    --color-ink-light: #7A7266;
+    --color-ink-pale: #4A453D;
+    --color-seal: #A64D48;
+}
+
 .texture-paper {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
     perspective: 1000px;
