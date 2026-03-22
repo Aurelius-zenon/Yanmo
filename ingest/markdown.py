@@ -24,8 +24,15 @@ def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分�
     text = _strip_frontmatter(text)
 
     # Create source (page_count = 1 for markdown files)
+    # Store path relative to data/ directory
+    try:
+        rel_path = str(p.resolve().relative_to(Path("data").resolve()))
+    except ValueError:
+        # File not under data/ (e.g. tests with tmp_path) — store as-is
+        rel_path = str(p)
+
     source_id = db.insert_source(
-        path=str(p.relative_to(Path("data").resolve())),
+        path=rel_path,
         title=title,
         subject=subject,
         page_count=1,

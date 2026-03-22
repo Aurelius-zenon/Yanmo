@@ -268,18 +268,25 @@
                 spinner.classList.remove('animate-pulse');
 
                 if (xhr.status >= 200 && xhr.status < 300) {
-                    titleText.textContent = '研磨完毕';
-                    statusText.textContent = '解析完成！已入库 (' + filename + ')';
-                    // Extract source_id from response and update reader link
+                    // Extract source_id from response to verify server-side success
                     const tmp = document.createElement('div');
                     tmp.innerHTML = xhr.responseText;
                     const okEl = tmp.querySelector('[data-source-id]');
                     if (okEl && okEl.dataset.sourceId) {
+                        titleText.textContent = '研磨完毕';
+                        statusText.textContent = '解析完成！已入库 (' + filename + ')';
                         readBtn.href = '/reader/' + okEl.dataset.sourceId;
+                        readBtn.classList.remove('hidden');
+                        container.classList.remove('border-l-ink-dark');
+                        container.classList.add('border-l-jade');
+                    } else {
+                        // Server returned 200 but import failed (error in response body)
+                        const errEl = tmp.querySelector('.msg-error');
+                        titleText.textContent = '解析异常';
+                        statusText.textContent = errEl ? errEl.textContent : '导入失败，请重试';
+                        container.classList.remove('border-l-ink-dark');
+                        container.classList.add('border-l-seal');
                     }
-                    readBtn.classList.remove('hidden');
-                    container.classList.remove('border-l-ink-dark');
-                    container.classList.add('border-l-jade');
                 } else {
                     titleText.textContent = '解析异常';
                     statusText.textContent = '导入失败，请重试';
