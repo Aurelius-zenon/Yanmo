@@ -21,8 +21,4 @@ genanki==0.13.0
 fsrs>=6.3.0
 
 # Config
-tomllib  # stdlib in 3.11+
-
-# Dev
-pytest==8.3.3
-httpx==0.27.2
+# tomllib is stdlib in 3.11+

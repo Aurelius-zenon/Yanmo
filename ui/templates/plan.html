@@ -1,0 +1,69 @@
+{% from "_macros.html" import page_base, nav_bar, ink_btn, zen_card, countdown_display %}
+{% call page_base(title="排布", active_nav="plan") %}
+<div class="flex-1 flex flex-col z-10 pt-20 px-8 overflow-y-auto custom-scrollbar">
+    <div class="max-w-5xl mx-auto w-full">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h1 class="font-serif text-2xl font-bold text-ink-dark">今日排布</h1>
+                <p class="font-sans text-xs text-ink-light mt-1">{{ plan.date }} · {{ plan.mix_count }} 张待复习</p>
+            </div>
+            <div class="flex items-center gap-4">
+                {{ countdown_display(plan) }}
+                {{ ink_btn("开卷复习", href="/review", variant="seal", size="md") }}
+            </div>
+        </div>
+
+        {% if plan.sprint_mode %}
+        <div class="bg-seal/10 border border-seal/30 px-4 py-2 mb-6 font-sans text-xs text-seal">
+            冲刺模式已激活 · 聚焦薄弱点，跳过已掌握内容
+        </div>
+        {% endif %}
+
+        <!-- Two column layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left: Subject groups -->
+            <div class="lg:col-span-2">
+                {% include "partials/plan_subjects.html" %}
+            </div>
+
+            <!-- Right: Insights -->
+            <div class="space-y-6">
+                {% call zen_card(title="算法洞察") %}
+                <div class="space-y-3 font-sans text-xs text-ink-light">
+                    <div class="flex justify-between">
+                        <span>今日复习量</span>
+                        <span class="text-ink-dark font-bold">{{ plan.mix_count }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>薄弱章节</span>
+                        <span class="text-ink-dark font-bold">{{ plan.weak_chapters|length }}</span>
+                    </div>
+                    {% if plan.days_remaining is not none %}
+                    <div class="flex justify-between">
+                        <span>距考试</span>
+                        <span class="text-seal font-bold">{{ plan.days_remaining }} 天</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endcall %}
+
+                {% if plan.weak_chapters %}
+                {% call zen_card(title="薄弱章节") %}
+                <div class="space-y-2">
+                    {% for wc in plan.weak_chapters[:5] %}
+                    <a href="/drill?chapter={{ wc.chapter }}" class="flex justify-between items-center py-1 text-xs font-sans hover:text-seal transition-colors no-underline text-ink-base">
+                        <span class="truncate mr-2">{{ wc.chapter }}</span>
+                        <span class="text-seal font-bold">{{ '%.0f' | format(wc.error_rate * 100) }}%</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endcall %}
+                {% endif %}
+
+                {{ ink_btn("进入专项训练", href="/drill", variant="default", size="md") }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endcall %}

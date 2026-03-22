@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Generator
 
 from core.models import (
-    Annotation, Card, ErrorLog, Review, Source, Space, WeakChapter, DEFAULT_SPACE,
+    Annotation, Card, ErrorLog, FocusSession, Review, Source, Space, WeakChapter, DEFAULT_SPACE,
 )
 
 DB_PATH = Path("data/study.db")
@@ -160,6 +160,17 @@ def migrate():
             -- error_logs: error_stats_by_type, list_errors_by_type
             CREATE INDEX IF NOT EXISTS idx_error_logs_space_type
                 ON error_logs(space_id, error_type);
+
+            CREATE TABLE IF NOT EXISTS focus_sessions (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                started_at  TEXT NOT NULL,
+                ended_at    TEXT,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                space_id    TEXT NOT NULL DEFAULT 'default',
+                note        TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_focus_sessions_date
+                ON focus_sessions(started_at, space_id);
 
             CREATE TABLE IF NOT EXISTS settings (
                 key   TEXT PRIMARY KEY,
@@ -610,3 +621,134 @@ def set_setting(key: str, value: str | None):
                    ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
                 (key, value),
             )
+
+
+# ── Focus Sessions ──────────────────────────────────────────────────────────
+
+def insert_focus_session(started_at: str, ended_at: str | None,
+                         duration_ms: int, note: str = "",
+                         space_id: str = DEFAULT_SPACE) -> int:
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO focus_sessions (started_at, ended_at, duration_ms, note, space_id)
+               VALUES (?,?,?,?,?)""",
+            (started_at, ended_at, duration_ms, note, space_id),
+        )
+        return cur.lastrowid
+
+
+def list_focus_sessions(days: int = 30,
+                        space_id: str = DEFAULT_SPACE) -> list[FocusSession]:
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM focus_sessions
+               WHERE started_at >= ? AND space_id=?
+               ORDER BY started_at DESC""",
+            (cutoff, space_id),
+        ).fetchall()
+        return [FocusSession(**dict(r)) for r in rows]
+
+
+def get_heatmap_data(weeks: int = 52,
+                     space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Per-day aggregation: review count + focus minutes for heatmap."""
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(weeks=weeks)).strftime("%Y-%m-%d")
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT date(r.reviewed_at) AS day,
+                      COUNT(*) AS review_count
+               FROM reviews r
+               WHERE r.reviewed_at IS NOT NULL
+                 AND date(r.reviewed_at) >= ?
+                 AND r.space_id = ?
+               GROUP BY date(r.reviewed_at)""",
+            (cutoff, space_id),
+        ).fetchall()
+        review_map = {r["day"]: r["review_count"] for r in rows}
+
+        focus_rows = conn.execute(
+            """SELECT date(started_at) AS day,
+                      SUM(duration_ms) AS total_ms
+               FROM focus_sessions
+               WHERE date(started_at) >= ?
+                 AND space_id = ?
+               GROUP BY date(started_at)""",
+            (cutoff, space_id),
+        ).fetchall()
+        focus_map = {r["day"]: r["total_ms"] for r in focus_rows}
+
+    all_days = sorted(set(list(review_map.keys()) + list(focus_map.keys())))
+    return [
+        {
+            "day": d,
+            "reviews": review_map.get(d, 0),
+            "focus_ms": focus_map.get(d, 0),
+        }
+        for d in all_days
+    ]
+
+
+def get_focus_stats(space_id: str = DEFAULT_SPACE) -> dict:
+    """Today / this week / this month total focus duration in ms."""
+    from datetime import timedelta
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    week_start = (now - timedelta(days=now.weekday())).strftime("%Y-%m-%d")
+    month_start = now.strftime("%Y-%m-01")
+
+    with read_conn() as conn:
+        def _sum(since: str) -> int:
+            row = conn.execute(
+                """SELECT COALESCE(SUM(duration_ms), 0) AS total
+                   FROM focus_sessions
+                   WHERE date(started_at) >= ? AND space_id = ?""",
+                (since, space_id),
+            ).fetchone()
+            return row["total"]
+
+        return {
+            "today_ms": _sum(today),
+            "week_ms": _sum(week_start),
+            "month_ms": _sum(month_start),
+        }
+
+
+def get_daily_timeline(date_str: str | None = None,
+                       space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Events for a single day: reviews + focus sessions, sorted by time."""
+    if date_str is None:
+        date_str = datetime.now().strftime("%Y-%m-%d")
+
+    events: list[dict] = []
+    with read_conn() as conn:
+        reviews = conn.execute(
+            """SELECT r.reviewed_at AS time, 'review' AS type,
+                      c.front, c.chapter, r.rating
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               WHERE date(r.reviewed_at) = ? AND r.space_id = ?
+                 AND r.reviewed_at IS NOT NULL
+               ORDER BY r.reviewed_at""",
+            (date_str, space_id),
+        ).fetchall()
+        events.extend({"time": r["time"], "type": "review",
+                        "front": r["front"][:60], "chapter": r["chapter"],
+                        "rating": r["rating"]} for r in reviews)
+
+        sessions = conn.execute(
+            """SELECT started_at AS time, 'focus' AS type,
+                      duration_ms, note
+               FROM focus_sessions
+               WHERE date(started_at) = ? AND space_id = ?
+               ORDER BY started_at""",
+            (date_str, space_id),
+        ).fetchall()
+        events.extend({"time": s["time"], "type": "focus",
+                        "duration_ms": s["duration_ms"],
+                        "note": s["note"]} for s in sessions)
+
+    events.sort(key=lambda e: e["time"])
+    return events

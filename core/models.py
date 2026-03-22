@@ -84,3 +84,13 @@ class WeakChapter:
     error_rate: float    # 0.0 - 1.0
     space_id: str = DEFAULT_SPACE
     last_updated: datetime = field(default_factory=datetime.now)
+
+
+@dataclass
+class FocusSession:
+    id: int
+    started_at: str
+    ended_at: str | None = None
+    duration_ms: int = 0
+    space_id: str = DEFAULT_SPACE
+    note: str = ""

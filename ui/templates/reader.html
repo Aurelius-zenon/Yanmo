@@ -1,59 +1,58 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{ source.title }} - 阅读器</title>
-<script src="https://unpkg.com/htmx.org@1.9.12"></script>
-<link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<nav>
-  <a href="/" class="nav-brand">考研工具</a>
-  <a href="/search">检索</a>
-  <a href="/tracker">错题</a>
-  <a href="/schedule">日程</a>
-  <a href="/import">导入</a>
-  <a href="/review">复习</a>
-</nav>
+{% from "_macros.html" import page_base, nav_bar, ink_btn %}
+{% call page_base(title=source.title ~ " - 阅文", active_nav="", zen_mode=true) %}
 
 <div class="reader-layout">
   <!-- Left: TOC -->
-  <aside class="reader-toc">
-    <h3>{{ source.title }}</h3>
-    <p class="meta">{{ source.page_count }} 页</p>
+  <aside class="reader-toc custom-scrollbar">
+    <div class="flex items-center justify-between mb-3">
+      <a href="/" class="font-sans text-xs text-ink-light hover:text-ink-dark no-underline">← 回书案</a>
+    </div>
+    <h3 class="font-serif text-sm font-bold text-ink-dark mb-1">{{ source.title }}</h3>
+    <p class="font-sans text-xs text-ink-light mb-3">{{ source.page_count }} 页</p>
     {% if toc %}
     <ul class="toc-list">
       {% for item in toc %}
       <li class="toc-item toc-level-{{ item.level }}">
-        <a href="/reader/{{ source.id }}?page={{ item.page }}">{{ item.title }}</a>
+        <a href="/reader/{{ source.id }}?page={{ item.page }}" class="no-underline text-ink-base hover:text-seal text-xs">{{ item.title }}</a>
       </li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="empty">无目录</p>
+    <p class="font-sans text-xs text-ink-light">无目录</p>
     {% endif %}
-    <hr>
-    <div class="toc-pages">
-      <label>跳转页码
-        <input type="number" id="page-jump" min="1" max="{{ source.page_count }}"
-               value="{{ page }}" class="page-jump-input">
-      </label>
+    <hr class="border-ink-pale/20 my-3">
+    <div>
+      <label class="font-sans text-xs text-ink-light mb-1 block">跳转页码</label>
+      <input type="number" id="page-jump" min="1" max="{{ source.page_count }}"
+             value="{{ page }}" class="page-jump-input bg-paper-dark border border-ink-pale/30 px-2 py-1 text-xs w-16">
     </div>
   </aside>
 
   <!-- Center: PDF page -->
   <main class="reader-main">
     <div class="reader-toolbar">
-      <a href="/reader/{{ source.id }}?page={{ [page - 1, 1]|max }}" class="btn-small btn-primary"
-         {% if page <= 1 %}style="opacity:0.3;pointer-events:none"{% endif %}>上一页</a>
-      <span class="reader-page-info">{{ page }} / {{ source.page_count }}</span>
-      <a href="/reader/{{ source.id }}?page={{ [page + 1, source.page_count]|min }}" class="btn-small btn-primary"
-         {% if page >= source.page_count %}style="opacity:0.3;pointer-events:none"{% endif %}>下一页</a>
-      <span class="reader-tools">
-        <button class="btn-small" id="tool-highlight" data-color="#FBBF24" title="黄色高亮">高亮</button>
-        <button class="btn-small" id="tool-highlight-blue" data-color="#60A5FA" title="蓝色高亮">蓝</button>
-        <button class="btn-small" id="tool-highlight-green" data-color="#34D399" title="绿色高亮">绿</button>
+      <a href="/reader/{{ source.id }}?page={{ [page - 1, 1]|max }}" class="ink-btn ink-btn-default ink-btn-sm no-underline"
+         {% if page <= 1 %}style="opacity:0.3;pointer-events:none"{% endif %}>
+        <span class="ink-btn-bg" data-stroke="1"></span>
+        <span class="ink-btn-text">上一页</span>
+      </a>
+      <span class="font-sans text-xs text-ink-light">{{ page }} / {{ source.page_count }}</span>
+      <a href="/reader/{{ source.id }}?page={{ [page + 1, source.page_count]|min }}" class="ink-btn ink-btn-default ink-btn-sm no-underline"
+         {% if page >= source.page_count %}style="opacity:0.3;pointer-events:none"{% endif %}>
+        <span class="ink-btn-bg" data-stroke="1"></span>
+        <span class="ink-btn-text">下一页</span>
+      </a>
+<!-- === READER_APPEND === -->
+      <span class="reader-tools ml-auto flex gap-1">
+        <button class="ink-btn ink-btn-default ink-btn-sm" id="tool-highlight" data-color="#FBBF24" title="黄色高亮">
+          <span class="ink-btn-text">高亮</span>
+        </button>
+        <button class="ink-btn ink-btn-default ink-btn-sm" id="tool-highlight-blue" data-color="#60A5FA" title="蓝色高亮">
+          <span class="ink-btn-text">蓝</span>
+        </button>
+        <button class="ink-btn ink-btn-default ink-btn-sm" id="tool-highlight-green" data-color="#34D399" title="绿色高亮">
+          <span class="ink-btn-text">绿</span>
+        </button>
       </span>
     </div>
     <div class="reader-page-container" id="page-container"
@@ -74,21 +73,20 @@
   </main>
 
   <!-- Right: Card panel -->
-  <aside class="reader-panel">
-    <h3>标注 &amp; 制卡</h3>
+  <aside class="reader-panel custom-scrollbar">
+    <h3 class="font-serif text-sm font-bold text-ink-dark mb-3">标注 &amp; 制卡</h3>
     <div id="selected-text-area" style="display:none">
-      <p class="meta">选中文本：</p>
+      <p class="font-sans text-xs text-ink-light mb-1">选中文本：</p>
       <blockquote id="selected-text-content" class="reader-selected-text"></blockquote>
     </div>
     <div id="card-form-area">
       {% include "partials/reader_card_form.html" %}
     </div>
-    <hr>
-    <h4>本页标注</h4>
+    <hr class="border-ink-pale/20 my-3">
+    <h4 class="font-sans text-xs text-ink-light mb-2">本页标注</h4>
     <ul id="annotation-list" class="annotation-list"></ul>
   </aside>
 </div>
 
 <script src="/static/reader.js"></script>
-</body>
-</html>
+{% endcall %}

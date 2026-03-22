@@ -1,35 +1,33 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<title>复习 · 考研工具</title>
-<script src="https://unpkg.com/htmx.org@1.9.12"></script>
-<link rel="stylesheet" href="/static/style.css">
-</head>
-<body class="zen-body">
-<nav>
-  <a href="/" class="nav-brand">考研工具</a>
-  <a href="/search">检索</a>
-  <a href="/tracker">错题</a>
-  <a href="/schedule">日程</a>
-  <a href="/import">导入</a>
-  <a href="/review" class="active">复习</a>
-</nav>
-<main class="zen-main">
-  <div id="review-area">
-    {% include "partials/review_card.html" %}
-  </div>
-</main>
-<script>
-// Track time spent on each card
-let cardStartTime = Date.now();
-document.body.addEventListener('htmx:beforeRequest', function() {
-  const el = document.querySelector('[name="elapsed_ms"]');
-  if (el) el.value = Date.now() - cardStartTime;
-});
-document.body.addEventListener('htmx:afterSwap', function() {
-  cardStartTime = Date.now();
-});
-</script>
-</body>
-</html>
+{% from "_macros.html" import page_base, ink_btn, rating_buttons %}
+{% call page_base(title="展卷温顾", active_nav="review", zen_mode=true) %}
+<div class="flex-1 flex z-10 relative">
+    <!-- Back button -->
+    <a href="/" class="absolute top-6 left-8 font-sans text-xs text-ink-light hover:text-ink-dark transition-colors z-20 no-underline">← 回书案</a>
+
+    <!-- Left: Card area -->
+    <div class="flex-1 flex items-center justify-center px-12" id="review-area">
+        {% include "partials/review_card.html" %}
+    </div>
+
+    <!-- Right: Insights sidebar -->
+    <div class="w-72 border-l border-ink-pale/20 p-6 flex flex-col gap-6 bg-paper-dark/30">
+        <div>
+            <h3 class="font-serif text-sm font-bold text-ink-dark mb-3">温故知新</h3>
+            <textarea id="review-notes" rows="4" placeholder="记录此刻的思考..." class="w-full bg-transparent border border-ink-pale/30 p-3 font-sans text-xs text-ink-dark focus:outline-none focus:border-seal resize-none"></textarea>
+        </div>
+        <div>
+            <h3 class="font-serif text-sm font-bold text-ink-dark mb-2">进度</h3>
+            <div class="w-full bg-ink-pale/20 h-1.5 rounded-full overflow-hidden">
+                <div id="review-progress-bar" class="h-full bg-seal rounded-full transition-all" style="width: {{ ((total - remaining) / total * 100) if total > 0 else 0 }}%"></div>
+            </div>
+            <p class="font-sans text-xs text-ink-light mt-2" id="review-progress">
+                {{ total - remaining }} / {{ total }}
+            </p>
+        </div>
+        <div class="mt-auto">
+            <p class="font-sans text-[10px] text-ink-pale">Space 翻转 · 1-4 评分</p>
+        </div>
+    </div>
+</div>
+<script src="/static/review.js"></script>
+{% endcall %}

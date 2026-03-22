@@ -1,0 +1,57 @@
+{% from "_macros.html" import page_base, nav_bar, ink_btn %}
+{% call page_base(title="中盘专项", active_nav="drill", dark_mode=true) %}
+<div class="flex-1 flex flex-col items-center justify-center z-10 px-8 relative">
+    <!-- Session info -->
+    <div class="absolute top-20 left-8 right-8 flex justify-between items-center">
+        <div class="font-sans text-xs text-ink-light">
+            {% if chapter %}章节: {{ chapter }}{% elif error_type %}错因: {{ error_type }}{% else %}综合训练{% endif %}
+        </div>
+        <div class="font-sans text-xs text-ink-light">
+            剩余: <span id="drill-remaining" data-total="{{ total }}">{{ total }}</span> 题
+        </div>
+    </div>
+
+    <!-- Drill cards -->
+    <div class="w-full max-w-2xl">
+        {% if items %}
+            {% for item in items %}
+            <div id="drill-item-{{ loop.index0 }}" class="drill-card" {% if not loop.first %}style="display:none"{% endif %}>
+                <div class="drill-card-header">
+                    <span class="drill-card-chapter">{{ item.chapter }}</span>
+                    {% if item.error_type %}
+                    <span class="error-type error-type-{{ item.error_type }}">{{ item.error_type }}</span>
+                    {% endif %}
+                    {% if item.source_title %}<span class="drill-card-source">{{ item.source_title }}</span>{% endif %}
+                </div>
+                <div id="drill-q-{{ loop.index0 }}" class="drill-card-question">
+                    <p class="font-serif text-lg text-ink-dark leading-relaxed">{{ item.front }}</p>
+                </div>
+                <div id="drill-a-{{ loop.index0 }}" class="drill-card-answer" style="display:none">
+                    <p class="font-serif text-base text-ink-base leading-relaxed">{{ item.back if item.back else '(无答案记录)' }}</p>
+                </div>
+                <div class="drill-card-actions mt-8 flex justify-center gap-4">
+                    {{ ink_btn("翻面", onclick="drillFlip(" ~ loop.index0 ~ ")", variant="default", size="md") }}
+                    <div id="drill-next-{{ loop.index0 }}" style="display:none">
+                        {{ ink_btn("下一题 →", onclick="drillNext(" ~ item.card_id ~ "," ~ loop.index0 ~ ")", variant="seal", size="md") }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Done state -->
+            <div id="drill-done" style="display:none" class="text-center py-12">
+                <div class="text-jade text-4xl mb-4 opacity-60">✓</div>
+                <h2 class="font-serif text-2xl font-bold text-ink-dark mb-2">专项训练完成</h2>
+                <p class="font-sans text-sm text-ink-light mb-8">所有题目已完成，成绩已自动记录到 FSRS</p>
+                {{ ink_btn("返回首页", href="/", variant="default", size="md") }}
+            </div>
+        {% else %}
+            <div class="text-center py-12">
+                <p class="font-sans text-sm text-ink-light mb-8">暂无薄弱题目，继续保持！</p>
+                {{ ink_btn("返回首页", href="/", variant="default", size="md") }}
+            </div>
+        {% endif %}
+    </div>
+</div>
+<script src="/static/drill.js"></script>
+{% endcall %}

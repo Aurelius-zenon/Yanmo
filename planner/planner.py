@@ -178,3 +178,52 @@ def _build_sessions(mix: list, weak_chapters: list[WeakChapter],
         })
 
     return sessions
+
+
+# ── Drill set builder ────────────────────────────────────────────────────────
+
+def build_drill_set(chapter: str | None = None,
+                    error_type: str | None = None,
+                    limit: int = 10,
+                    space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Pick weak cards for drill mode, sorted by retrievability ascending."""
+    if chapter:
+        errors = db.list_errors_by_chapter(chapter, space_id)
+    elif error_type:
+        errors = db.list_errors_by_type(error_type, space_id)
+    else:
+        # Default: pull from all weak chapters
+        weak = db.list_weak_chapters(space_id=space_id)[:5]
+        errors = []
+        for wc in weak:
+            errors.extend(db.list_errors_by_chapter(wc.chapter, space_id))
+
+    # Deduplicate by card_id, keep most recent error
+    seen: dict[int, dict] = {}
+    for e in errors:
+        cid = e["card_id"]
+        if cid not in seen:
+            seen[cid] = e
+
+    items = list(seen.values())
+
+    # Sort by retrievability (lowest first = most forgotten)
+    for item in items:
+        try:
+            item["retrievability"] = get_retrievability(item["card_id"], space_id=space_id)
+        except Exception:
+            item["retrievability"] = 0.0
+
+    items.sort(key=lambda x: x["retrievability"])
+    return items[:limit]
+
+
+def get_plan_by_subject(target_date: date | None = None,
+                        space_id: str = DEFAULT_SPACE) -> dict[str, list[dict]]:
+    """Group today's review mix by subject for the plan page."""
+    plan = daily_plan(target_date, space_id)
+    grouped: dict[str, list[dict]] = {}
+    for item in plan["mix"]:
+        subj = item.get("source_subject", "通用")
+        grouped.setdefault(subj, []).append(item)
+    return grouped

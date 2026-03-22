@@ -1,80 +1,120 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>考研学习工具</title>
-<script src="https://unpkg.com/htmx.org@1.9.12"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<nav>
-  <a href="/" class="nav-brand">考研工具</a>
-  <a href="/search">检索</a>
-  <a href="/tracker">错题</a>
-  <a href="/schedule">日程</a>
-  <a href="/import">导入</a>
-  <a href="/review">复习</a>
-</nav>
+{% from "_macros.html" import page_base, nav_bar, ink_btn, zen_card, timer_dropdown, search_modal, quick_capture_modal, countdown_display, book_card %}
+{% call page_base(title="书案定焦", active_nav="home") %}
 
-<main>
-  <!-- Exam countdown -->
-  <section class="card">
-    <div class="countdown-row">
-      <div id="countdown-display">
-        {% include "partials/countdown.html" %}
-      </div>
-      <form hx-post="/htmx/exam-date" hx-target="#countdown-display" class="exam-form">
-        <label>考试日期
-          <input type="date" name="exam_date" value="{{ plan.exam_date or '' }}">
-        </label>
-        <button type="submit" class="btn-small btn-primary">设置</button>
-      </form>
+<!-- SVG ink filter -->
+<svg xmlns="http://www.w3.org/2000/svg" class="absolute hidden">
+    <defs>
+        <filter id="ink-effect">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="ink" />
+        </filter>
+    </defs>
+</svg>
+
+<!-- 幕一：心流起子 (Flow Starter) -->
+<div id="flow-starter" class="fixed inset-0 z-50 flex flex-col justify-center items-center bg-paper-light">
+    <div class="absolute inset-0 z-0 opacity-40 mix-blend-multiply pointer-events-none texture-paper"></div>
+    <div class="z-10 max-w-3xl px-8 flex flex-col items-center">
+        <div class="text-seal font-serif text-sm font-bold tracking-[0.3em] mb-12 uppercase opacity-80">
+            · 每日心流起子 ·
+        </div>
+        <div class="text-center mb-10" style="filter: url('#ink-effect')">
+            <p class="font-serif text-2xl md:text-3xl text-ink-dark leading-relaxed font-bold mb-4">
+                "学而不思则罔，<br>思而不学则殆。"
+            </p>
+        </div>
+        {{ ink_btn("入定 · 开启今日修行", onclick="", variant="default", size="lg", extra_class="enter-flow-btn") }}
     </div>
-  </section>
+</div>
 
-  <section class="card">
-    <h2>今日计划 · {{ plan.date }}</h2>
-    {% if plan.sprint_mode %}<p class="sprint-banner">冲刺模式：聚焦薄弱点，跳过已掌握内容</p>{% endif %}
-    {% if plan.is_done %}
-    <div class="review-zero">
-      <span class="done-check">✓</span> 今日复习已完成
+<!-- 幕二：书案定焦 (The Focal Desk) -->
+<div id="main-dashboard" class="flex-1 flex flex-col h-full relative opacity-0 scale-95 transition-all duration-1000 ease-out">
+
+    <!-- Header with timer + nav -->
+    <header class="absolute top-0 left-0 right-0 h-20 px-8 flex items-center justify-between z-20">
+        <div class="flex items-baseline gap-4">
+            <h1 class="font-serif text-2xl font-black text-ink-dark tracking-widest opacity-80 hover:opacity-100 transition-opacity">研墨</h1>
+            {{ timer_dropdown() }}
+        </div>
+        <div class="flex items-center gap-4">
+            <span id="countdown-display">{{ countdown_display(plan) }}</span>
+            <div class="flex items-center gap-2 text-ink-light hover:text-ink-dark cursor-pointer font-sans text-xs transition-colors border-l border-ink-pale pl-4 ml-2" onclick="toggleSearchModal()">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                <span>寻章 <kbd class="text-[10px] text-ink-pale ml-1">⌘K</kbd></span>
+            </div>
+            <a href="/tracker" class="flex items-center gap-2 text-ink-light hover:text-ink-dark font-sans text-xs no-underline">印迹</a>
+            <a href="/plan" class="flex items-center gap-2 text-ink-light hover:text-ink-dark font-sans text-xs no-underline">排布</a>
+        </div>
+    </header>
+
+    <!-- Floating due items (edge-of-forgetting) -->
+    {% include "partials/due_items.html" %}
+
+    <!-- 案头 (The Desk) -->
+    <div class="flex-1 flex flex-col items-center justify-center z-10 px-8 relative mt-12 transition-all duration-700" id="desk-center">
+        {% if not plan.is_done %}
+        <!-- 有未竟之课 -->
+        <div id="status-trial" class="flex flex-col items-center text-center max-w-lg transition-all duration-700">
+            <div class="w-1.5 h-1.5 bg-seal rounded-full mb-8 opacity-80 animate-pulse"></div>
+            <h2 class="font-serif text-3xl font-bold text-ink-dark mb-6 leading-relaxed">
+                砚中墨满<br>
+                <span class="text-2xl mt-2 block font-normal text-ink-base">尚有 <span class="font-black text-seal text-3xl mx-1">{{ plan.mix_count }}</span> 帖残卷待温。</span>
+            </h2>
+            <p class="font-sans text-xs text-ink-light tracking-wide mb-12">
+                {{ plan.date }} · 今日任务安排
+                {% if plan.sprint_mode %}<br><span class="text-seal mt-2 inline-block">冲刺模式：聚焦薄弱点，跳过已掌握内容</span>{% endif %}
+            </p>
+            {{ ink_btn("开卷复习", href="/review", variant="seal", size="lg") }}
+        </div>
+        {% else %}
+        <!-- 功课已结 -->
+        <div id="status-return" class="flex flex-col items-center justify-center text-center max-w-lg mx-auto transition-all duration-700">
+            <svg class="w-12 h-12 text-jade opacity-60 mb-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M5 13l4 4L19 7" /></svg>
+            <h2 class="font-serif text-3xl font-bold text-ink-dark mb-4 leading-relaxed">今日温故已毕。</h2>
+            <p class="font-sans text-sm text-ink-base tracking-wide mb-12 italic">宜修身敛神，或展卷觅新知。</p>
+            <button onclick="toggleLibrary()" class="font-serif text-xs text-ink-light hover:text-ink-dark border-b border-ink-pale hover:border-ink-dark pb-1 transition-colors flex items-center gap-2 bg-transparent border-t-0 border-l-0 border-r-0 cursor-pointer">
+                展下卷 (开启书库) <span class="animate-bounce">↓</span>
+            </button>
+        </div>
+        {% endif %}
     </div>
-    {% else %}
-    <p class="meta">今日复习 Mix：<span class="badge-warn">{{ plan.mix_count }}</span> 张卡片</p>
-    <a href="/review" class="btn-primary">开始复习</a>
-    {% endif %}
-    <ul class="session-list">
-      {% for s in plan.suggested_sessions %}
-      <li class="session session-{{ s.type }}">
-        {{ s.label }}
-        {% if s.duration_min %}<span class="duration">~{{ s.duration_min }}分钟</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
 
-  <section class="card">
-    <h2>已导入资料</h2>
-    {% if sources %}
-    <table>
-      <thead><tr><th>标题</th><th>学科</th><th>页数</th><th>导入时间</th></tr></thead>
-      <tbody>
-      {% for s in sources %}
-      <tr>
-        <td><a href="/reader/{{ s.id }}">{{ s.title }}</a></td>
-        <td>{{ s.subject }}</td>
-        <td>{{ s.page_count }}</td>
-        <td>{{ s.imported_at[:10] }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="empty">暂无资料，<a href="/import">去导入</a></p>
-    {% endif %}
-  </section>
-</main>
-</body>
-</html>
+<!-- === INDEX_APPEND_2 === -->
+
+    <!-- 游园书库 (Library Drawer) -->
+    <div id="library-drawer" class="absolute bottom-0 left-0 right-0 bg-paper-dark border-t border-ink-pale/20 transform translate-y-[calc(100%-3rem)] transition-transform duration-700 z-30" style="transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);">
+        <div class="h-12 flex items-center justify-center cursor-pointer group" onclick="toggleLibrary()">
+            <span class="font-serif text-xs text-ink-light tracking-widest group-hover:text-ink-dark transition-colors flex items-center gap-2">
+                <span id="library-arrow" class="transition-transform duration-500">↑</span>
+                典籍书阁 (PDF Lib)
+                <span id="library-arrow-right" class="transition-transform duration-500">↑</span>
+            </span>
+        </div>
+        <div class="p-10 pt-2 h-[45vh] overflow-y-auto custom-scrollbar">
+            <div class="max-w-5xl mx-auto">
+                <div class="flex justify-between items-center mb-8 border-b border-ink-pale/30 pb-4">
+                    <h2 class="font-serif text-lg font-bold text-ink-dark">游园阅卷</h2>
+                    {{ ink_btn("+ 研墨添书", href="/import", variant="default", size="sm") }}
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8">
+                    {% for s in sources %}
+                    {{ book_card(s) }}
+                    {% endfor %}
+                    <a href="/import" class="block group cursor-pointer no-underline">
+                        <div class="aspect-[3/4] border border-ink-pale/30 border-dashed bg-transparent mb-4 relative flex items-center justify-center transition-all hover:bg-paper-light hover:border-ink-dark">
+                            <span class="font-sans text-2xl text-ink-pale">+</span>
+                        </div>
+                        <h3 class="font-serif text-sm text-ink-light truncate text-center">导入新文稿...</h3>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals -->
+{{ search_modal() }}
+{{ quick_capture_modal() }}
+
+<script src="/static/audio-engine.js"></script>
+{% endcall %}

@@ -1,0 +1,28 @@
+{# Drill question card #}
+{% if current %}
+<div class="drill-card" id="drill-item-{{ idx }}">
+    <div class="drill-card-header">
+        <span class="drill-card-chapter">{{ current.chapter }}</span>
+        {% if current.error_type %}
+        <span class="error-type error-type-{{ current.error_type }}">{{ current.error_type }}</span>
+        {% endif %}
+        <span class="drill-card-source">{{ current.source_title }}</span>
+    </div>
+    <div id="drill-q-{{ idx }}" class="drill-card-question">
+        <p>{{ current.front }}</p>
+    </div>
+    <div id="drill-a-{{ idx }}" class="drill-card-answer" style="display:none">
+        <p>{{ current.back if current.back else current.front }}</p>
+    </div>
+    <div class="drill-card-actions">
+        <button id="drill-flip-{{ idx }}" class="ink-btn ink-btn-default ink-btn-md" onclick="drillFlip({{ idx }})">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text">翻面</span>
+        </button>
+        <button id="drill-next-{{ idx }}" class="ink-btn ink-btn-seal ink-btn-md" style="display:none" onclick="drillNext({{ current.card_id }}, {{ idx }})">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text">下一题 →</span>
+        </button>
+    </div>
+</div>
+{% endif %}

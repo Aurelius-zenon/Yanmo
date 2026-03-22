@@ -1,0 +1,21 @@
+{# Focus time statistics #}
+<div class="flex gap-8 items-end">
+    <div class="focus-stat">
+        <div class="focus-stat-value">
+            <script>document.write(formatDuration({{ focus_stats.today_ms }}))</script>
+        </div>
+        <div class="focus-stat-label">今日</div>
+    </div>
+    <div class="focus-stat">
+        <div class="focus-stat-value">
+            <script>document.write(formatDuration({{ focus_stats.week_ms }}))</script>
+        </div>
+        <div class="focus-stat-label">本周</div>
+    </div>
+    <div class="focus-stat">
+        <div class="focus-stat-value">
+            <script>document.write(formatDuration({{ focus_stats.month_ms }}))</script>
+        </div>
+        <div class="focus-stat-label">本月</div>
+    </div>
+</div>
