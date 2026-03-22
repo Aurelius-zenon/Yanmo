@@ -175,15 +175,15 @@
             }
         ];
 
-        let currentIndex = 0;
-        let sessionStartTime = null;
-        let cardStartTime = null;
-        let sessionInterval = null;
+        var currentIndex = 0;
+        var sessionStartTime = null;
+        var cardStartTime = null;
+        var sessionInterval = null;
 
         // 内功心法: Flow: challenge = skill × 1.04; FSRS R ≈ 0.85~0.90 maps to 4% zone
 
         // 模拟数据库：记录每题的隐式评分记录结果
-        const studyRecords = [];
+        var studyRecords = [];
 
         function formatTime(seconds) {
             const m = Math.floor(seconds / 60).toString().padStart(2, '0');

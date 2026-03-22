@@ -149,7 +149,7 @@
                 }
             }
             // 恢复生日设置
-            const bdaySet = localStorage.getItem('yanmo_birthday');
+            var bdaySet = localStorage.getItem('yanmo_birthday');
             if (bdaySet && bdaySet.length >= 10) {
                 document.getElementById('bday-mm').value = bdaySet.substring(5, 7);
                 document.getElementById('bday-dd').value = bdaySet.substring(8, 10);
@@ -511,7 +511,7 @@
     <script>
         
         // ==== 全局寻章 Cmd+K 逻辑 ====
-        let isSearchOpen = false;
+        var isSearchOpen = false;
         function toggleGlobalSearch() {
             const modal = document.getElementById('global-search-modal');
             const input = document.getElementById('global-search-input');
@@ -626,11 +626,11 @@
             }
         });
 
-        let timerInterval;
-        let isTiming = false;
-        let timeLeft = 0;
-        let timerStartedAt = null;
-        let timerTotalMs = 0;
+        var timerInterval;
+        var isTiming = false;
+        var timeLeft = 0;
+        var timerStartedAt = null;
+        var timerTotalMs = 0;
 
         function toggleTimerMenu() { document.getElementById('timer-menu').classList.toggle('hidden'); }
 

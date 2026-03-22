@@ -262,40 +262,18 @@
     </style>
 
     <script>
-        // ====== Mock 数据与状态 ======
-        const cardQueue = [
-            {
-                subject: '高等数学', chapter: '#导数与微分',
-                front: '设函数 f(x) 在 x=0 处可导，且 f(0)=0，证明方程 f(x) + x·f\'(x) = 0 在 (0, x) 内至少有一个实根。',
-                note: '我的错因笔记：上次做的时候忘记构造辅助函数 F(x) = x·f(x) 了，直接用洛必达法则导致死循环。',
-                answer: '<h4 class="font-serif text-sm font-bold text-ink-dark mb-4 border-l-2 border-jade pl-2">破题题眼</h4><p class="font-sans text-sm text-ink-base leading-relaxed mb-4">观察方程形式 $f(x) + x \\cdot f\'(x) = 0$，这恰好是 $[x \\cdot f(x)]\'$ 的展开式。<br><br>1. 构造辅助函数 $F(x) = x \\cdot f(x)$<br>2. 验证端点：$F(0) = 0 \\cdot f(0) = 0$<br>3. 应用罗尔定理 (Rolle\'s Theorem)...</p>',
-                prevSeconds: 120 // 上次用时 2 分钟被卡住
-            },
-            {
-                subject: '数据结构', chapter: '#图论',
-                front: '简述 Dijkstra 算法为什么不能处理负权边？给出反例。',
-                note: '面试高频预警：理解贪心策略的局限性。',
-                answer: '<h4 class="font-serif text-sm font-bold text-ink-dark mb-4 border-l-2 border-jade pl-2">破题题眼</h4><p class="font-sans text-sm text-ink-base leading-relaxed mb-4">Dijkstra 基于贪心：每次选已确定集合外距离最小的节点并"锁定"。<br>若存在负权边，已锁定节点的最短距离可能被后续负边更新，违反贪心前提。<br><br>反例：A→B(1), A→C(5), B→C(-10)，Dijkstra 先锁 B(1)，再锁 C(5)，但实际 A→B→C = -9 更短。</p>',
-                prevSeconds: 45 // 上次用时 45 秒比较熟练
-            },
-            {
-                subject: '线性代数', chapter: '#特征值与特征向量',
-                front: '设 A 为 n 阶实对称矩阵，证明 A 的特征值全为实数。',
-                note: '容易忽略「共轭转置」与「实对称矩阵 Aᵀ=A」这两个性质的联动。',
-                answer: '<h4 class="font-serif text-sm font-bold text-ink-dark mb-4 border-l-2 border-jade pl-2">破题题眼</h4><p class="font-sans text-sm text-ink-base leading-relaxed mb-4">设 Ax = λx (x≠0)，两边同时取共轭转置：<br>x̄ᵀAᵀ = λ̄·x̄ᵀ<br>因 A 为实对称矩阵，固有 Aᵀ=A，代入消元得 λ=λ̄，故 λ 必为实数。</p>',
-                prevSeconds: 90 // 上次用时 1分半
-            }
-        ];
+        // ====== 复习队列 (后端注入) ======
+        const cardQueue = {{ mix | tojson }};
 
-        let currentIndex = 0;
-        let totalCards = cardQueue.length;
-        let timerInterval = null;
-        let elapsedSeconds = 0;
-        let currentCard = null;
+        var currentIndex = 0;
+        var totalCards = cardQueue.length;
+        var timerInterval = null;
+        var elapsedSeconds = 0;
+        var currentCard = null;
 
         // 全局计时器相关
-        let sessionStartTime = Date.now();
-        let sessionInterval = null;
+        var sessionStartTime = Date.now();
+        var sessionInterval = null;
 
         function startSessionTimer() {
             sessionInterval = setInterval(() => {
@@ -324,23 +302,18 @@
             document.getElementById('progress-bar').style.width = ((currentIndex + 1) / totalCards * 100) + '%';
 
             // 卡片内容
-            document.getElementById('card-subject').textContent = currentCard.subject;
+            document.getElementById('card-subject').textContent = currentCard.source_subject;
             document.getElementById('card-chapter').textContent = currentCard.chapter;
             document.getElementById('card-front').textContent = currentCard.front;
-            document.getElementById('card-note').textContent = currentCard.note;
-            document.getElementById('card-answer').innerHTML = currentCard.answer;
+            document.getElementById('card-note').textContent = currentCard.context_snippet;
+            document.getElementById('card-answer').innerHTML = currentCard.back;
 
             // 显示上次的数据结构评定标签（这里mock一个前置字段）
             const tagEl = document.getElementById('card-prev-tag');
-            if (currentCard.prevTag) {
-                tagEl.textContent = `上次评估: ${currentCard.prevTag}`;
-                tagEl.classList.remove('hidden');
-            } else {
-                tagEl.classList.add('hidden');
-            }
+            tagEl.classList.add('hidden');
 
             // 侧边栏初始化
-            document.getElementById('prev-time').textContent = formatTime(currentCard.prevSeconds);
+            document.getElementById('prev-time').textContent = '--:--';
             document.getElementById('insight-input').value = '';
             document.getElementById('insight-feedback').style.opacity = '0';
 
@@ -367,8 +340,8 @@
                 elapsedSeconds++;
                 updateTimerUI();
 
-                // 视觉暗示：当前用时已逼近乃至超过上次用时 -> 文字变红提示超时危险
-                if (elapsedSeconds > currentCard.prevSeconds * 1.2) {
+                // 超过 2 分钟时视觉变红提示
+                if (elapsedSeconds > 120) {
                     timerEl.classList.remove('text-ink-dark');
                     timerEl.classList.add('text-seal');
                 }
@@ -400,29 +373,32 @@
 
         function handleRating() {
             stopTimer();
-            // 锁定当前时间显示
-            const timerEl = document.getElementById('card-timer');
 
-            // 隐式断定逻辑
-            const ratio = elapsedSeconds / (currentCard.prevSeconds || 1);
-            let grade = '';
-            if (ratio < 0.6) {
-                grade = '通透';
-            } else if (ratio <= 1.2) {
-                grade = '尚可';
+            // 隐式断定：按用时长短映射 FSRS rating (1=Again 2=Hard 3=Good 4=Easy)
+            const avgSeconds = 60; // 参考基准
+            let rating;
+            if (elapsedSeconds > avgSeconds * 2) {
+                rating = 1; // Again
+            } else if (elapsedSeconds > avgSeconds * 1.2) {
+                rating = 2; // Hard
+            } else if (elapsedSeconds > avgSeconds * 0.5) {
+                rating = 3; // Good
             } else {
-                grade = '生疏';
+                rating = 4; // Easy
             }
 
-            console.log(`✅ 复盘第 ${currentIndex + 1} 题结束。本次 ${elapsedSeconds}s，上次 ${currentCard.prevSeconds}s。系统研判：${grade}`);
+            const insight = document.getElementById('insight-input').value.trim();
+            const cardId = currentCard.card_id;
 
-            // 提示用户此时如果记录了笔记可以存档
-            if(document.getElementById('insight-input').value.trim().length > 0) {
-               console.log("已录入温故随笔:", document.getElementById('insight-input').value);
-            }
-
-            // 直接跳转下一题，屏蔽繁琐中间确认页
-            nextCard();
+            // POST 到后端 HTMX 端点
+            fetch('/htmx/review', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'HX-Request': 'true' },
+                body: `card_id=${cardId}&rating=${rating}&elapsed_ms=${elapsedSeconds * 1000}`
+            }).then(() => {
+                // 无论后端结果，本地继续前进
+                nextCard();
+            }).catch(() => nextCard());
         }
 
         function nextCard() {
@@ -475,11 +451,6 @@
                  document.getElementById('insight-feedback').style.opacity = '0';
             }
         });
-
-        // 先给 Mock 数据附一个 prevTag 测试用
-        cardQueue[0].prevTag = "生疏";
-        cardQueue[1].prevTag = "尚可";
-        cardQueue[2].prevTag = "透彻";
 
     </script>
 {% endcall %}

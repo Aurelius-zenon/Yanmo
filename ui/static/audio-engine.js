@@ -1,3 +1,4 @@
+if (!window.YanMoAudioEngine) {
 class YanMoAudioEngine {
     constructor() {
         this.playlist = window.USER_PLAYLIST || [];
@@ -361,8 +362,10 @@ class YanMoAudioEngine {
     }
 }
 
+window.YanMoAudioEngine = YanMoAudioEngine;
 window.initYanMoAudioEngine = () => {
     if (!window.audioEngine) {
         window.audioEngine = new YanMoAudioEngine();
     }
 };
+} // end guard: if (!window.YanMoAudioEngine)
