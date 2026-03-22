@@ -14,7 +14,7 @@ class YanMoAudioEngine {
         this.isPlaying = false;
         this.activeAudio = 'A'; // Which audio element is currently playing the foreground track
         this.fadeDuration = 2000; // 2 seconds crossfade
-        this.birthdayTrack = 'audio/happy_birthday.wav';
+        this.birthdayTrack = '/static/audio/happy_birthday.wav';
         this.birthdayPlayed = false;
 
         this.initRatings();

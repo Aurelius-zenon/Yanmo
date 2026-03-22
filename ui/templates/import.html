@@ -218,36 +218,108 @@
 
         dropZone.addEventListener('drop', (e) => {
             const files = e.dataTransfer.files;
-            if (files.length) mockImport(files[0].name);
+            if (files.length) uploadFile(files[0]);
         });
 
         function handleFileSelect(input) {
-            if (input.files.length) mockImport(input.files[0].name);
+            if (input.files.length) uploadFile(input.files[0]);
         }
 
-        function mockImport(filename) {
+        function uploadFile(file) {
+            const filename = file.name;
+            const container = document.getElementById('progress-container');
+            const bar = document.getElementById('progress-bar');
+            const pctText = document.getElementById('progress-pct');
+            const statusText = document.getElementById('progress-status');
+            const titleText = document.getElementById('progress-title');
+            const spinner = document.getElementById('progress-spinner');
+            const readBtn = document.getElementById('read-btn');
+
+            // Show progress container
+            container.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                container.classList.remove('opacity-0', 'translate-y-4');
+            });
+
+            // Reset state
+            bar.style.width = '0%';
+            pctText.textContent = '0%';
+            titleText.textContent = '正在研磨解析中...';
+            statusText.textContent = '上传文件: ' + filename;
+            spinner.classList.add('animate-pulse');
+            readBtn.classList.add('hidden');
+
             document.getElementById('drop-text').textContent = '正在研磨: ' + filename;
             document.getElementById('drop-hint').textContent = '解析中...';
-            // 模拟进度条推进
-            const bar = document.querySelector('.w-\\[45\\%\\]');
-            const pctText = document.querySelector('.font-sans.text-xs.text-ink-base');
-            const statusText = document.querySelector('.font-sans.text-xs.text-ink-light.italic');
-            if (bar) {
-                let pct = 0;
+
+            // Build FormData
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('title', filename.replace(/\.[^.]+$/, ''));
+            formData.append('subject', '通用');
+            formData.append('chapter', '未分类');
+
+            const xhr = new XMLHttpRequest();
+
+            // Upload progress (0% ~ 50%)
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    const uploadPct = Math.round((e.loaded / e.total) * 50);
+                    bar.style.width = uploadPct + '%';
+                    pctText.textContent = uploadPct + '%';
+                    statusText.textContent = '上传中: ' + filename;
+                }
+            });
+
+            xhr.upload.addEventListener('load', () => {
+                bar.style.width = '50%';
+                pctText.textContent = '50%';
+                statusText.textContent = '正在建立 FTS5 全文索引... (' + filename + ')';
+                // Simulate parsing progress (50% ~ 90%) while waiting for server
+                let fakePct = 50;
                 const iv = setInterval(() => {
-                    pct += Math.floor(Math.random() * 15) + 5;
-                    if (pct >= 100) { pct = 100; clearInterval(iv); }
-                    bar.style.width = pct + '%';
-                    if (pctText) pctText.textContent = pct + '%';
-                    if (statusText) statusText.textContent = pct < 100
-                        ? '正在建立 FTS5 全文索引... (' + filename + ')'
-                        : '解析完成！已入库 (' + filename + ')';
-                    if (pct >= 100) {
-                        document.getElementById('drop-text').textContent = '铺陈画轴 (拖入典籍)';
-                        document.getElementById('drop-hint').textContent = '支持 PDF 讲义、Markdown 笔记。将自动通过 PyMuPDF 解析建库。';
-                    }
-                }, 400);
-            }
+                    fakePct += Math.floor(Math.random() * 8) + 2;
+                    if (fakePct > 90) fakePct = 90;
+                    bar.style.width = fakePct + '%';
+                    pctText.textContent = fakePct + '%';
+                }, 500);
+                xhr._parseInterval = iv;
+            });
+
+            xhr.addEventListener('load', () => {
+                clearInterval(xhr._parseInterval);
+                bar.style.width = '100%';
+                pctText.textContent = '100%';
+                spinner.classList.remove('animate-pulse');
+
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    titleText.textContent = '研磨完毕';
+                    statusText.textContent = '解析完成！已入库 (' + filename + ')';
+                    readBtn.classList.remove('hidden');
+                    container.classList.remove('border-l-ink-dark');
+                    container.classList.add('border-l-jade');
+                } else {
+                    titleText.textContent = '解析异常';
+                    statusText.textContent = '导入失败，请重试';
+                    container.classList.remove('border-l-ink-dark');
+                    container.classList.add('border-l-seal');
+                }
+
+                document.getElementById('drop-text').textContent = '铺陈画轴 (拖入典籍)';
+                document.getElementById('drop-hint').textContent = '支持 PDF 讲义、Markdown 笔记。将自动通过 PyMuPDF 解析建库。';
+            });
+
+            xhr.addEventListener('error', () => {
+                clearInterval(xhr._parseInterval);
+                titleText.textContent = '网络异常';
+                statusText.textContent = '上传失败，请检查网络连接';
+                spinner.classList.remove('animate-pulse');
+                container.classList.remove('border-l-ink-dark');
+                container.classList.add('border-l-seal');
+            });
+
+            xhr.open('POST', '/htmx/import');
+            xhr.send(formData);
         }
     </script>
     <script src="/static/page-transition.js"></script>
