@@ -19,6 +19,7 @@ class YanMoAudioEngine {
 
         this.initRatings();
         this.setupListeners();
+        this.setupErrorHandlers();
     }
 
     initRatings() {
@@ -219,28 +220,37 @@ class YanMoAudioEngine {
     }
 
     play() {
-        if (!this.playlist || this.playlist.length === 0) return;
+        if (!this.playlist || this.playlist.length === 0) {
+            console.warn('[研墨音频] 播放列表为空，无法播放');
+            return;
+        }
 
         const activeItem = this.activeAudio === 'A' ? this.audioA : this.audioB;
-        if (!activeItem.src || activeItem.src.includes('undefined')) {
+        // If no track loaded yet, or src is invalid, pick the first track
+        if (!activeItem.src || activeItem.src === location.origin + '/' || activeItem.src.includes('undefined') || (activeItem.currentTime === 0 && activeItem.readyState === 0)) {
             this.playNext();
-        } else {
-            // Fix: ensure volume is audible if play() is called directly
-            // after a failed crossfade or initialization.
-            if (activeItem.volume === 0) {
-                activeItem.volume = 1;
-            }
-            activeItem.play().then(() => {
-                this.isPlaying = true;
-                this.updatePlayBtnState(true);
-            }).catch(err => {
-                console.warn('[研墨音频] 播放受阻，请点击页面后重试:', err.message);
-                this.updatePlayBtnState(false);
-                this.isPlaying = false;
-                const tn = document.getElementById('audio-track-name');
-                if (tn) tn.innerText = '轻触页面即可续奏';
-            });
+            return;
         }
+        // Ensure volume is audible
+        if (activeItem.volume === 0) {
+            activeItem.volume = 1;
+        }
+        activeItem.play().then(() => {
+            this.isPlaying = true;
+            this.updatePlayBtnState(true);
+        }).catch(err => {
+            console.warn('[研墨音频] 播放受阻:', err.message);
+            // If the source failed to load (e.g. 404), try next track
+            if (activeItem.error) {
+                console.warn('[研墨音频] 音频加载失败，尝试下一曲');
+                this.playNext();
+                return;
+            }
+            this.updatePlayBtnState(false);
+            this.isPlaying = false;
+            const tn = document.getElementById('audio-track-name');
+            if (tn) tn.innerText = '轻触页面即可续奏';
+        });
     }
 
     pause() {
@@ -248,6 +258,20 @@ class YanMoAudioEngine {
         activeItem.pause();
         this.isPlaying = false;
         this.updatePlayBtnState(false);
+    }
+
+    setupErrorHandlers() {
+        // Handle audio load errors (404, network issues, unsupported format)
+        const onError = (e) => {
+            const audio = e.target;
+            console.warn('[研墨音频] 音频加载失败:', audio.src, audio.error?.message || '未知错误');
+            // Skip to next track on load failure
+            if (this.isPlaying) {
+                setTimeout(() => this.playNext(), 300);
+            }
+        };
+        this.audioA.addEventListener('error', onError);
+        this.audioB.addEventListener('error', onError);
     }
 
     setupListeners() {

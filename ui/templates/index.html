@@ -371,7 +371,7 @@
 
                 <div class="w-px h-3 bg-paper-border"></div>
 
-                <button onclick="document.getElementById('quick-capture-modal').classList.remove('hidden')" class="flex items-center gap-2 transition-colors font-sans text-base text-ink-base tracking-widest group opacity-80 hover:opacity-100">
+                <button onclick="openQuickCapture()" class="flex items-center gap-2 transition-colors font-sans text-base text-ink-base tracking-widest group opacity-80 hover:opacity-100">
                     <svg class="w-4 h-4 text-seal transition-colors duration-300 yanmo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg> 闪念录帖
                 </button>
             </div>
@@ -497,42 +497,46 @@
     </div>
 
     <!-- 全局闪念录帖弹窗 (Quick Capture Modal) -->
-    <!-- [BACKEND_CONNECT] 闪念入匣: 提交表单 POST /api/cards 创建新的知识卡片实体，状态初始化为新摘录 -->
     <div id="quick-capture-modal" class="fixed inset-0 z-[100] hidden bg-paper-dark/80 backdrop-blur-sm flex items-center justify-center transition-all">
         <div class="zen-card w-full max-w-lg p-8 bg-paper relative shadow-2xl transform scale-100 border border-seal/20">
-            <button onclick="document.getElementById('quick-capture-modal').classList.add('hidden')" class="absolute top-4 right-4 text-ink-pale hover:text-seal transition-colors">
+            <button type="button" onclick="closeQuickCapture()" class="absolute top-4 right-4 text-ink-pale hover:text-seal transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
             <h3 class="font-serif text-lg text-ink-dark font-bold mb-4 border-b border-ink-pale pb-2 flex items-center gap-2">
                 <span class="w-1.5 h-1.5 bg-seal rounded-full"></span> 提笔闪念 (Cmd+N)
             </h3>
-            <textarea class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-serif text-base text-ink-dark focus:outline-none focus:border-ink-dark resize-none min-h-[100px] leading-relaxed mb-4 placeholder-ink-pale" placeholder="灵光咋现...记下这一秒的考点或盲区 (支持 Markdown)"></textarea>
+            <form id="qc-form" hx-post="/htmx/create-card" hx-target="#qc-result" hx-swap="innerHTML">
+                <input type="hidden" name="card_type" value="concept">
+                <input type="hidden" name="chapter" id="qc-chapter" value="未分类">
+                <textarea id="qc-front" name="front" required class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-serif text-base text-ink-dark focus:outline-none focus:border-ink-dark resize-none min-h-[100px] leading-relaxed mb-4 placeholder-ink-pale" placeholder="灵光乍现...记下这一秒的考点或盲区 (支持 Markdown)"></textarea>
 
-            <div class="flex justify-between items-center">
-                <div class="flex items-center gap-4">
-                    <div class="relative w-32" id="qc-dropdown-container">
-                        <button type="button" onclick="toggleQcDropdown()" class="w-full bg-transparent border-b border-ink-pale py-1 font-sans text-xs text-ink-base hover:border-ink-dark transition-colors flex justify-between items-center text-left">
-                            <span id="qc-subject-selected">无名散帖</span>
-                            <svg class="w-3 h-3 text-ink-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </button>
-                        <div id="qc-subject-dropdown" class="absolute left-0 bottom-full mb-1 w-full bg-paper border border-paper-border shadow-lg z-20 hidden transform transition-all">
-                            <ul class="font-sans text-xs py-1 text-ink-dark">
-                                <li><button type="button" onclick="selectQcSubject('无名散帖')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">无名散帖</button></li>
-                                {% for src in sources %}
-                                {% if src.subject %}
-                                <li><button type="button" onclick="selectQcSubject('{{ src.subject }}')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">{{ src.subject }}</button></li>
-                                {% endif %}
-                                {% endfor %}
-                            </ul>
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <div class="relative w-32" id="qc-dropdown-container">
+                            <button type="button" onclick="toggleQcDropdown()" class="w-full bg-transparent border-b border-ink-pale py-1 font-sans text-xs text-ink-base hover:border-ink-dark transition-colors flex justify-between items-center text-left">
+                                <span id="qc-subject-selected">无名散帖</span>
+                                <svg class="w-3 h-3 text-ink-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div id="qc-subject-dropdown" class="absolute left-0 bottom-full mb-1 w-full bg-paper border border-paper-border shadow-lg z-20 hidden transform transition-all">
+                                <ul class="font-sans text-xs py-1 text-ink-dark">
+                                    <li><button type="button" onclick="selectQcSubject('无名散帖')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">无名散帖</button></li>
+                                    {% for src in sources %}
+                                    {% if src.subject %}
+                                    <li><button type="button" onclick="selectQcSubject('{{ src.subject }}')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">{{ src.subject }}</button></li>
+                                    {% endif %}
+                                    {% endfor %}
+                                </ul>
+                            </div>
                         </div>
+                        <a href="/add-card" class="text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border-b border-transparent hover:border-ink-dark pb-0.5">欲图文并茂？转案头细录</a>
                     </div>
-                    <a href="/add-card" class="text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border-b border-transparent hover:border-ink-dark pb-0.5">欲图文并茂？转案头细录</a>
+                    <button type="submit" class="ink-btn font-serif text-xs text-paper px-6 py-2 transition-colors relative">
+                        <div class="ink-btn-bg" data-stroke="1"></div>
+                        <span class="relative z-10 font-bold tracking-widest">入匣收纳</span>
+                    </button>
                 </div>
-                <button onclick="document.getElementById('quick-capture-modal').classList.add('hidden')" class="ink-btn font-serif text-xs text-paper px-6 py-2 transition-colors relative">
-                    <div class="ink-btn-bg" data-stroke="1"></div>
-                    <span class="relative z-10 font-bold tracking-widest">入匣收纳</span>
-                </button>
-            </div>
+                <div id="qc-result" class="mt-3 text-xs font-sans"></div>
+            </form>
         </div>
     </div>
 
@@ -621,8 +625,39 @@
         function toggleQcDropdown() { document.getElementById('qc-subject-dropdown').classList.toggle('hidden'); }
         function selectQcSubject(subject) {
             document.getElementById('qc-subject-selected').innerText = subject;
+            document.getElementById('qc-chapter').value = subject === '无名散帖' ? '未分类' : subject;
             document.getElementById('qc-subject-dropdown').classList.add('hidden');
         }
+
+        // ==== 提笔闪念 Cmd+N 逻辑 ====
+        let isQcOpen = false;
+        function openQuickCapture() {
+            const modal = document.getElementById('quick-capture-modal');
+            isQcOpen = true;
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('qc-front').focus(), 50);
+        }
+        function closeQuickCapture() {
+            document.getElementById('quick-capture-modal').classList.add('hidden');
+            isQcOpen = false;
+        }
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'n') {
+                e.preventDefault();
+                isQcOpen ? closeQuickCapture() : openQuickCapture();
+            }
+            if (e.key === 'Escape' && isQcOpen) { closeQuickCapture(); }
+        });
+        // 提交成功后清空表单并延迟关闭
+        document.addEventListener('htmx:afterRequest', (e) => {
+            if (e.detail.elt.id === 'qc-form' && e.detail.successful) {
+                document.getElementById('qc-front').value = '';
+                setTimeout(() => {
+                    closeQuickCapture();
+                    document.getElementById('qc-result').innerHTML = '';
+                }, 1200);
+            }
+        });
 
         let timerInterval;
         let isTiming = false;
