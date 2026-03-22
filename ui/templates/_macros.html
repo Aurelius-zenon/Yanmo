@@ -72,7 +72,6 @@
     {# ── 可替换内容区 ── #}
     <div id="main-content" class="flex-1 flex flex-col overflow-hidden relative" data-body-class="{{ 'drill-body' if dark_mode else 'bg-paper text-ink-base' }} font-sans antialiased overflow-hidden h-screen flex flex-col relative">
         <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none texture-paper"></div>
-        {% if not zen_mode %}{{ nav_bar(active=active_nav) }}{% endif %}
         {{ caller() }}
         <script src="/static/ink-btn-effect.js"></script>
         <script src="/static/page-transition.js"></script>
