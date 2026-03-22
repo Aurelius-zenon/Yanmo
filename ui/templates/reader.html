@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>阅文 - 研墨文献库 (交互与叙事版)</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="css/style.css">
-    <script src="js/ink-strokes.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/ink-strokes.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
         <script>
         tailwind.config = {
@@ -53,33 +53,33 @@
         
         <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
         <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
-        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
         <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
-        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
 
         <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
         <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
         <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
-        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
         <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
-        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
         
         <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
         <!-- 左侧连绵低位起伏 -->
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
         
         <!-- 左侧偏中：峭壁 (Peak 5) -->
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
         
         <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
 
         <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
 
         <!-- 右后方留出余地，仅留平缓余脉 -->
-        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
     </div>
 
     <!-- z-20: 悬浮文件名矩阵 (知识点从山谷中升起) -->
@@ -140,11 +140,11 @@
     <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
         
         <!-- M2 中近景：左侧厚重，向中部隐没 -->
-        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
-        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
 
         <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
-        <div class="mountain-peak layer-m1" style="background-image: url('images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
     </div>
 
     <!-- ========================================== -->
@@ -963,8 +963,8 @@
 
         // 内功心法: Cowan: WM capacity = 4±1 chunks; never show >4 buttons simultaneously
     </script>
-    <script src="js/ink-btn-effect.js"></script>
-    <script src="js/page-transition.js"></script>
+    <script src="/static/ink-btn-effect.js"></script>
+    <script src="/static/page-transition.js"></script>
 </body>
 
 </html>
