@@ -1,100 +1,310 @@
-{% from "_macros.html" import page_base, nav_bar, zen_card, ink_btn %}
-{% call page_base(title="印迹全景", active_nav="tracker") %}
-<div class="flex-1 flex flex-col z-10 pt-20 px-8 overflow-y-auto custom-scrollbar">
-    <div class="max-w-5xl mx-auto w-full space-y-8 pb-12">
-        <h1 class="font-serif text-2xl font-bold text-ink-dark">印迹全景</h1>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>印迹 - 学情日历</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/ink-strokes.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
+                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
+                        seal: { DEFAULT: '#8C2220', light: '#A83B39' },
+                        jade: { DEFAULT: '#5D7A6A', light: '#7B9A89' }
+                    },
+                    fontFamily: { serif: ['"Noto Serif SC"', 'serif'], sans: ['"Noto Sans SC"', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative">
 
-        <!-- Heatmap -->
-        {% call zen_card(title="学海热力") %}
-        <div hx-get="/htmx/heatmap" hx-trigger="load" hx-swap="innerHTML">
-            <p class="text-ink-light text-xs">加载中...</p>
-        </div>
-        {% endcall %}
+    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none static-paper"></div>
+    <!-- 次级页面背景山势 (轻量化、淡入) -->
+    <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+<div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        
+        <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
+        <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
 
-        <!-- Focus stats + Timeline row -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {% call zen_card(title="燃香纪年") %}
-            <div hx-get="/htmx/focus-stats" hx-trigger="load" hx-swap="innerHTML">
-                <p class="text-ink-light text-xs">加载中...</p>
-            </div>
-            {% endcall %}
+        <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
+        <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
+        <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        
+        <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
+        <!-- 左侧连绵低位起伏 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        
+        <!-- 左侧偏中：峭壁 (Peak 5) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        
+        <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
 
-            {% call zen_card(title="今日时间线") %}
-            {% include "partials/daily_timeline.html" %}
-            {% endcall %}
-        </div>
+        <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
 
-        <!-- Error stats row -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <!-- Error type distribution -->
-            {% call zen_card(title="错因分布") %}
-            {% if type_stats %}
-            <div class="stat-bars">
-                {% set max_count = type_stats[0].count if type_stats else 1 %}
-                {% for ts in type_stats %}
-                <a href="/tracker/type/{{ ts.error_type }}" class="stat-bar-row no-underline">
-                    <span class="font-sans text-xs text-ink-base">{{ type_labels.get(ts.error_type, ts.error_type) }}</span>
-                    <div class="stat-bar"><span class="stat-fill" style="width: {{ (ts.count / max_count * 100)|int }}%"></span></div>
-                    <span class="stat-count">{{ ts.count }}</span>
-                </a>
-                {% endfor %}
-            </div>
-            {% else %}
-            <p class="text-ink-light text-xs font-sans">暂无错题记录</p>
-            {% endif %}
-            {% endcall %}
-
-            <!-- Chapter error ranking -->
-            {% call zen_card(title="章节错误排行") %}
-            {% if chapter_stats %}
-            <div class="chapter-error-list">
-                {% for cs in chapter_stats[:10] %}
-                <a href="/tracker/chapter/{{ cs.chapter }}" class="chapter-error-item no-underline">
-                    <span class="chapter-name">{{ cs.chapter }}</span>
-                    <span class="badge-warn">{{ cs.error_count }}</span>
-                </a>
-                {% endfor %}
-            </div>
-            {% else %}
-            <p class="text-ink-light text-xs font-sans">暂无数据</p>
-            {% endif %}
-            {% endcall %}
-        </div>
-
-        <!-- Weak chapters -->
-        {% call zen_card(title="薄弱章节") %}
-        <div id="weak-chapters-area">
-            {% include "partials/weak_chapters.html" %}
-        </div>
-        {% endcall %}
-
-        <!-- Error log form -->
-        {% call zen_card(title="记录错题") %}
-        <form hx-post="/htmx/error" hx-target="#weak-chapters-area" hx-swap="innerHTML" class="flex flex-wrap gap-3 items-end">
-            <div class="flex-1 min-w-[150px]">
-                <label class="font-sans text-xs text-ink-light mb-1 block">卡片</label>
-                <select name="card_id" required class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
-                    {% for c in cards %}
-                    <option value="{{ c.id }}">{{ c.front[:40] }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="w-32">
-                <label class="font-sans text-xs text-ink-light mb-1 block">错因</label>
-                <select name="error_type" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
-                    {% for k, v in type_labels.items() %}
-                    <option value="{{ k }}">{{ v }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="flex-1 min-w-[150px]">
-                <label class="font-sans text-xs text-ink-light mb-1 block">备注</label>
-                <input type="text" name="note" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
-            </div>
-            {{ ink_btn("记录", type="submit", variant="seal", size="sm") }}
-        </form>
-        {% endcall %}
+        <!-- 右后方留出余地，仅留平缓余脉 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
     </div>
-</div>
-<script src="/static/tracker.js"></script>
-{% endcall %}
+
+    <!-- z-20: 悬浮文件名矩阵 (知识点从山谷中升起) -->
+    
+
+        <!-- 中场飘带云雾 (横贯山腰) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%);
+                mix-blend-mode: screen; opacity: 0.65;">
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.8) 0%, transparent 70%);
+                    left: 10vw; bottom: 22vh; width: 80vw; height: 12vh;
+                    filter: blur(12px) opacity(0.85); transform: rotate(-2deg) scaleY(0.6);">
+        </div>
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.6) 0%, transparent 70%);
+                    left: 35vw; bottom: 26vh; width: 65vw; height: 15vh;
+                    filter: blur(15px) opacity(0.7); transform: rotate(3deg) scaleY(0.5);">
+        </div>
+    </div>
+
+    <!-- 中场飘带云雾 (横贯山腰, 带有缓慢流动动画) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        
+        <!-- 云层 1: 较低、偏粗的雾带 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;">
+        </div>
+        
+        <!-- 云层 2: 较高、纤细的雾带，与云层 1 交错 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;">
+        </div>
+        
+        <!-- 云层 3: 小股游离的云气 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;">
+        </div>
+    </div>
+    
+    <style>
+        @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+        @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+        @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    </style>
+    <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        
+        <!-- M2 中近景：左侧厚重，向中部隐没 -->
+        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+
+        <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
+        <div class="mountain-peak layer-m1" style="background-image: url('images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+
+    <!-- ========================================== -->
+    </div>
+
+    <header class="h-20 px-10 flex items-center justify-between relative z-10 border-b border-paper-border/50">
+        <a href="index.html" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-2 font-serif text-sm">
+            ← 返回主案
+        </a>
+        <h1 class="font-serif text-2xl font-black text-ink-dark tracking-widest">砚田 (Tracker)</h1>
+        <div class="w-20"></div> <!-- 占位平衡 -->
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-10 relative z-10 custom-scrollbar">
+        <div class="max-w-5xl mx-auto space-y-8">
+
+            <!-- 热力图模块 (水墨晕染风格的 Git 贡献图) -->
+            <!-- [BACKEND_CONNECT] 热力图渲染: GET /api/stats/heatmap，后端在 sqlite 库中按日期 GROUP BY 所有的卡片 review 表，聚合每日 review_count，输出深浅数组 -->
+            <div class="zen-card p-10">
+                <div class="flex justify-between items-end mb-8">
+                    <div>
+                        <h2 class="font-serif text-xl font-bold text-ink-dark mb-2">耕耘印迹</h2>
+                        <p class="font-sans text-xs text-ink-light tracking-wide">距目标日: <span class="text-seal font-bold">158</span> 天 / 已坚持 <span class="text-ink-dark font-bold">64</span> 天</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs font-sans text-ink-light">
+                        <span>浅</span>
+                        <div class="flex gap-1">
+                            <div class="w-3 h-3 bg-paper-dark border border-paper-border"></div>
+                            <div class="w-3 h-3 bg-ink-pale opacity-50"></div>
+                            <div class="w-3 h-3 bg-ink-light opacity-70"></div>
+                            <div class="w-3 h-3 bg-ink-base"></div>
+                            <div class="w-3 h-3 bg-ink-dark"></div>
+                        </div>
+                        <span>深</span>
+                    </div>
+                </div>
+
+                <!-- 模拟热力图 -->
+                <div id="heatmap-container" class="flex gap-1.5 overflow-x-auto custom-scrollbar pb-4">
+                    <!-- 热力图由 JS 生成 (固定种子，展示一致) -->
+                </div>
+                <script>
+                    // 简易伪随机 (固定种子 → 每次渲染一致)
+                    let _seed = 42;
+                    function seededRandom() { _seed = (_seed * 16807 + 0) % 2147483647; return _seed / 2147483647; }
+
+                    const heatmap = document.getElementById('heatmap-container');
+                    for(let w=0; w<52; w++) {
+                        const col = document.createElement('div');
+                        col.className = 'flex flex-col gap-1.5';
+                        for(let d=0; d<7; d++) {
+                            const intensity = seededRandom();
+                            let colorClass = 'bg-paper-dark border border-paper-border';
+                            if(intensity > 0.8) colorClass = 'bg-ink-dark';
+                            else if(intensity > 0.6) colorClass = 'bg-ink-base';
+                            else if(intensity > 0.4) colorClass = 'bg-ink-light opacity-70';
+                            else if(intensity > 0.2) colorClass = 'bg-ink-pale opacity-50';
+                            const cell = document.createElement('div');
+                            cell.className = `w-3.5 h-3.5 rounded-sm ${colorClass} hover:ring-1 hover:ring-seal transition-all cursor-pointer`;
+                            cell.title = `复习: ${Math.floor(intensity*100)} 张卡片`;
+                            col.appendChild(cell);
+                        }
+                        heatmap.appendChild(col);
+                    }
+                </script>
+            </div>
+
+            <!-- 燃香纪年 (专注时长分析) -->
+            <!-- [BACKEND_CONNECT] 燃香纪年: 查询 sessions 专注表记录，统计 total_duration 并通过 HTMX 吐出学科分布占比 html -->
+            <div class="zen-card p-10">
+                <div class="flex justify-between items-end mb-8 border-b border-paper-border pb-4">
+                    <div>
+                        <h2 class="font-serif text-xl font-bold text-ink-dark mb-2">燃香纪年</h2>
+                        <p class="font-sans text-xs text-ink-light tracking-wide">专注与心流时长统览</p>
+                    </div>
+                </div>
+
+                <!-- 核心数据看板 -->
+                <div class="grid grid-cols-3 gap-8 mb-10">
+                    <div class="flex flex-col">
+                        <span class="text-xs font-sans text-ink-light mb-2">今日专注</span>
+                        <div class="font-serif text-4xl text-ink-dark">4<span class="text-xl mx-0.5 text-ink-base">时</span>15<span class="text-xl mx-0.5 text-ink-base">刻</span></div>
+                        <span class="text-[10px] font-sans text-jade mt-2 flex items-center gap-1">
+                            <span class="inline-block transform -rotate-45">→</span> 较昨日多燃 1时
+                        </span>
+                    </div>
+                    <div class="flex flex-col border-l border-ink-pale/30 pl-8">
+                        <span class="text-xs font-sans text-ink-light mb-2">本周累计</span>
+                        <div class="font-serif text-4xl text-ink-base tabular-nums">22<span class="text-xl mx-0.5 text-ink-base">时</span></div>
+                        <span class="text-[10px] font-sans text-ink-light mt-2">目标进度 55%</span>
+                    </div>
+                    <div class="flex flex-col border-l border-ink-pale/30 pl-8">
+                        <span class="text-xs font-sans text-ink-light mb-2">本月累计</span>
+                        <div class="font-serif text-4xl text-ink-base tabular-nums">85<span class="text-xl mx-0.5 text-ink-base">时</span></div>
+                        <span class="text-[10px] font-sans text-ink-light mt-2 italic">“书山有路勤为径”</span>
+                    </div>
+                </div>
+
+                <!-- 学科时长分布 (水墨叠层风格) -->
+                <div>
+                    <div class="flex justify-between items-center text-xs font-sans text-ink-light mb-3">
+                        <span>今日课业分布</span>
+                        <span class="tabular-nums">总计 255 分钟</span>
+                    </div>
+                    <!-- 仿毛笔刷/线香的图表设计 -->
+                    <div class="h-2.5 w-full bg-paper-dark flex overflow-hidden border border-paper-border">
+                        <div class="h-full bg-ink-dark transition-all duration-1000" style="width: 45%;" title="高等数学: 115分钟"></div>
+                        <div class="h-full bg-seal opacity-80 transition-all duration-1000" style="width: 30%;" title="政治理论: 75分钟"></div>
+                        <div class="h-full bg-jade opacity-80 transition-all duration-1000" style="width: 15%;" title="数据结构: 40分钟"></div>
+                        <div class="h-full bg-ink-light opacity-50 transition-all duration-1000" style="width: 10%;" title="英语一: 25分钟"></div>
+                    </div>
+                    <!-- 底部图例 -->
+                    <div class="flex gap-6 mt-4 text-xs font-serif">
+                        <div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 rounded-full bg-ink-dark"></div><span class="text-ink-dark">数学一 45%</span></div>
+                        <div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 rounded-full bg-seal opacity-80"></div><span class="text-ink-dark">政治 30%</span></div>
+                        <div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 rounded-full bg-jade opacity-80"></div><span class="text-ink-dark">专业课 15%</span></div>
+                        <div class="flex items-center gap-1.5"><div class="w-1.5 h-1.5 rounded-full bg-ink-light opacity-50"></div><span class="text-ink-light">英语一 10%</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- 今日时间轴 -->
+                <div class="zen-card p-10 flex flex-col">
+                    <div class="flex justify-between items-center border-b border-paper-border pb-2 mb-6">
+                        <h2 class="font-serif text-lg font-bold text-ink-dark">今日纪事</h2>
+                        <a href="drill.html" class="ink-btn font-serif text-sm text-paper px-8 py-2.5 transition-colors relative">
+                            <div class="ink-btn-bg" data-stroke="2"></div>
+                            <span class="relative z-10 font-bold tracking-widest">专题集训 →</span>
+                        </a>
+                    </div>
+                    <div class="relative pl-4 border-l border-ink-pale space-y-6">
+                        <div class="relative group">
+                            <span class="absolute right-0 top-0 text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-0.5 border border-paper-border opacity-0 group-hover:opacity-100 transition-opacity">耗时 45m</span>
+                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-seal"></div>
+                            <p class="text-xs text-ink-light font-sans mb-1">08:30</p>
+                            <p class="font-serif text-ink-dark text-sm font-bold">早功课</p>
+                            <p class="font-sans text-xs text-ink-base mt-1">完成了 32 张 FSRS 政治复习卡片复习。</p>
+                        </div>
+                        <div class="relative group">
+                            <span class="absolute right-0 top-0 text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-0.5 border border-paper-border opacity-0 group-hover:opacity-100 transition-opacity">耗时 90m</span>
+                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-ink-light"></div>
+                            <p class="text-xs text-ink-light font-sans mb-1">10:15</p>
+                            <p class="font-serif text-ink-dark text-sm font-bold">文献批注</p>
+                            <p class="font-sans text-xs text-ink-base mt-1">阅读《张宇高等数学18讲》至 第七讲，新增 3 条朱批记录。</p>
+                        </div>
+                        <div class="relative opacity-40">
+                            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 bg-paper rounded-full border-2 border-paper-border"></div>
+                            <p class="text-xs text-ink-light font-sans mb-1">14:00 (计划)</p>
+                            <p class="font-serif text-ink-dark text-sm font-bold">薄弱加厚</p>
+                            <p class="font-sans text-xs text-ink-base mt-1">进行“图的遍历”算法题目强化。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 学习雷达图分析 -->
+                <div class="zen-card p-10 flex flex-col items-center justify-center">
+                    <h2 class="font-serif text-lg font-bold text-ink-dark mb-6 border-b border-paper-border pb-2 w-full text-left">学科均衡度</h2>
+                    <!-- SVG 模拟雷达图 -->
+                    <svg viewBox="0 0 100 100" class="w-48 h-48 opacity-80 mt-4">
+                        <polygon points="50,5 95,25 95,75 50,95 5,75 5,25" fill="none" class="stroke-ink-pale" stroke-width="1"/>
+                        <polygon points="50,20 80,35 80,65 50,80 20,65 20,35" fill="none" class="stroke-ink-pale" stroke-width="1"/>
+                        <!-- 真实数据层 融入水墨墨水 -->
+                        <polygon points="50,15 85,30 70,60 50,75 30,50 35,30" class="fill-ink-dark opacity-10 stroke-ink-dark" stroke-width="1.5"/>
+                        <circle cx="50" cy="15" r="2" class="fill-ink-dark"/> <!-- 数学 -->
+                        <circle cx="85" cy="30" r="2" class="fill-ink-dark"/> <!-- 专业课 -->
+                        <circle cx="70" cy="60" r="2" class="fill-ink-dark"/> <!-- 英语 -->
+                        <circle cx="50" cy="75" r="2" class="fill-ink-dark"/> <!-- 政治 -->
+
+                        <!-- 标签 -->
+                        <text x="50" y="3" font-size="6" text-anchor="middle" class="fill-ink-base font-serif">数学一</text>
+                        <text x="96" y="27" font-size="6" text-anchor="start" class="fill-ink-base font-serif">数据结构</text>
+                        <text x="50" y="99" font-size="6" text-anchor="middle" class="fill-ink-base font-serif">英语一</text>
+                        <text x="4" y="27" font-size="6" text-anchor="end" class="fill-ink-base font-serif">政治</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script src="js/ink-btn-effect.js"></script>
+    <script src="js/page-transition.js"></script>
+</body>
+</html>

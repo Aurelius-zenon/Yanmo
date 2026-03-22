@@ -1,29 +1,222 @@
-{% from "_macros.html" import page_base, nav_bar, zen_card, ink_btn %}
-{% call page_base(title="寻章", active_nav="search") %}
-<div class="flex-1 flex flex-col z-10 pt-20 px-8 overflow-y-auto custom-scrollbar">
-    <div class="max-w-3xl mx-auto w-full">
-        <h1 class="font-serif text-2xl font-bold text-ink-dark mb-6">寻章摘句</h1>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>寻章 - 研墨全局检索</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
+                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
+                        seal: { DEFAULT: '#8C2220', light: '#A83B39', bg: '#FCECEC' },
+                    },
+                    fontFamily: { serif: ['"Noto Serif SC"', 'serif'], sans: ['"Noto Sans SC"', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-paper min-h-screen text-ink-base font-sans antialiased flex flex-col relative overflow-hidden">
 
-        <div class="mb-6">
-            <form hx-post="/htmx/search" hx-target="#results" hx-trigger="input changed delay:300ms, search">
-                <input type="search" name="q" value="{{ q }}" placeholder="输入关键词搜索卡片、章节..."
-                    class="w-full bg-paper-dark border border-ink-pale/30 px-4 py-3 font-serif text-lg text-ink-dark focus:outline-none focus:border-seal placeholder:text-ink-pale" autofocus>
-            </form>
+    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none static-paper"></div>
+    <!-- 次级页面背景山势 (轻量化、淡入) -->
+    <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+<div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        
+        <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
+        <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+
+        <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
+        <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
+        <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        
+        <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
+        <!-- 左侧连绵低位起伏 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        
+        <!-- 左侧偏中：峭壁 (Peak 5) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        
+        <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+
+        <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+
+        <!-- 右后方留出余地，仅留平缓余脉 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+    </div>
+
+    <!-- z-20: 悬浮文件名矩阵 (知识点从山谷中升起) -->
+    
+
+        <!-- 中场飘带云雾 (横贯山腰) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%);
+                mix-blend-mode: screen; opacity: 0.65;">
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.8) 0%, transparent 70%);
+                    left: 10vw; bottom: 22vh; width: 80vw; height: 12vh;
+                    filter: blur(12px) opacity(0.85); transform: rotate(-2deg) scaleY(0.6);">
         </div>
-
-        <div class="flex gap-4 mb-6 border-b border-ink-pale/20 pb-3">
-            <button class="font-sans text-xs text-seal border-b-2 border-seal pb-1 bg-transparent cursor-pointer">全卷</button>
-            <button class="font-sans text-xs text-ink-light hover:text-ink-dark pb-1 bg-transparent cursor-pointer border-b-2 border-transparent">复习卡片</button>
-            <button class="font-sans text-xs text-ink-light hover:text-ink-dark pb-1 bg-transparent cursor-pointer border-b-2 border-transparent">PDF典籍</button>
-        </div>
-
-        <div id="results">
-            {% if q %}
-                {% include "partials/search_results.html" %}
-            {% else %}
-                <p class="font-sans text-sm text-ink-light text-center py-12">输入关键词开始搜索</p>
-            {% endif %}
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.6) 0%, transparent 70%);
+                    left: 35vw; bottom: 26vh; width: 65vw; height: 15vh;
+                    filter: blur(15px) opacity(0.7); transform: rotate(3deg) scaleY(0.5);">
         </div>
     </div>
-</div>
-{% endcall %}
+
+    <!-- 中场飘带云雾 (横贯山腰, 带有缓慢流动动画) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        
+        <!-- 云层 1: 较低、偏粗的雾带 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;">
+        </div>
+        
+        <!-- 云层 2: 较高、纤细的雾带，与云层 1 交错 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;">
+        </div>
+        
+        <!-- 云层 3: 小股游离的云气 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;">
+        </div>
+    </div>
+    
+    <style>
+        @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+        @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+        @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    </style>
+    <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        
+        <!-- M2 中近景：左侧厚重，向中部隐没 -->
+        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+
+        <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
+        <div class="mountain-peak layer-m1" style="background-image: url('images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+
+    <!-- ========================================== -->
+    </div>
+
+    <header class="pt-16 pb-8 px-10 flex flex-col items-center relative z-10 border-b border-paper-border/50 bg-paper-light">
+        <a href="#" onclick="history.back(); return false;" class="absolute left-10 top-10 text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm">
+            ← 退回 (上一页)
+        </a>
+
+        <h1 class="font-serif text-3xl font-black text-ink-dark tracking-widest mb-8">寻章摘句 (FTS5)</h1>
+
+        <!-- 中央大搜索框 -->
+        <div class="relative w-full max-w-2xl group">
+            <input type="text" value="洛必达法则"
+                   class="w-full bg-transparent border-b-2 border-ink-dark py-4 pl-4 pr-12 text-xl font-serif focus:outline-none placeholder-ink-pale text-ink-dark" />
+            <div class="absolute right-2 bottom-4 text-ink-dark">
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+        </div>
+
+        <div class="flex gap-6 mt-6 font-serif text-sm">
+            <button class="text-ink-dark font-bold border-b border-ink-dark pb-1">全卷 (12)</button>
+            <button class="text-ink-light hover:text-ink-dark transition-colors">复习卡片 (3)</button>
+            <button class="text-ink-light hover:text-ink-dark transition-colors">PDF 典籍 (9)</button>
+        </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto px-10 py-10 relative z-10 custom-scrollbar">
+        <div class="max-w-3xl mx-auto space-y-6">
+
+            <p class="font-sans text-xs text-ink-light tracking-widest mb-8">用时 12ms · 找到 12 处契合的笔墨</p>
+
+            <!-- 搜索结果卡片 1 -->
+            <a href="review.html" class="block zen-card p-8 group">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-serif text-seal border border-seal px-2 py-0.5">复习卡片</span>
+                    <span class="text-xs text-ink-light font-sans">2天前</span>
+                </div>
+                <h3 class="font-serif text-lg text-ink-dark font-bold mb-3">
+                    求极限时 <mark class="bg-seal-bg text-seal px-1 bg-opacity-40">洛必达法则</mark> 的失效场景验证
+                </h3>
+                <p class="font-sans text-sm text-ink-base leading-relaxed line-clamp-2">
+                    我的笔记：当出现导数极大振荡（例如遇到 sin(1/x)）时，直接使用 <mark class="bg-seal-bg text-seal px-1">洛必达法则</mark> 会导致死循环。此时必须转用泰勒公式进行等价无穷小替换。
+                </p>
+            </a>
+
+            <!-- 搜索结果卡片 2 -->
+            <a href="reader.html" class="block zen-card p-8 group">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-xs font-serif text-ink-dark bg-paper-dark border border-paper-border px-2 py-0.5">PDF典籍</span>
+                    <span class="text-xs text-ink-light font-sans">张宇高等数学18讲 · 第 142 页</span>
+                </div>
+                <h3 class="font-serif text-lg text-ink-dark font-bold mb-3">
+                    第七讲 导数与微分 - 7.2 <mark class="bg-seal-bg text-seal px-1 bg-opacity-40">洛必达法则</mark> 的盲区
+                </h3>
+                <p class="font-serif text-sm text-ink-base leading-relaxed line-clamp-3">
+                    ...在求解极限问题时，许多同学一看到 0/0 或 ∞/∞ 型不定式，便条件反射般地使用 <mark class="bg-seal-bg text-seal px-1">洛必达法则</mark>。然而命题人深谙此道，常在关键点设置陷阱。例如当导函数极点振荡时，<mark class="bg-seal-bg text-seal px-1">洛必达法则</mark> 会失效...
+                </p>
+            </a>
+
+        </div>
+    </main>
+
+    <script>
+        // 搜索框回车 mock
+        const searchInput = document.querySelector('input[type="text"]');
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const q = searchInput.value.trim();
+                if (!q) return;
+                // Mock: 闪烁结果区表示刷新
+                const results = document.querySelector('main .max-w-3xl');
+                results.style.opacity = '0.3';
+                setTimeout(() => {
+                    document.querySelector('main p').textContent = `用时 8ms · 找到与「${q}」相关的 ${Math.floor(Math.random()*15)+1} 处笔墨`;
+                    results.style.opacity = '1';
+                }, 400);
+            }
+        });
+
+        // 筛选标签切换
+        document.querySelectorAll('header .flex.gap-6 button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('header .flex.gap-6 button').forEach(b => {
+                    b.classList.remove('text-ink-dark', 'font-bold', 'border-b', 'border-ink-dark');
+                    b.classList.add('text-ink-light');
+                });
+                btn.classList.add('text-ink-dark', 'font-bold', 'border-b', 'border-ink-dark');
+                btn.classList.remove('text-ink-light');
+            });
+        });
+    </script>
+    <script src="js/page-transition.js"></script>
+</body>
+</html>

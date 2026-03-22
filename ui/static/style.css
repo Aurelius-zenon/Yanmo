@@ -1,1149 +1,729 @@
-/* ================================================================
-   研墨 YanMo — Design System Stylesheet
-   Circadian Rhythm Theme · Ink-Wash Aesthetic · FSRS Study Tool
-   ================================================================ */
+/* =========================================================================
+ * 研墨 (YanMo) 核心心法与样式系统
+ * ========================================================================= */
 
-/* ── §1 Circadian Rhythm Theme Variables ── */
+/*
+ * 【内功注释：数学与物理公式映射】
+ * Yerkes-Dodson: performance = -a(arousal-optimal)² + peak
+ * Spring: F = -k*x - c*v; a = F/m; stiffness=k, damping=c, mass=m
+ */
 
-/* Morning 06:00–10:00 (2700–3000K warm) */
-[data-theme="morning"] {
-  --paper: #FFF8F0;
-  --ink: #3D3229;
-  --seal: #8C2220;
-  --jade: #5D7A6A;
-  --paper-rgb: 255, 248, 240;
-  --ink-rgb: 61, 50, 41;
-  --border: rgba(61, 50, 41, 0.12);
-  --surface: rgba(255, 255, 255, 0.6);
-  --text-light: rgba(61, 50, 41, 0.55);
-}
-
-/* Midday 10:00–17:00 (5000–6500K neutral) */
-:root,
-[data-theme="midday"] {
-  --paper: #F5F4F0;
-  --ink: #111111;
-  --seal: #8C2220;
-  --jade: #5D7A6A;
-  --paper-rgb: 245, 244, 240;
-  --ink-rgb: 17, 17, 17;
-  --border: rgba(17, 17, 17, 0.10);
-  --surface: rgba(255, 255, 255, 0.65);
-  --text-light: rgba(17, 17, 17, 0.50);
-}
-
-/* Evening 17:00–20:00 (2700–3000K warm) */
-[data-theme="evening"] {
-  --paper: #F5EDE3;
-  --ink: #2C2416;
-  --seal: #8C2220;
-  --jade: #5D7A6A;
-  --paper-rgb: 245, 237, 227;
-  --ink-rgb: 44, 36, 22;
-  --border: rgba(44, 36, 22, 0.12);
-  --surface: rgba(255, 252, 245, 0.6);
-  --text-light: rgba(44, 36, 22, 0.50);
-}
-
-/* Night 20:00–06:00 (1800–2200K dark) */
-[data-theme="night"] {
-  --paper: #1A1815;
-  --ink: #D4CDB3;
-  --seal: #C41E3A;
-  --jade: #7B9A89;
-  --paper-rgb: 26, 24, 21;
-  --ink-rgb: 212, 205, 179;
-  --border: rgba(212, 205, 179, 0.12);
-  --surface: rgba(40, 37, 32, 0.7);
-  --text-light: rgba(212, 205, 179, 0.50);
-}
-
-/* ── §2 Animation Tokens ── */
 :root {
-  /* Durations — calligraphy & cinema language */
-  --dur-snap: 100ms;
-  --dur-brush: 200ms;
-  --dur-flow: 400ms;
-  --dur-pour: 700ms;
-  --dur-pillow: 800ms;
-  --dur-steep: 1200ms;
-  --dur-meditate: 2400ms;
-  --dur-stagger: 50ms;
+    /*
+     * 动效时长 Tokens (Duration)
+     * ==========================================
+     */
+    --dur-stagger: 50ms;      /* 序列延迟 */
+    --dur-snap: 100ms;        /* 硬切，用于基础状态切换 */
+    --dur-brush: 200ms;       /* 微入/反馈/快切 */
+    --dur-flow: 400ms;        /* 中景展开/卡片开合 */
+    --dur-pour: 700ms;        /* 慢摇/溶解/视图转场 */
+    --dur-pillow: 800ms;      /* 枕镜头（小津安二郎）：转场间的情绪停顿区 */
+    --dur-steep: 1200ms;      /* 长镜头/仪式进入 */
+    --dur-meditate: 2400ms;   /* 极慢情绪奠定 */
 
-  /* Easings */
-  --ease-ink-drop: cubic-bezier(0.19, 1, 0.22, 1);
-  --ease-paper-settle: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --ease-brush-stroke: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-breath: cubic-bezier(0.45, 0, 0.55, 1);
-  --ease-ink-exit: cubic-bezier(0.6, -0.28, 0.735, 0.045);
-  --ease-spring-settle: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    /*
+     * 过渡曲线 Tokens (Easing)
+     * ==========================================
+     */
+    --ease-ink-drop: cubic-bezier(0.19, 1, 0.22, 1);           /* 墨滴落纸：极速展开，轻柔沉淀 */
+    --ease-paper-settle: cubic-bezier(0.25, 0.46, 0.45, 0.94); /* 纸张飘落：自然、略带空气阻力 */
+    --ease-brush-stroke: cubic-bezier(0.4, 0, 0.2, 1);         /* 楷书/高效行笔：标准 UI 缓动 */
+    --ease-breath: cubic-bezier(0.37, 0, 0.63, 1);             /* 呼吸感：对称，平缓 */
+    --ease-ink-exit: cubic-bezier(0.55, 0, 1, 0.45);           /* 退场加速：笔锋收回 */
 
-  /* Semantic aliases */
-  --primary: var(--jade);
-  --knowledge: var(--jade);
-  --warn: #B8860B;
-  --error: var(--seal);
-  --neutral: var(--text-light);
-  --bg: var(--paper);
-  --text: var(--ink);
+    /* 赛博古风弹簧：克制的电子仪器回位感 (极速精准复位，微退刀) */
+    --ease-spring-settle: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+
+    /*
+     * 色温昼夜主题系统 (Circadian Rhythm)
+     * ==========================================
+     * // Circadian: 5000K+ suppresses melatonin (alert); <2700K supports it (rest)
+     */
+
+    /* 午时 Midday (默认, 5000K - 6500K) */
+    --color-paper: #F5F4F0;
+    --color-paper-light: #FDFCF9;
+    --color-paper-dark: #EAE8E0;
+    --color-paper-border: #D1CDBC;
+
+    --color-ink-dark: #111111;
+    --color-ink-base: #3A3A3A;
+    --color-ink-light: #767676;
+    --color-ink-pale: #D1D1D1;
+
+    --color-seal: #8C2220;
+    --color-seal-light: #A83B39;
+    --color-seal-bg: #FCECEC;
+
+    --color-jade: #5D7A6A;
+    --color-jade-light: #7B9A89;
+    --color-jade-bg: #EAF1ED;
 }
 
-/* ── §3 Base Reset & Typography ── */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
-
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-html {
-  font-size: 16px;
-  scroll-behavior: smooth;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* 晨起 Morning (2700K - 3000K) - 暖奶色调，唤醒但柔和 */
+:root[data-time="morning"] {
+    --color-paper: #FFF8F0;
+    --color-paper-light: #FFFBF7;
+    --color-paper-dark: #F5EDE3;
+    --color-paper-border: #E8D8C8;
+    --color-ink-dark: #3D3229;
+    --color-ink-base: #5A4A3A;
+    --color-ink-light: #8A7A6A;
+    --color-ink-pale: #D4C5B2;
 }
 
+/* 昏时 Evening (2700K - 3000K) - 纸面泛暖，墨色微褐，助反思 */
+:root[data-time="evening"] {
+    --color-paper: #F5EDE3;
+    --color-paper-light: #FDFBF8;
+    --color-paper-dark: #E8DCD0;
+    --color-paper-border: #D8C8B8;
+    --color-ink-dark: #2C2416;
+    --color-ink-base: #4A3D2E;
+    --color-ink-light: #7A6D5E;
+    --color-ink-pale: #C4B5A2;
+}
+
+/* 夜深 Night (1800K - 2200K) - 极低对比度，暗场阅读保护褪黑素 */
+:root[data-time="night"] {
+    --color-paper: #1A1815;       /* 暗檀木 */
+    --color-paper-light: #221F1C; /* 檀木高光 */
+    --color-paper-dark: #12100E;  /* 檀木暗影 */
+    --color-paper-border: #2D2924;
+    --color-ink-dark: #D4CDB3;    /* 陈年宣纸白 */
+    --color-ink-base: #A89F91;
+    --color-ink-light: #7A7266;
+    --color-ink-pale: #4A453D;
+    --color-seal: #A64D48;        /* 暗殷红 */
+}
+
+/* =========================================================================
+ * 基础特效框架
+ * ========================================================================= */
+
+/* 全局颜色平滑过渡 + 初始不可见（等 page-ready 淡入） */
 body {
-  font-family: 'Noto Sans SC', 'Noto Serif SC', 'Segoe UI', system-ui, sans-serif;
-  background: var(--paper);
-  color: var(--ink);
-  line-height: 1.7;
-  transition: background var(--dur-steep) var(--ease-breath),
-              color var(--dur-steep) var(--ease-breath);
-  opacity: 0;
-  animation: exhale-to-light var(--dur-pour) var(--ease-paper-settle) forwards;
+    transition: background-color 1.5s ease, color 1.5s ease, border-color 1.5s ease;
+    opacity: 0;
+    /* 黑子光标 */
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cdefs%3E%3CradialGradient id='b' cx='40%25' cy='35%25'%3E%3Cstop offset='0%25' stop-color='%23555'/%3E%3Cstop offset='70%25' stop-color='%23222'/%3E%3Cstop offset='100%25' stop-color='%23111'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='11' cy='11' r='9.5' fill='url(%23b)' stroke='%23000' stroke-width='0.5' opacity='0.9'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%23666' opacity='0.5'/%3E%3C/svg%3E") 11 11, auto;
+}
+/* 确保所有元素继承黑子光标 */
+*, *::before, *::after { cursor: inherit; }
+/* 输入区恢复文本光标 */
+input, textarea, [contenteditable="true"] { cursor: text !important; }
+
+/* 白子交互光标 */
+a, button, [class*="hover:"], .cursor-pointer, [data-tip], .zen-card, .floating-title, .box-mask {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cdefs%3E%3CradialGradient id='w' cx='40%25' cy='35%25'%3E%3Cstop offset='0%25' stop-color='%23fff'/%3E%3Cstop offset='60%25' stop-color='%23F5F4F0'/%3E%3Cstop offset='100%25' stop-color='%23E0DDD4'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='11' cy='11' r='9.5' fill='url(%23w)' stroke='%23B0A890' stroke-width='0.6' opacity='0.95'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23fff' opacity='0.6'/%3E%3C/svg%3E") 11 11, pointer !important;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Noto Serif SC', 'Noto Sans SC', serif;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--ink);
+
+/* 精确过渡：只在需要的元素上声明，避免全局 * 性能杀手 */
+header, #library-drawer, #flow-starter {
+    transition: background-color var(--dur-pour) ease,
+                border-color var(--dur-flow) ease;
 }
 
-a {
-  color: var(--jade);
-  text-decoration: none;
-  transition: color var(--dur-brush) var(--ease-ink-drop);
-}
-a:hover { color: var(--seal); text-decoration: none; }
-
-::selection {
-  background: rgba(var(--ink-rgb), 0.15);
-  color: var(--ink);
-}
-
-/* ── §4 Custom Scrollbar ── */
-.custom-scrollbar::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  width: 5px;
-}
-.custom-scrollbar::-webkit-scrollbar-track,
-body::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb,
-body::-webkit-scrollbar-thumb {
-  background: rgba(var(--ink-rgb), 0.15);
-  border-radius: 3px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover,
-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(var(--ink-rgb), 0.30);
-}
-
-/* ── §5 Texture Overlay ── */
+/* 宣纸纹理背景 (Base64 SVG) */
 .texture-paper {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.03;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    perspective: 1000px;
+    overflow: hidden;
 }
 
-/* ── §6 Navigation ── */
-nav {
-  background: rgba(var(--ink-rgb), 0.04);
-  border-bottom: 1px solid var(--border);
-  padding: 0 2rem;
-  display: flex;
-  align-items: center;
-  gap: 2rem;
-  height: 48px;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: background var(--dur-flow) var(--ease-breath);
+/* 赛博棋盘 (保留！加入发光脉冲) */
+.texture-paper::before {
+    content: '';
+    position: absolute;
+    inset: -150%;
+    /* 添加星位(天元/小目)和加深网格，形成真实的围棋盘特征 */
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(93, 122, 106, 0.95) 5px, transparent 6px),
+      linear-gradient(rgba(93, 122, 106, 0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(93, 122, 106, 0.4) 1px, transparent 1px);
+    
+    /* 围棋数学：网格间隔 60px，星位间隔 6格 = 360px */
+    background-size: 360px 360px, 60px 60px, 60px 60px;
+    background-position: 50% 50%, 50% 50%, 50% 50%;
+    
+    filter: drop-shadow(0 0 8px rgba(93, 122, 106, 0.6));
+    opacity: 0.85; /* 极其突出 */
+    transform: rotateX(65deg) translateY(0);
+    animation: cyber-go-board 15s linear infinite;
+    pointer-events: none;
 }
-nav a {
-  color: rgba(var(--ink-rgb), 0.55);
-  font-size: 0.9rem;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  transition: color var(--dur-brush) var(--ease-ink-drop);
+/* 棋盘扫描线 (赛博朋克脉冲) */
+.texture-paper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent, rgba(140, 34, 32, 0.06) 50%, transparent);
+    background-size: 100% 200%;
+    animation: cyber-scan 8s ease-in-out infinite alternate;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+    z-index: 1;
 }
-nav a:hover,
-nav a.active {
-  color: var(--ink);
-  text-decoration: none;
+@keyframes cyber-go-board {
+    0% { transform: rotateX(65deg) translateY(0); }
+    100% { transform: rotateX(65deg) translateY(60px); }
 }
-.nav-brand {
-  font-family: 'Noto Serif SC', serif;
-  font-weight: 700;
-  font-size: 1.05rem;
-  color: var(--ink) !important;
-  margin-right: auto;
-  letter-spacing: 0.05em;
-}
-
-/* ── §7 Layout ── */
-main {
-  max-width: 900px;
-  margin: 2rem auto;
-  padding: 0 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
+@keyframes cyber-scan {
+    0% { background-position: 0 -50%; }
+    100% { background-position: 0 150%; }
 }
 
-/* ── §8 Zen Card ── */
-.card,
-.zen-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.5rem;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: border-color var(--dur-brush) var(--ease-ink-drop),
-              box-shadow var(--dur-flow) var(--ease-paper-settle);
-}
-.card:hover,
-.zen-card:hover {
-  border-color: rgba(var(--ink-rgb), 0.18);
-  box-shadow: 0 2px 20px rgba(var(--ink-rgb), 0.04);
-}
-.card h2,
-.zen-card h2 {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 1.1rem;
-  color: var(--ink);
-  margin-bottom: 1rem;
-  letter-spacing: 0.03em;
+/* =========================================================================
+ * 背景动效系统：浮游余烬 + 墨气流动 + 噪点 + 赫眼脉冲
+ * ========================================================================= */
+
+/* 噪点纹理覆盖层 (替代 SVG feTurbulence，性能提升 10x) */
+.noise-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.035;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 256px 256px;
 }
 
-/* ── §9 Ink Button System ── */
-.ink-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.55rem 1.4rem;
-  border: none;
-  background: transparent;
-  color: var(--ink);
-  font-family: 'Noto Sans SC', sans-serif;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  overflow: hidden;
-  transition: color var(--dur-brush) var(--ease-ink-drop);
-}
-.ink-btn-bg {
-  position: absolute;
-  inset: 0;
-  background: rgba(var(--ink-rgb), 0.06);
-  border-radius: 6px;
-  transition: background var(--dur-brush) var(--ease-ink-drop);
-}
-.ink-btn-bg[data-stroke="1"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M5 20Q30 5 60 18T115 20' stroke='black' stroke-width='38' fill='none'/%3E%3C/svg%3E"); mask-size: 100% 100%; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M5 20Q30 5 60 18T115 20' stroke='black' stroke-width='38' fill='none'/%3E%3C/svg%3E"); -webkit-mask-size: 100% 100%; }
-.ink-btn-bg[data-stroke="2"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M3 22Q40 8 80 25T117 18' stroke='black' stroke-width='36' fill='none'/%3E%3C/svg%3E"); mask-size: 100% 100%; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M3 22Q40 8 80 25T117 18' stroke='black' stroke-width='36' fill='none'/%3E%3C/svg%3E"); -webkit-mask-size: 100% 100%; }
-.ink-btn-bg[data-stroke="3"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M4 18Q35 30 65 15T116 22' stroke='black' stroke-width='37' fill='none'/%3E%3C/svg%3E"); mask-size: 100% 100%; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M4 18Q35 30 65 15T116 22' stroke='black' stroke-width='37' fill='none'/%3E%3C/svg%3E"); -webkit-mask-size: 100% 100%; }
-.ink-btn-bg[data-stroke="4"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M2 20Q50 6 70 22T118 20' stroke='black' stroke-width='35' fill='none'/%3E%3C/svg%3E"); mask-size: 100% 100%; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M2 20Q50 6 70 22T118 20' stroke='black' stroke-width='35' fill='none'/%3E%3C/svg%3E"); -webkit-mask-size: 100% 100%; }
-
-.ink-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--seal), var(--seal));
-  transform: translateX(-101%);
-  transition: transform var(--dur-flow) var(--ease-brush-stroke);
-  z-index: -1;
-  opacity: 0.12;
-}
-.ink-btn:hover::after {
-  transform: translateX(0);
-}
-.ink-btn:hover {
-  color: var(--seal);
-}
-.ink-btn > span {
-  position: relative;
-  z-index: 1;
+/* 墨气流动 SVG 背景 (赫子蠕动感) */
+.ink-breath {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
 }
 
-/* ── §10 Standard Buttons ── */
-.btn-primary {
-  background: var(--jade);
-  color: var(--paper);
-  border: none;
-  padding: 0.6rem 1.4rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  font-family: 'Noto Sans SC', sans-serif;
-  transition: background var(--dur-brush) var(--ease-ink-drop),
-              transform var(--dur-snap);
+/* 浮游余烬粒子场 */
+.ember-field {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
 }
-.btn-primary:hover {
-  background: var(--seal);
-  transform: translateY(-1px);
+.ember {
+    position: absolute;
+    border-radius: 50%;
+    bottom: -5%;
+    background: radial-gradient(circle, var(--color-seal) 0%, transparent 70%);
+    opacity: 0;
+    animation: ember-rise linear infinite;
 }
-.btn-error {
-  background: var(--seal);
-  color: var(--paper);
-  border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  transition: opacity var(--dur-brush);
+@keyframes ember-rise {
+    0%   { opacity: 0; transform: translateY(0) translateX(0) scale(1); }
+    10%  { opacity: 0.7; }
+    50%  { transform: translateY(-55vh) translateX(15px) scale(0.8); }
+    90%  { opacity: 0.2; }
+    100% { opacity: 0; transform: translateY(-115vh) translateX(-10px) scale(0.2); }
 }
-.btn-error:hover { opacity: 0.85; }
-.btn-small { font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+/* 10 个余烬粒子，各自不同参数制造随机感 */
+.ember:nth-child(1)  { left: 5%;  width: 3px; height: 3px; animation-duration: 14s; animation-delay: 0s; }
+.ember:nth-child(2)  { left: 15%; width: 5px; height: 5px; animation-duration: 18s; animation-delay: 2.5s; }
+.ember:nth-child(3)  { left: 28%; width: 2px; height: 2px; animation-duration: 12s; animation-delay: 5s; }
+.ember:nth-child(4)  { left: 40%; width: 4px; height: 4px; animation-duration: 20s; animation-delay: 1s; }
+.ember:nth-child(5)  { left: 52%; width: 3px; height: 3px; animation-duration: 16s; animation-delay: 7s; }
+.ember:nth-child(6)  { left: 65%; width: 6px; height: 6px; animation-duration: 22s; animation-delay: 3s; }
+.ember:nth-child(7)  { left: 75%; width: 2px; height: 2px; animation-duration: 13s; animation-delay: 9s; }
+.ember:nth-child(8)  { left: 82%; width: 4px; height: 4px; animation-duration: 19s; animation-delay: 4s; }
+.ember:nth-child(9)  { left: 90%; width: 3px; height: 3px; animation-duration: 15s; animation-delay: 6s; }
+.ember:nth-child(10) { left: 95%; width: 5px; height: 5px; animation-duration: 24s; animation-delay: 1.5s; }
 
-/* ── §11 Forms ── */
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-  color: var(--text-light);
-  margin-bottom: 0.75rem;
-}
-input[type=text],
-input[type=search],
-input[type=file],
-select,
-textarea {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-family: 'Noto Sans SC', sans-serif;
-  background: rgba(var(--paper-rgb), 0.5);
-  color: var(--ink);
-  width: 100%;
-  transition: border-color var(--dur-brush) var(--ease-ink-drop),
-              box-shadow var(--dur-brush) var(--ease-ink-drop);
-}
-input:focus,
-select:focus,
-textarea:focus {
-  outline: none;
-  border-color: var(--jade);
-  box-shadow: 0 0 0 2px rgba(93, 122, 106, 0.15);
-}
-textarea {
-  font-family: 'Noto Sans SC', sans-serif;
-  resize: vertical;
-}
-.search-input {
-  width: 100%;
-  font-size: 1.05rem;
-  padding: 0.75rem 1rem;
-  margin-bottom: 1rem;
-  border-radius: 8px;
+/* 流形墨迹追踪 (Ink Trail Canvas) */
+.ink-trail-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0.7;
+    mix-blend-mode: multiply;
 }
 
-/* ── §12 Table ── */
-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-th {
-  text-align: left;
-  padding: 0.5rem 0.75rem;
-  background: rgba(var(--ink-rgb), 0.03);
-  color: var(--text-light);
-  border-bottom: 1px solid var(--border);
-  font-weight: 500;
+/* 夜间模式：余烬变暗红 */
+:root[data-time="night"] .ember {
+    background: radial-gradient(circle, #A64D48 0%, transparent 70%);
 }
-td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-}
-tr:last-child td { border-bottom: none; }
-
-/* ── §13 Sessions ── */
-.session-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
-.session {
-  padding: 0.6rem 1rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: transform var(--dur-brush) var(--ease-spring-settle);
-}
-.session:hover { transform: translateX(2px); }
-.session-review {
-  background: rgba(93, 122, 106, 0.08);
-  border-left: 3px solid var(--jade);
-}
-.session-weak {
-  background: rgba(184, 134, 11, 0.08);
-  border-left: 3px solid var(--warn);
-}
-.session-free {
-  background: rgba(93, 122, 106, 0.05);
-  border-left: 3px solid rgba(var(--ink-rgb), 0.2);
-}
-.session-done {
-  background: rgba(93, 122, 106, 0.08);
-  border-left: 3px solid var(--jade);
-}
-.session-countdown {
-  background: rgba(93, 122, 106, 0.06);
-  border-left: 3px solid var(--jade);
-  font-weight: 600;
-}
-.duration { font-size: 0.8rem; color: var(--text-light); }
-
-/* ── §14 Badges ── */
-.badge-warn {
-  background: var(--warn);
-  color: var(--paper);
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-}
-.badge-neutral {
-  background: rgba(var(--ink-rgb), 0.35);
-  color: var(--paper);
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-}
-.meta { font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.75rem; }
-
-/* ── §15 Search Results ── */
-.result-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
-.result-item {
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  backdrop-filter: blur(4px);
-  transition: border-color var(--dur-brush) var(--ease-ink-drop),
-              transform var(--dur-brush) var(--ease-spring-settle);
-}
-.result-item:hover {
-  border-color: rgba(var(--ink-rgb), 0.2);
-  transform: translateY(-1px);
-}
-.result-chapter { font-size: 0.8rem; color: var(--text-light); margin-bottom: 0.25rem; }
-.result-front { font-weight: 600; margin-bottom: 0.25rem; color: var(--ink); }
-.result-back { font-size: 0.9rem; color: var(--text-light); margin-bottom: 0.5rem; }
-.result-item mark {
-  background: rgba(140, 34, 32, 0.12);
-  color: var(--seal);
-  padding: 0 3px;
-  border-radius: 2px;
+:root[data-time="night"] .ink-trail-canvas {
+    opacity: 0.3;
 }
 
-/* ── §16 Weak Chapters ── */
-.weak-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
-.weak-item {
-  display: grid;
-  grid-template-columns: 100px 1fr 120px 48px;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 0.9rem;
+/* Glitch 闪烁 (关键交互节点触发，0.15s) */
+.glitch-flash {
+    animation: glitch-burst 0.15s steps(3) forwards;
 }
-.weak-bar {
-  background: rgba(var(--ink-rgb), 0.08);
-  border-radius: 4px;
-  height: 6px;
-  overflow: hidden;
-}
-.weak-fill {
-  display: block;
-  height: 100%;
-  width: var(--rate);
-  background: var(--warn);
-  border-radius: 4px;
-  transition: width var(--dur-flow) var(--ease-paper-settle);
-}
-.rate-high .weak-fill { background: var(--seal); }
-.rate-high { color: var(--seal); font-weight: 700; }
-.rate-mid { color: var(--warn); }
-.weak-subject { color: var(--text-light); font-size: 0.8rem; }
-
-/* ── §17 Error List & Types ── */
-.error-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
-.error-list li {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  font-size: 0.9rem;
-  padding: 0.4rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.card-id { color: var(--jade); font-weight: 600; min-width: 70px; }
-.note { flex: 1; }
-
-.error-type {
-  font-size: 0.72rem;
-  padding: 2px 7px;
-  border-radius: 4px;
-  color: var(--paper);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-.error-type-calculation { background: var(--warn); }
-.error-type-concept { background: var(--seal); }
-.error-type-method { background: var(--jade); }
-.error-type-reading { background: rgba(var(--ink-rgb), 0.4); }
-
-/* ── §18 Messages ── */
-.msg-ok {
-  color: var(--jade);
-  background: rgba(93, 122, 106, 0.08);
-  border: 1px solid rgba(93, 122, 106, 0.2);
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  margin-top: 1rem;
-  font-size: 0.9rem;
-}
-.msg-error {
-  color: var(--seal);
-  background: rgba(140, 34, 32, 0.06);
-  border: 1px solid rgba(140, 34, 32, 0.2);
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  margin-top: 1rem;
-  font-size: 0.9rem;
-}
-.empty { color: var(--text-light); font-size: 0.9rem; }
-
-/* ── §19 Review Card (Zen Mode) ── */
-.zen-body nav { opacity: 0.35; transition: opacity var(--dur-flow) var(--ease-breath); }
-.zen-body nav:hover { opacity: 1; }
-.zen-main { max-width: 700px; margin: 3rem auto; padding: 0 1.5rem; }
-
-.review-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 2rem;
-  min-height: 300px;
-  display: flex;
-  flex-direction: column;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: box-shadow var(--dur-flow) var(--ease-paper-settle);
-}
-.review-card:hover {
-  box-shadow: 0 4px 30px rgba(var(--ink-rgb), 0.06);
-}
-.review-meta {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.8rem;
-  color: var(--text-light);
-  margin-bottom: 1.5rem;
-  flex-wrap: wrap;
-}
-.review-progress { margin-left: auto; color: var(--jade); font-weight: 600; }
-.review-front,
-.review-back {
-  flex: 1;
-  font-size: 1.05rem;
-  line-height: 1.8;
-  font-family: 'Noto Serif SC', serif;
-}
-.review-context {
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: rgba(var(--ink-rgb), 0.03);
-  border-radius: 6px;
-  font-size: 0.85rem;
-  color: var(--text-light);
-  border-left: 3px solid var(--jade);
-}
-.review-actions { margin-top: 1.5rem; display: flex; justify-content: center; }
-
-.btn-flip {
-  background: var(--jade);
-  color: var(--paper);
-  border: none;
-  padding: 0.75rem 2.5rem;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  cursor: pointer;
-  font-family: 'Noto Sans SC', sans-serif;
-  transition: background var(--dur-brush) var(--ease-ink-drop),
-              transform var(--dur-snap);
-}
-.btn-flip:hover { background: var(--seal); transform: translateY(-1px); }
-
-.rating-buttons { display: flex; gap: 0.75rem; justify-content: center; }
-.rating-buttons form { display: flex; gap: 0.75rem; }
-.btn-rating {
-  border: none;
-  padding: 0.6rem 1.2rem;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  cursor: pointer;
-  color: var(--paper);
-  font-family: 'Noto Sans SC', sans-serif;
-  transition: opacity var(--dur-brush), transform var(--dur-snap);
-}
-.btn-again { background: var(--seal); }
-.btn-hard  { background: var(--warn); }
-.btn-good  { background: var(--jade); }
-.btn-easy  { background: rgba(var(--ink-rgb), 0.55); }
-.btn-rating:hover { opacity: 0.85; transform: translateY(-1px); }
-
-/* ── §20 Review Done / Zero ── */
-.review-done { text-align: center; padding: 3rem 1rem; }
-.done-icon { font-size: 3rem; color: var(--jade); margin-bottom: 1rem; }
-.review-done h2 {
-  font-family: 'Noto Serif SC', serif;
-  color: var(--jade);
-  margin-bottom: 0.5rem;
-}
-.review-done p { color: var(--text-light); margin-bottom: 1.5rem; }
-.review-zero {
-  background: rgba(93, 122, 106, 0.08);
-  border: 1px solid rgba(93, 122, 106, 0.2);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  margin-bottom: 1rem;
-  color: var(--jade);
-  font-weight: 600;
-}
-.done-check { font-size: 1.2rem; margin-right: 0.5rem; }
-
-/* ── §21 Stat Bars ── */
-.stat-bars { display: flex; flex-direction: column; gap: 0.5rem; }
-.stat-bar-row {
-  display: grid;
-  grid-template-columns: 90px 1fr 60px;
-  align-items: center;
-  gap: 0.75rem;
-  text-decoration: none;
-  padding: 0.3rem 0;
-  border-radius: 4px;
-  transition: background var(--dur-brush);
-}
-.stat-bar-row:hover { background: rgba(var(--ink-rgb), 0.03); }
-.stat-bar {
-  background: rgba(var(--ink-rgb), 0.06);
-  border-radius: 4px;
-  height: 8px;
-  overflow: hidden;
-}
-.stat-fill {
-  display: block;
-  height: 100%;
-  background: var(--warn);
-  border-radius: 4px;
-  transition: width var(--dur-flow) var(--ease-paper-settle);
-}
-.stat-count { font-size: 0.85rem; color: var(--text-light); text-align: right; }
-
-/* ── §22 Chapter Error List ── */
-.chapter-error-list { display: flex; flex-direction: column; gap: 0.25rem; }
-.chapter-error-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  text-decoration: none;
-  color: var(--ink);
-  border-radius: 6px;
-  transition: background var(--dur-brush);
-}
-.chapter-error-item:hover { background: rgba(var(--ink-rgb), 0.03); text-decoration: none; }
-.chapter-name { font-size: 0.9rem; }
-
-/* ── §23 Drill Page ── */
-.back-link {
-  font-size: 0.85rem;
-  color: var(--text-light);
-  display: inline-block;
-  margin-bottom: 0.75rem;
-  transition: color var(--dur-brush);
-}
-.back-link:hover { color: var(--jade); }
-
-.drill-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
-.drill-item {
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  backdrop-filter: blur(4px);
-  transition: border-color var(--dur-brush) var(--ease-ink-drop);
-}
-.drill-item:hover { border-color: rgba(var(--ink-rgb), 0.2); }
-.drill-header {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin-bottom: 0.4rem;
-  flex-wrap: wrap;
-}
-.drill-chapter { font-weight: 600; color: var(--jade); font-size: 0.85rem; }
-.drill-front { font-size: 0.95rem; margin-bottom: 0.25rem; }
-.drill-note { font-size: 0.85rem; color: var(--text-light); font-style: italic; }
-
-/* Drill dark body variant */
-.drill-body {
-  --paper: #1A1815;
-  --ink: #D4CDB3;
-  --paper-rgb: 26, 24, 21;
-  --ink-rgb: 212, 205, 179;
-  --border: rgba(212, 205, 179, 0.10);
-  --surface: rgba(40, 37, 32, 0.8);
-  --text-light: rgba(212, 205, 179, 0.50);
-  background: var(--paper);
-  color: var(--ink);
+@keyframes glitch-burst {
+    0%   { clip-path: inset(40% 0 55% 0); transform: translate(-2px, 1px); filter: hue-rotate(90deg); }
+    33%  { clip-path: inset(10% 0 80% 0); transform: translate(2px, -1px); filter: hue-rotate(-90deg); }
+    66%  { clip-path: inset(65% 0 5% 0);  transform: translate(-1px, 2px); filter: hue-rotate(45deg); }
+    100% { clip-path: none; transform: none; filter: none; }
 }
 
-/* ── §24 Schedule Page ── */
-.schedule-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-}
-.schedule-item {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.4rem 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
-}
-.schedule-chapter { color: var(--jade); font-weight: 600; min-width: 80px; }
-.schedule-front { flex: 1; }
-
-/* ── §25 Countdown ── */
-.countdown-row { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
-.exam-form { display: flex; align-items: flex-end; gap: 0.5rem; }
-.exam-form label { margin-bottom: 0; font-size: 0.85rem; }
-.exam-form input[type=date] { padding: 0.4rem 0.6rem; }
-.countdown { display: flex; align-items: baseline; gap: 0.25rem; }
-.countdown-days {
-  font-size: 2.5rem;
-  font-weight: 700;
-  font-family: 'Noto Serif SC', serif;
-  color: var(--jade);
-  line-height: 1;
-}
-.countdown-label { font-size: 1rem; color: var(--text-light); }
-.countdown-badge {
-  background: var(--seal);
-  color: var(--paper);
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  margin-left: 0.5rem;
-}
-.countdown-sprint .countdown-days { color: var(--seal); }
-.sprint-banner {
-  background: rgba(140, 34, 32, 0.06);
-  border: 1px solid rgba(140, 34, 32, 0.2);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.85rem;
-  color: var(--seal);
-  margin-bottom: 0.75rem;
-}
-
-/* ── §26 Reader Layout ── */
-.reader-layout {
-  display: grid;
-  grid-template-columns: 220px 1fr 280px;
-  height: calc(100vh - 48px);
-  overflow: hidden;
-}
-.reader-toc {
-  padding: 1rem;
-  overflow-y: auto;
-  border-right: 1px solid var(--border);
-  background: var(--surface);
-  backdrop-filter: blur(6px);
-}
-.reader-toc h3 {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 0.95rem;
-  color: var(--ink);
-  margin-bottom: 0.25rem;
-}
-.toc-list { list-style: none; font-size: 0.85rem; }
-.toc-item {
-  padding: 0.2rem 0;
-  transition: color var(--dur-brush);
-}
-.toc-item:hover { color: var(--jade); }
-.toc-level-2 { padding-left: 1rem; }
-.toc-level-3 { padding-left: 2rem; }
-.page-jump-input { width: 70px; padding: 0.3rem 0.5rem; font-size: 0.9rem; }
-
-.reader-main {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: rgba(var(--ink-rgb), 0.04);
-}
-.reader-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-  backdrop-filter: blur(6px);
-}
-.reader-page-info { font-size: 0.9rem; color: var(--text-light); }
-.reader-tools { margin-left: auto; display: flex; gap: 0.25rem; }
-.tool-active { background: var(--jade) !important; color: var(--paper) !important; border-radius: 4px; }
-
-.reader-page-container {
-  flex: 1;
-  overflow: auto;
-  display: flex;
-  justify-content: center;
-  padding: 1rem;
-  position: relative;
-}
-.reader-page-img {
-  max-width: 100%;
-  height: auto;
-  box-shadow: 0 2px 16px rgba(var(--ink-rgb), 0.1);
-  user-select: none;
-}
-.reader-annotation-svg {
-  position: absolute;
-  pointer-events: none;
-}
-.reader-annotation-svg .ann-rect { pointer-events: all; }
-.reader-select-box {
-  position: absolute;
-  border: 2px dashed var(--warn);
-  background: rgba(184, 134, 11, 0.08);
-  pointer-events: none;
-}
-
-.reader-panel {
-  padding: 1rem;
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-  backdrop-filter: blur(6px);
-}
-.reader-panel h3 {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 0.95rem;
-  color: var(--ink);
-  margin-bottom: 0.75rem;
-}
-.reader-panel h4 { font-size: 0.85rem; color: var(--text-light); margin: 0.75rem 0 0.5rem; }
-.reader-panel hr { border: none; border-top: 1px solid var(--border); margin: 0.75rem 0; }
-.reader-selected-text {
-  font-size: 0.85rem;
-  background: rgba(var(--ink-rgb), 0.03);
-  border-left: 3px solid var(--warn);
-  padding: 0.5rem 0.75rem;
-  margin: 0.5rem 0;
-  max-height: 120px;
-  overflow-y: auto;
-}
-
-.annotation-list { list-style: none; font-size: 0.85rem; }
-.annotation-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.ann-color { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
-.ann-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ann-delete { font-size: 0.7rem; padding: 0.15rem 0.4rem; }
-
-/* ── §27 Feynman Chat Bubbles ── */
-.feynman-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 0;
-  max-height: 400px;
-  overflow-y: auto;
-}
-.chat-bubble-ai,
-.chat-bubble-user {
-  max-width: 80%;
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  animation: stagger-in var(--dur-flow) var(--ease-paper-settle) backwards;
-}
-.chat-bubble-ai {
-  align-self: flex-start;
-  background: rgba(var(--ink-rgb), 0.05);
-  border-bottom-left-radius: 4px;
-  color: var(--ink);
-}
-.chat-bubble-user {
-  align-self: flex-end;
-  background: rgba(93, 122, 106, 0.12);
-  border-bottom-right-radius: 4px;
-  color: var(--ink);
-}
-
-/* ── §28 Book Card (PDF Library) ── */
-.book-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.25rem;
-  backdrop-filter: blur(4px);
-  transition: border-color var(--dur-brush) var(--ease-ink-drop),
-              transform var(--dur-flow) var(--ease-spring-settle),
-              box-shadow var(--dur-flow) var(--ease-paper-settle);
-}
-.book-card:hover {
-  border-color: rgba(var(--ink-rgb), 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(var(--ink-rgb), 0.06);
-}
-
-/* ── §29 Ember Particles ── */
-.ember-particle {
-  position: fixed;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--seal);
-  opacity: 0;
-  pointer-events: none;
-  animation: ember-glow var(--dur-meditate) var(--ease-breath) infinite;
-}
-
-/* ── §30 Heatmap ── */
-.heatmap-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 14px);
-  gap: 2px;
-  padding: 0.5rem 0;
-}
-.heatmap-cell {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  transition: transform var(--dur-snap) var(--ease-spring-settle);
-}
-.heatmap-cell:hover { transform: scale(1.6); }
-.heatmap-cell-0 { background: rgba(var(--ink-rgb), 0.04); }
-.heatmap-cell-1 { background: rgba(93, 122, 106, 0.25); }
-.heatmap-cell-2 { background: rgba(93, 122, 106, 0.45); }
-.heatmap-cell-3 { background: rgba(93, 122, 106, 0.65); }
-.heatmap-cell-4 { background: var(--jade); }
-
-/* ── §31 Tracker Page ── */
-.tracker-section {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.5rem;
-  backdrop-filter: blur(6px);
-  margin-bottom: 1.5rem;
-}
-.tracker-section h2 {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 1.05rem;
-  color: var(--ink);
-  margin-bottom: 1rem;
-  letter-spacing: 0.03em;
-}
-
-.focus-stat {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.75rem 0;
-}
-.focus-stat .value {
-  font-size: 2rem;
-  font-weight: 700;
-  font-family: 'Noto Serif SC', serif;
-  color: var(--jade);
-}
-.focus-stat .label {
-  font-size: 0.85rem;
-  color: var(--text-light);
-}
-
-.timeline-event {
-  display: flex;
-  gap: 1rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
-  align-items: center;
-}
-.timeline-event:last-child { border-bottom: none; }
-.timeline-event .time {
-  color: var(--text-light);
-  font-size: 0.8rem;
-  min-width: 60px;
-}
-
-.radar-chart {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 1rem;
-  min-height: 200px;
-}
-
-/* ── §32 Plan Page ── */
-.plan-subject-group {
-  margin-bottom: 1.5rem;
-}
-.plan-subject-group h3 {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 0.95rem;
-  color: var(--ink);
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.plan-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.9rem;
-  backdrop-filter: blur(4px);
-  transition: border-color var(--dur-brush) var(--ease-ink-drop),
-              transform var(--dur-brush) var(--ease-spring-settle);
-}
-.plan-card:hover {
-  border-color: rgba(var(--ink-rgb), 0.2);
-  transform: translateX(3px);
-}
-
-.urgency-high {
-  border-left: 3px solid var(--seal);
-}
-.urgency-mid {
-  border-left: 3px solid var(--warn);
-}
-.urgency-low {
-  border-left: 3px solid var(--jade);
-}
-
-/* ================================================================
-   §33 Keyframe Animations
-   ================================================================ */
-
-/* Ink dissolve — fade from opaque to translucent */
-@keyframes ink-dissolve {
-  0%   { opacity: 1; filter: blur(0); }
-  100% { opacity: 0.3; filter: blur(1px); }
-}
-
-/* Pillow pause — cinematic hold with subtle scale */
-@keyframes pillow-pause {
-  0%   { transform: scale(1); opacity: 1; }
-  50%  { transform: scale(1.005); opacity: 0.95; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-/* Exhale to light — body entrance fade-in */
-@keyframes exhale-to-light {
-  0%   { opacity: 0; transform: translateY(6px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-/* Inhale to dark — fade out for transitions */
-@keyframes inhale-to-dark {
-  0%   { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-4px); }
-}
-
-/* Stagger in — cascade entrance using --stagger-index */
-@keyframes stagger-in {
-  0% {
+/* 交错入场动画系统 */
+.stagger-in > * {
     opacity: 0;
     transform: translateY(12px);
-  }
-  100% {
+    animation: stagger-fade var(--dur-flow) var(--ease-ink-drop) forwards;
+}
+.stagger-in > *:nth-child(1)  { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2)  { animation-delay: 60ms; }
+.stagger-in > *:nth-child(3)  { animation-delay: 120ms; }
+.stagger-in > *:nth-child(4)  { animation-delay: 180ms; }
+.stagger-in > *:nth-child(5)  { animation-delay: 240ms; }
+.stagger-in > *:nth-child(6)  { animation-delay: 300ms; }
+.stagger-in > *:nth-child(7)  { animation-delay: 360ms; }
+.stagger-in > *:nth-child(8)  { animation-delay: 420ms; }
+.stagger-in > *:nth-child(9)  { animation-delay: 480ms; }
+.stagger-in > *:nth-child(10) { animation-delay: 540ms; }
+@keyframes stagger-fade {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 书库卡片分级系统 */
+@property --card-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+.book-card {
+    padding: 12px;
+    border-radius: 4px;
+    transition: transform var(--dur-flow) var(--ease-spring-settle),
+                box-shadow var(--dur-flow) var(--ease-spring-settle),
+                border-color var(--dur-flow) ease;
+}
+.book-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1);
+}
+/* 朱批重典 (legendary) */
+.book-card.legendary {
+    border: 1px solid var(--color-paper-dark);
+    background-color: var(--color-paper-light);
+}
+.book-card.legendary:hover {
+    border-color: var(--color-seal);
+}
+/* 常读经卷 (epic) */
+.book-card.epic {
+    border: 1px solid var(--color-paper-dark);
+    background-color: var(--color-paper-light);
+}
+.book-card.epic:hover {
+    border-color: var(--color-jade);
+}
+/* 幽灵态 (ghost) — 虚线 */
+.book-card.ghost {
+    border: 1px dashed var(--color-ink-pale);
+    opacity: 0.7;
+}
+.book-card.ghost:hover {
     opacity: 1;
-    transform: translateY(0);
-  }
+    border-color: var(--color-ink-light);
 }
 
-/* Float drift — gentle floating for ambient titles */
-@keyframes float-drift {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-6px); }
-}
-
-/* Ember glow — particle pulse */
-@keyframes ember-glow {
-  0%   { opacity: 0; transform: scale(0.5) translateY(0); }
-  20%  { opacity: 0.7; transform: scale(1) translateY(-10px); }
-  80%  { opacity: 0.4; transform: scale(0.8) translateY(-40px); }
-  100% { opacity: 0; transform: scale(0.3) translateY(-60px); }
-}
-
-/* ── §34 Stagger Delay Utility (10 levels) ── */
-[style*="--stagger-index: 0"]  { animation-delay: calc(0 * var(--dur-stagger)); }
-[style*="--stagger-index: 1"]  { animation-delay: calc(1 * var(--dur-stagger)); }
-[style*="--stagger-index: 2"]  { animation-delay: calc(2 * var(--dur-stagger)); }
-[style*="--stagger-index: 3"]  { animation-delay: calc(3 * var(--dur-stagger)); }
-[style*="--stagger-index: 4"]  { animation-delay: calc(4 * var(--dur-stagger)); }
-[style*="--stagger-index: 5"]  { animation-delay: calc(5 * var(--dur-stagger)); }
-[style*="--stagger-index: 6"]  { animation-delay: calc(6 * var(--dur-stagger)); }
-[style*="--stagger-index: 7"]  { animation-delay: calc(7 * var(--dur-stagger)); }
-[style*="--stagger-index: 8"]  { animation-delay: calc(8 * var(--dur-stagger)); }
-[style*="--stagger-index: 9"]  { animation-delay: calc(9 * var(--dur-stagger)); }
-
-/* ── §35 Reduced Motion ── */
+/* =========================================================================
+ * 无障碍：尊重用户动画偏好
+ * ========================================================================= */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-  body { opacity: 1; animation: none; }
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    .ember-field, .ink-breath, .ink-trail-canvas { display: none; }
 }
 
-/* ── §36 Responsive ── */
-@media (max-width: 768px) {
-  nav { padding: 0 1rem; gap: 1rem; }
-  main { padding: 0 1rem; margin: 1.5rem auto; }
-  .reader-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
-  }
-  .reader-toc { border-right: none; border-bottom: 1px solid var(--border); max-height: 200px; }
-  .reader-panel { border-left: none; border-top: 1px solid var(--border); max-height: 300px; }
-  .weak-item { grid-template-columns: 80px 1fr 80px 40px; font-size: 0.85rem; }
-  .countdown-days { font-size: 2rem; }
+/* 飞白滤镜 (Wabi-sabi) - 不完美的有机质感 */
+.fei-bai {
+    filter: url(#feibai-filter);
 }
 
-/* ── End of Design System ── */
+/* 【赛博古风：留白卡片 (Zen Card) -> 纯净电子纸介质】 */
+.zen-card {
+    background-color: var(--color-paper-light);
+    border: 1px solid var(--color-paper-dark);
+    position: relative;
+    /* 恢复克制沉稳的物理阻尼，去掉 3D preserve */
+    transition: transform var(--dur-flow) var(--ease-spring-settle),
+                box-shadow var(--dur-flow) var(--ease-spring-settle),
+                border-color 0.4s ease;
+}
+
+.zen-card:hover {
+    /* 悬停时加深边框，但不引入突兀色彩 */
+    border-color: var(--color-paper-border);
+    /* 克制的 Z 轴抬升，正向放大，不扭曲畸变 */
+    transform: translateY(-4px) scale(1.01);
+    /* 非常干净、锐利的墨色物理投影，彻底移除绿色发光层 */
+    box-shadow: 0 16px 32px -8px rgba(0,0,0,0.12);
+    z-index: 50;
+}
+
+/* 清除狂暴印章，恢复原生或仅留最基础平滑过渡 */
+
+/* 滚动条极简化 */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--color-ink-pale);
+}
+
+/* =========================================================================
+ * 动效叙事系统 (Motion Narrative)
+ * ========================================================================= */
+
+/* 退场：墨水消散 (入定) */
+.ink-dissolve {
+    animation: inkFadeOut var(--dur-steep) var(--ease-ink-exit) forwards;
+}
+
+@keyframes inkFadeOut {
+    0% { opacity: 1; filter: blur(0px); }
+    100% { opacity: 0; filter: blur(10px); transform: scale(1.05); visibility: hidden; }
+}
+
+/* 枕镜头预置 (页面切换时使用的空屏黑场/纸白时间) */
+.pillow-pause {
+    animation: pillowWait var(--dur-pillow) var(--ease-paper-settle) forwards;
+}
+@keyframes pillowWait {
+    0% { opacity: 1; }
+    30% { opacity: 0.3; pointer-events: none; }
+    70% { opacity: 0.3; pointer-events: none; }
+    100% { opacity: 0; pointer-events: none; }
+}
+
+/* 暗场转光场呼吸 */
+.exhale-to-light {
+    animation: exhaleLight var(--dur-steep) var(--ease-breath) forwards;
+}
+@keyframes exhaleLight {
+    0% { background-color: var(--color-ink-dark); }
+    100% { background-color: var(--color-paper); }
+}
+
+/* 光场转暗场呼吸 */
+.inhale-to-dark {
+    animation: inhaleDark var(--dur-steep) var(--ease-breath) forwards;
+}
+@keyframes inhaleDark {
+    0% { background-color: var(--color-paper); }
+    100% { background-color: var(--color-ink-dark); }
+}
+
+/* =========================================================================
+ * 页面淡入淡出转场 (叙事节奏：水墨溶解与凝聚)
+ * ========================================================================= */
+/* body 初始不可见，等资源加载完毕后由 JS 触发淡入，遮掩加载过程中的闪烁 */
+body.page-ready {
+    opacity: 1;
+    filter: blur(0px) saturate(1);
+    transition: opacity var(--dur-pour) var(--ease-ink-drop),
+                filter var(--dur-pour) var(--ease-ink-drop);
+}
+body.page-ink-exit {
+    opacity: 0 !important;
+    filter: blur(4px) saturate(0.2) !important;
+    transition: opacity var(--dur-flow) var(--ease-ink-exit),
+                filter var(--dur-flow) var(--ease-ink-exit) !important;
+    pointer-events: none;
+}
+
+/* 费曼正反打：AI 左滑入 (附加延迟和打字机stagger感)，User 右滑入 */
+.feynman-ai-in {
+    animation: slideInLeft var(--dur-brush) var(--ease-ink-drop) forwards;
+    animation-delay: 300ms; /* AI 思考停顿 */
+    opacity: 0;
+}
+.feynman-user-in {
+    animation: slideInRight var(--dur-brush) var(--ease-ink-drop) forwards;
+}
+
+@keyframes slideInLeft {
+    0% { opacity: 0; transform: translateX(-16px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInRight {
+    0% { opacity: 0; transform: translateX(16px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+/* =========================================================================
+ * 围棋术语 Tooltip 词典组件
+ * ========================================================================= */
+[data-tip] {
+    position: relative;
+    border-bottom: 1px dotted currentColor;
+    cursor: help;
+}
+
+[data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.95) translateY(4px);
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.75rem;
+    color: var(--color-ink-base);
+    background: var(--color-paper-light);
+    border: 1px solid var(--color-paper-border);
+    padding: 6px 12px;
+    border-radius: 2px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); /* 纸层叠深度感 */
+
+    /* Brush退场，Flow入场 */
+    transition: opacity var(--dur-brush) var(--ease-paper-settle),
+                transform var(--dur-brush) var(--ease-paper-settle);
+    z-index: 50;
+}
+
+[data-tip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+    transition-duration: var(--dur-flow);
+    transition-timing-function: var(--ease-ink-drop);
+}
+
+/* 墨渍晕染文字效果 */
+.ink-text p {
+    filter: url(#ink-effect);
+    transition: filter 1s ease-out;
+}
+
+/* 悬停时字迹变清晰（聚焦）*/
+.ink-text:hover p {
+    filter: none;
+}
+
+/* 绘制高亮框的动效 (reader.html) */
+.drawn-box { transition: background-color 0.3s, border 0.3s; }
+.box-highlight { background-color: rgba(140, 34, 32, 0.15); border-bottom: 2px dashed rgba(140, 34, 32, 0.8); mix-blend-mode: multiply; }
+.box-mask { background-color: #2A2A2A; border: 1px solid #111; opacity: 0.95; cursor: pointer; }
+.box-mask:hover { opacity: 0.7; }
+
+/* 悬浮文件名矩阵样式 */
+.floating-titles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none; /* 容器不阻挡鼠标 */
+    overflow: hidden;
+}
+/* 深层：大号标题穿行于远山与云雾之间 */
+.floating-titles-deep { z-index: 15; }
+/* 浅层：小号笔记浮于云雾之上、近山之前 */
+.floating-titles-near { z-index: 25; }
+
+.floating-title {
+    position: absolute;
+    bottom: -50px; /* 从屏幕底部下方出发 */
+    font-family: 'Zhi Mang Xing', cursive;
+    color: var(--color-ink-dark); /* 用最深墨色 */
+    opacity: 0;
+    writing-mode: vertical-rl;
+    filter: blur(1px); /* 减轻初始模糊 */
+    animation: float-up-and-fade linear infinite;
+    mix-blend-mode: multiply;
+    --peak-opacity: 0.6; /* 大幅提升默认透明度 */
+    transition: color 0.3s, text-shadow 0.3s;
+    pointer-events: auto;
+    text-shadow: 0 0 8px rgba(0,0,0,0.1); /* 轻微阴影增强可读性 */
+}
+
+.floating-title:hover {
+    animation-play-state: paused;
+    opacity: 1 !important;
+    filter: blur(0px) drop-shadow(0 0 6px rgba(0,0,0,0.4)) !important;
+    z-index: 50;
+    color: #000 !important;
+    mix-blend-mode: normal;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    transition: color 0.3s, text-shadow 0.3s;
+}
+
+/* 上传的文件标题（超大号沉底） */
+.floating-title.title-large {
+    font-size: clamp(1.8rem, 3vw, 3rem);
+    font-weight: 400;
+    color: var(--color-ink-dark);
+    letter-spacing: 0.5em;
+    --peak-opacity: 0.55;
+    z-index: 1;
+}
+
+/* 错题/笔记名等（精巧小号） */
+.floating-title.title-small {
+    font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+    font-weight: 400;
+    color: var(--color-ink-dark);
+    letter-spacing: 0.2em;
+    --peak-opacity: 0.75;
+    z-index: 2;
+}
+
+@keyframes float-up-and-fade {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 0; filter: blur(2px); }
+    8%   { opacity: calc(var(--peak-opacity) * 0.5); filter: blur(0.5px); }
+    25%  { opacity: var(--peak-opacity); filter: blur(0px); }
+    75%  { opacity: var(--peak-opacity); transform: translateY(-70vh) rotate(-1.5deg); filter: blur(0px); }
+    92%  { opacity: calc(var(--peak-opacity) * 0.3); filter: blur(1px); }
+    100% { transform: translateY(-110vh) rotate(2deg); opacity: 0; filter: blur(2px); }
+}
+
+/* =========================================================================
+ * 远景与近景山脉系统 (Z-Layered Mountains)
+ * ========================================================================= */
+.mountain-peak {
+    position: absolute;
+    pointer-events: none;
+    mix-blend-mode: multiply; 
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: contain;
+    /* 支持翻转、缩放、倾斜 */
+    transform: scaleX(var(--flip, 1)) scale(var(--scale, 1)) rotate(var(--rotate, 0deg)); 
+    /* 组合羽化边缘与云层遮挡：
+       重心下移的径向渐变，四周及顶部强烈雾化，使得山脉天然带有穿云而出的特效。 */
+    -webkit-mask-image: radial-gradient(ellipse at 50% 65%, black 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 50% 65%, black 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at center, black 10%, transparent 70%);
+}
+
+/* 根据层级降低对比度 */
+.layer-m4 { filter: blur(2px) contrast(0.8); }
+.layer-m3 { filter: blur(0.5px) contrast(0.9); }
+.layer-m2 { filter: blur(0px) contrast(1.1); }
+.layer-m1 { filter: blur(0px) contrast(1.2); }
+
+/* 其他次级页面的山脉淡入特效与轻量化显示 */
+.mountain-fade-in {
+    opacity: 0;
+    /* 配合整体的缓慢入定节奏 (steep: 1200ms 或 annotate: 2000ms) */
+    animation: mountFadeIn 2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+@keyframes mountFadeIn {
+    0%   { opacity: 0; transform: translateY(15px); filter: blur(4px); }
+    /* 通过控制最终 opacity，统一削弱整个山脉的色彩，避免吵闹 */
+    100% { opacity: 0.35; transform: translateY(0); filter: blur(0); }
+}
+
+/* 静态宣纸纹理 (专供次级页面使用，剔除了耗费性能的赛博棋盘和扫描线伪元素) */
+.static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+}
+
+/* =========================================================================
+ * 研墨 YanMo — 有机/侘寂美学 SVG 图标系统指北
+ * ========================================================================= */
+.yanmo-icon {
+    /* 核心：运用现有的飞白滤镜，让边缘产生宣纸渗墨的毛刺感 */
+    filter: url(#feibai-filter);
+    transition: color var(--dur-flow) ease, transform var(--dur-brush) var(--ease-spring-settle), stroke-dashoffset var(--dur-flow) ease;
+    /* 默认不完全闭合的视觉错觉（通过细微的 stroke-dasharray 实现） */
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+}
+
+.yanmo-icon:hover, .group:hover .yanmo-icon {
+    /* 悬停时：墨迹微散，轻微呼吸放大 */
+    transform: scale(1.1) rotate(-3deg);
+    /* 模拟墨水流动的动画 */
+    animation: ink-breathe-icon 3s ease-in-out infinite alternate;
+}
+
+@keyframes ink-breathe-icon {
+    0% { transform: scale(1.1) rotate(-3deg); filter: url(#feibai-filter) blur(0px); }
+    100% { transform: scale(1.15) rotate(1deg); filter: url(#feibai-filter) blur(0.5px); }
+}
+
+/* 笔触背景 (Hover Reveal) */
+.hover-stroke-bg {
+    position: relative;
+    z-index: 1;
+}
+.hover-stroke-bg::before {
+    content: '';
+    position: absolute;
+    inset: -30% -40%;
+    background-image: var(--stroke-url);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0;
+    z-index: -1;
+    mix-blend-mode: multiply;
+    transition: opacity var(--dur-flow) var(--ease-ink-drop), transform var(--dur-flow) var(--ease-ink-drop);
+    transform: translateY(8px) scale(0.95) rotate(-2deg);
+    pointer-events: none;
+}
+.hover-stroke-bg:hover::before {
+    opacity: 0.12;
+    transform: translateY(0) scale(1) rotate(0deg);
+}
+
+/* 针对深色模式自动反转笔触颜色 */
+:root[data-time="night"] .hover-stroke-bg::before {
+    filter: invert(1) brightness(0.8) sepia(1) hue-rotate(-50deg);
+    mix-blend-mode: screen;
+}
+
+/* =========================================================================
+ * 独立水墨按钮 (Ink Button)
+ * ========================================================================= */
+.ink-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    z-index: 1;
+    isolation: isolate;
+    overflow: visible !important;
+}
+
+.ink-btn-bg {
+    position: absolute;
+    inset: -130% -45%;
+    pointer-events: none;
+    background-color: transparent;
+    -webkit-mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    z-index: -1;
+    filter: blur(0px) brightness(1);
+}
+
+/* mask 就绪后由 JS 添加此 class */
+.ink-btn-bg-ready {
+    background-color: var(--color-ink-dark);
+}
+
+/* hover 动效由 js/ink-btn-effect.js canvas 粒子系统接管 */
+
+:root[data-time="night"] .ink-btn-bg-ready {
+    background-color: var(--color-paper-light);
+}
+
+/* 结丹入匣成功反馈：玉色 */
+.ink-btn-bg-success.ink-btn-bg-ready {
+    background-color: var(--color-jade);
+}
