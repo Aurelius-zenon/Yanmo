@@ -1,55 +1,60 @@
 {% if is_done %}
-<div class="review-done">
-  <div class="done-icon">✓</div>
-  <h2>今日复习已完成</h2>
-  <p>去做真题吧，卡片复习不是全部。</p>
-  <a href="/" class="btn-primary">返回首页</a>
+<div class="flex flex-col items-center justify-center py-16 text-center">
+    <svg class="w-16 h-16 text-jade opacity-60 mb-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M5 13l4 4L19 7" /></svg>
+    <h2 class="font-serif text-2xl font-bold text-ink-dark mb-3">今日温故已毕。</h2>
+    <p class="font-sans text-sm text-ink-light mb-8 italic">宜修身敛神，或展卷觅新知。</p>
+    <a href="/" class="ink-btn ink-btn-default ink-btn-md no-underline">
+        <span class="ink-btn-bg" data-stroke="1"></span>
+        <span class="ink-btn-text">回书案</span>
+    </a>
 </div>
 {% elif current %}
-<div class="review-card" id="card-{{ current.card_id }}">
-  <div class="review-meta">
-    <span>{{ current.source_title }} · {{ current.chapter }}</span>
-    {% if current.page_number %}<span>p.{{ current.page_number }}</span>
-    <a href="/reader/{{ current.source_id }}?page={{ current.page_number }}" class="btn-small" style="font-size:0.75rem">查看原文</a>{% endif %}
-    <span class="review-progress">剩余 {{ remaining }} / {{ total }}</span>
-  </div>
-
-  <div class="review-front" id="front-{{ current.card_id }}">
-    <p>{{ current.front }}</p>
-  </div>
-
-  <div class="review-back" id="back-{{ current.card_id }}" style="display:none">
-    <p>{{ current.back }}</p>
-    {% if current.context_snippet %}
-    <div class="review-context">
-      <small>上下文：{{ current.context_snippet[:150] }}</small>
+<div class="max-w-xl mx-auto w-full">
+    <div class="flex gap-3 font-sans text-xs text-ink-light mb-6 flex-wrap items-center">
+        <span>{{ current.source_title }} · {{ current.chapter }}</span>
+        {% if current.page_number %}
+        <a href="/reader/{{ current.source_id }}?page={{ current.page_number }}" class="text-seal hover:text-seal-light no-underline">p.{{ current.page_number }} →</a>
+        {% endif %}
+        <span class="ml-auto text-ink-dark font-bold">{{ remaining + 1 }} / {{ total }}</span>
     </div>
-    {% endif %}
-  </div>
 
-  <div class="review-actions">
-    <button class="btn-flip" onclick="
-      document.getElementById('front-{{ current.card_id }}').style.display='none';
-      document.getElementById('back-{{ current.card_id }}').style.display='block';
-      document.getElementById('rating-buttons-{{ current.card_id }}').style.display='flex';
-      this.style.display='none';
-    ">翻转</button>
-
-    <div id="rating-buttons-{{ current.card_id }}" class="rating-buttons" style="display:none">
-      <form hx-post="/htmx/review" hx-target="#review-area" hx-swap="innerHTML">
-        <input type="hidden" name="card_id" value="{{ current.card_id }}">
-        <input type="hidden" name="elapsed_ms" value="0">
-        <button type="submit" name="rating" value="1" class="btn-rating btn-again">忘了</button>
-        <button type="submit" name="rating" value="2" class="btn-rating btn-hard">模糊</button>
-        <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得</button>
-        <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单</button>
-      </form>
+    <!-- Card front -->
+    <div id="front-{{ current.card_id }}" class="min-h-[200px] flex items-center">
+        <p class="font-serif text-xl text-ink-dark leading-relaxed">{{ current.front }}</p>
     </div>
-  </div>
+
+    <!-- Card back (hidden) -->
+    <div id="back-{{ current.card_id }}" style="display:none" class="min-h-[200px]">
+        <p class="font-serif text-lg text-ink-base leading-relaxed mb-4">{{ current.back }}</p>
+        {% if current.context_snippet %}
+        <div class="bg-paper-dark border-l-2 border-seal/40 px-4 py-2 font-sans text-xs text-ink-light mt-4">
+            {{ current.context_snippet[:150] }}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Actions -->
+    <div class="mt-8 flex justify-center">
+        <button id="flip-btn" class="ink-btn ink-btn-default ink-btn-lg" onclick="flipCard({{ current.card_id }})">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text">翻转 (Space)</span>
+        </button>
+
+        <div id="rating-section" style="display:none">
+            <form class="rating-buttons" hx-post="/htmx/review" hx-target="#review-area" hx-swap="innerHTML">
+                <input type="hidden" name="card_id" value="{{ current.card_id }}">
+                <input type="hidden" name="elapsed_ms" value="0" class="elapsed-input">
+                <button type="submit" name="rating" value="1" class="btn-rating btn-again">忘了 (1)</button>
+                <button type="submit" name="rating" value="2" class="btn-rating btn-hard">模糊 (2)</button>
+                <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得 (3)</button>
+                <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单 (4)</button>
+            </form>
+        </div>
+    </div>
 </div>
 {% else %}
-<div class="review-done">
-  <h2>暂无待复习卡片</h2>
-  <p>先<a href="/import">导入资料</a>，或<a href="/tracker">记录错题</a>。</p>
+<div class="flex flex-col items-center justify-center py-16 text-center">
+    <h2 class="font-serif text-xl text-ink-dark mb-3">暂无待复习卡片</h2>
+    <p class="font-sans text-sm text-ink-light">先<a href="/import" class="text-seal">导入资料</a>，或<a href="/add-card" class="text-seal">手动录帖</a>。</p>
 </div>
 {% endif %}

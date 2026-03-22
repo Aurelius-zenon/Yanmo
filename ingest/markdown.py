@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 import core.db as db
+from scheduler.scheduler import schedule_new_card
 
 
 def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分类") -> int:
@@ -35,7 +36,7 @@ def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分�
 
     if not cards:
         # No explicit cards found, treat whole file as one concept card
-        db.insert_card(
+        card_id = db.insert_card(
             source_id=source_id,
             chapter=chapter,
             card_type="concept",
@@ -43,9 +44,10 @@ def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分�
             back=text[:500],
             context_snippet=text[:200],
         )
+        schedule_new_card(card_id)
     else:
         for front, back in cards:
-            db.insert_card(
+            card_id = db.insert_card(
                 source_id=source_id,
                 chapter=chapter,
                 card_type="concept",
@@ -53,6 +55,7 @@ def ingest_markdown(path: str, title: str, subject: str, chapter: str = "未分�
                 back=back,
                 context_snippet=back[:200],
             )
+            schedule_new_card(card_id)
 
     return source_id
 

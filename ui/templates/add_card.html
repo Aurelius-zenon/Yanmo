@@ -1,0 +1,112 @@
+{% from "_macros.html" import page_base, nav_bar, ink_btn, zen_card %}
+{% call page_base(title="录帖", active_nav="add-card") %}
+<div class="flex-1 flex flex-col z-10 pt-20 px-8 overflow-y-auto custom-scrollbar">
+    <div class="max-w-xl mx-auto w-full">
+        <h1 class="font-serif text-2xl font-bold text-ink-dark mb-2">录帖</h1>
+        <p class="font-sans text-xs text-ink-light mb-8">手工创建知识卡片，纳入间隔重复体系</p>
+
+        {% call zen_card() %}
+        <form hx-post="/htmx/create-card" hx-target="#card-result" hx-swap="innerHTML" class="space-y-4">
+            <!-- Subject -->
+            <div>
+                <label class="font-sans text-xs text-ink-light mb-1 block">学科</label>
+                <select name="subject" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal">
+                    {% for p in profiles %}
+                    <option value="{{ p.code }}">{{ p.name }}</option>
+                    {% endfor %}
+                    <option value="通用">通用</option>
+                </select>
+            </div>
+
+            <!-- Chapter -->
+            <div>
+                <label class="font-sans text-xs text-ink-light mb-1 block">章节</label>
+                <input type="text" name="chapter" placeholder="例: 一元函数微分学" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal">
+            </div>
+
+            <!-- Card type -->
+            <div>
+                <label class="font-sans text-xs text-ink-light mb-1 block">卡片类型</label>
+                <select name="card_type" id="card-type-select" onchange="toggleCardFields()" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal">
+                    {% for key, tmpl in card_templates.items() %}
+                    <option value="{{ key }}">{{ tmpl.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Basic fields -->
+            <div id="fields-basic">
+                <div class="mb-3">
+                    <label class="font-sans text-xs text-ink-light mb-1 block">正面 (问题)</label>
+                    <textarea name="front" rows="3" required class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-vertical"></textarea>
+                </div>
+                <div>
+                    <label class="font-sans text-xs text-ink-light mb-1 block">背面 (答案)</label>
+                    <textarea name="back" rows="3" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-vertical"></textarea>
+                </div>
+            </div>
+
+            <!-- Procedural fields -->
+            <div id="fields-procedural" style="display:none">
+                <div class="mb-3">
+                    <label class="font-sans text-xs text-ink-light mb-1 block">题目</label>
+                    <textarea name="front" rows="3" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm resize-vertical"></textarea>
+                </div>
+                <div>
+                    <label class="font-sans text-xs text-ink-light mb-1 block">解题步骤</label>
+                    <textarea name="steps" rows="4" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm resize-vertical"></textarea>
+                </div>
+            </div>
+
+            <!-- Judgment fields -->
+            <div id="fields-judgment" style="display:none">
+                <div class="mb-3">
+                    <label class="font-sans text-xs text-ink-light mb-1 block">题目</label>
+                    <textarea name="front" rows="2" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm resize-vertical"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="font-sans text-xs text-ink-light mb-1 block">选项 A</label>
+                        <input type="text" name="choice_a" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm">
+                    </div>
+                    <div>
+                        <label class="font-sans text-xs text-ink-light mb-1 block">选项 B</label>
+                        <input type="text" name="choice_b" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="font-sans text-xs text-ink-light mb-1 block">正确答案</label>
+                        <input type="text" name="answer" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm">
+                    </div>
+                    <div>
+                        <label class="font-sans text-xs text-ink-light mb-1 block">理由</label>
+                        <input type="text" name="reasoning" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Media buttons (placeholder for MVP) -->
+            <div class="flex gap-2 pt-2">
+                <button type="button" class="text-ink-pale hover:text-ink-light text-xs font-sans border border-ink-pale/30 px-2 py-1" disabled title="MVP 后续支持">📷 图片</button>
+                <button type="button" class="text-ink-pale hover:text-ink-light text-xs font-sans border border-ink-pale/30 px-2 py-1" disabled title="MVP 后续支持">📎 附件</button>
+                <button type="button" class="text-ink-pale hover:text-ink-light text-xs font-sans border border-ink-pale/30 px-2 py-1" disabled title="MVP 后续支持">🎤 语音</button>
+            </div>
+
+            <div class="flex justify-between items-center pt-4 border-t border-ink-pale/20">
+                <div id="card-result"></div>
+                {{ ink_btn("盖印落卡", type="submit", variant="seal", size="md") }}
+            </div>
+        </form>
+        {% endcall %}
+    </div>
+</div>
+<script>
+function toggleCardFields() {
+    const t = document.getElementById('card-type-select').value;
+    document.getElementById('fields-basic').style.display = (t === 'procedural' || t === 'judgment') ? 'none' : '';
+    document.getElementById('fields-procedural').style.display = t === 'procedural' ? '' : 'none';
+    document.getElementById('fields-judgment').style.display = t === 'judgment' ? '' : 'none';
+}
+</script>
+{% endcall %}

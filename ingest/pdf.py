@@ -3,6 +3,7 @@ from pathlib import Path
 import fitz  # PyMuPDF
 
 import core.db as db
+from scheduler.scheduler import schedule_new_card
 
 
 def ingest_pdf(path: str, title: str, subject: str, chapter: str = "未分类") -> int:
@@ -28,7 +29,7 @@ def ingest_pdf(path: str, title: str, subject: str, chapter: str = "未分类") 
             if not text:
                 continue
             for chunk in _chunk_text(text, size=500):
-                db.insert_card(
+                card_id = db.insert_card(
                     source_id=source_id,
                     chapter=chapter,
                     card_type="concept",
@@ -37,6 +38,7 @@ def ingest_pdf(path: str, title: str, subject: str, chapter: str = "未分类") 
                     page_number=page_num + 1,
                     context_snippet=chunk[:200],
                 )
+                schedule_new_card(card_id)
     finally:
         doc.close()
 

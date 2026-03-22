@@ -1,98 +1,100 @@
-<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<title>错题追踪 · 考研工具</title>
-<script src="https://unpkg.com/htmx.org@1.9.12"></script>
-<link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<nav>
-  <a href="/" class="nav-brand">考研工具</a>
-  <a href="/search">检索</a>
-  <a href="/tracker" class="active">错题</a>
-  <a href="/schedule">日程</a>
-  <a href="/import">导入</a>
-  <a href="/review">复习</a>
-</nav>
-<main>
-  <section class="card">
-    <h2>记录错题</h2>
-    <form hx-post="/htmx/error" hx-target="#weak-section" hx-swap="outerHTML">
-      <select name="card_id" required>
-        <option value="">选择卡片…</option>
-        {% for c in cards %}
-        <option value="{{ c.id }}">[{{ c.chapter }}] {{ c.front[:60] }}</option>
-        {% endfor %}
-      </select>
-      <input type="text" name="note" placeholder="备注（可选）">
-      <label>错因类型
-        <select name="error_type">
-          <option value="">未分类</option>
-          <option value="calculation">计算错误（粗心）</option>
-          <option value="concept">概念理解错误</option>
-          <option value="method">方法选择错误</option>
-          <option value="reading">审题错误</option>
-        </select>
-      </label>
-      <button type="submit" class="btn-error">标记错题</button>
-    </form>
-  </section>
+{% from "_macros.html" import page_base, nav_bar, zen_card, ink_btn %}
+{% call page_base(title="印迹全景", active_nav="tracker") %}
+<div class="flex-1 flex flex-col z-10 pt-20 px-8 overflow-y-auto custom-scrollbar">
+    <div class="max-w-5xl mx-auto w-full space-y-8 pb-12">
+        <h1 class="font-serif text-2xl font-bold text-ink-dark">印迹全景</h1>
 
-  <!-- Error type stats -->
-  {% if type_stats %}
-  <section class="card">
-    <h2>错因分布</h2>
-    <div class="stat-bars">
-      {% for s in type_stats %}
-      <a href="/tracker/type/{{ s.error_type }}" class="stat-bar-row">
-        <span class="error-type error-type-{{ s.error_type }}">
-          {{ type_labels.get(s.error_type, s.error_type) }}
-        </span>
-        <span class="stat-bar"><span class="stat-fill" style="width: {{ (s.count / type_stats[0].count * 100) | int }}%"></span></span>
-        <span class="stat-count">{{ s.count }} 次</span>
-      </a>
-      {% endfor %}
+        <!-- Heatmap -->
+        {% call zen_card(title="学海热力") %}
+        <div hx-get="/htmx/heatmap" hx-trigger="load" hx-swap="innerHTML">
+            <p class="text-ink-light text-xs">加载中...</p>
+        </div>
+        {% endcall %}
+
+        <!-- Focus stats + Timeline row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {% call zen_card(title="燃香纪年") %}
+            <div hx-get="/htmx/focus-stats" hx-trigger="load" hx-swap="innerHTML">
+                <p class="text-ink-light text-xs">加载中...</p>
+            </div>
+            {% endcall %}
+
+            {% call zen_card(title="今日时间线") %}
+            {% include "partials/daily_timeline.html" %}
+            {% endcall %}
+        </div>
+
+        <!-- Error stats row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Error type distribution -->
+            {% call zen_card(title="错因分布") %}
+            {% if type_stats %}
+            <div class="stat-bars">
+                {% set max_count = type_stats[0].count if type_stats else 1 %}
+                {% for ts in type_stats %}
+                <a href="/tracker/type/{{ ts.error_type }}" class="stat-bar-row no-underline">
+                    <span class="font-sans text-xs text-ink-base">{{ type_labels.get(ts.error_type, ts.error_type) }}</span>
+                    <div class="stat-bar"><span class="stat-fill" style="width: {{ (ts.count / max_count * 100)|int }}%"></span></div>
+                    <span class="stat-count">{{ ts.count }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-ink-light text-xs font-sans">暂无错题记录</p>
+            {% endif %}
+            {% endcall %}
+
+            <!-- Chapter error ranking -->
+            {% call zen_card(title="章节错误排行") %}
+            {% if chapter_stats %}
+            <div class="chapter-error-list">
+                {% for cs in chapter_stats[:10] %}
+                <a href="/tracker/chapter/{{ cs.chapter }}" class="chapter-error-item no-underline">
+                    <span class="chapter-name">{{ cs.chapter }}</span>
+                    <span class="badge-warn">{{ cs.error_count }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-ink-light text-xs font-sans">暂无数据</p>
+            {% endif %}
+            {% endcall %}
+        </div>
+
+        <!-- Weak chapters -->
+        {% call zen_card(title="薄弱章节") %}
+        <div id="weak-chapters-area">
+            {% include "partials/weak_chapters.html" %}
+        </div>
+        {% endcall %}
+
+        <!-- Error log form -->
+        {% call zen_card(title="记录错题") %}
+        <form hx-post="/htmx/error" hx-target="#weak-chapters-area" hx-swap="innerHTML" class="flex flex-wrap gap-3 items-end">
+            <div class="flex-1 min-w-[150px]">
+                <label class="font-sans text-xs text-ink-light mb-1 block">卡片</label>
+                <select name="card_id" required class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
+                    {% for c in cards %}
+                    <option value="{{ c.id }}">{{ c.front[:40] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="w-32">
+                <label class="font-sans text-xs text-ink-light mb-1 block">错因</label>
+                <select name="error_type" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
+                    {% for k, v in type_labels.items() %}
+                    <option value="{{ k }}">{{ v }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex-1 min-w-[150px]">
+                <label class="font-sans text-xs text-ink-light mb-1 block">备注</label>
+                <input type="text" name="note" class="w-full bg-paper-dark border border-ink-pale/30 px-3 py-2 font-sans text-xs">
+            </div>
+            {{ ink_btn("记录", type="submit", variant="seal", size="sm") }}
+        </form>
+        {% endcall %}
     </div>
-  </section>
-  {% endif %}
-
-  <!-- Chapter error stats (drill-down) -->
-  {% if chapter_stats %}
-  <section class="card">
-    <h2>按章节归集</h2>
-    <div class="chapter-error-list">
-      {% for s in chapter_stats[:10] %}
-      <a href="/tracker/chapter/{{ s.chapter }}" class="chapter-error-item">
-        <span class="chapter-name">{{ s.subject }} / {{ s.chapter }}</span>
-        <span class="badge-warn">{{ s.error_count }}</span>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  <section id="weak-section" class="card">
-    {% include "partials/weak_chapters.html" %}
-  </section>
-
-  <section class="card">
-    <h2>错题记录</h2>
-    {% if error_logs %}
-    <ul class="error-list">
-      {% for e in error_logs[:20] %}
-      <li>
-        <span class="card-id">卡片 #{{ e.card_id }}</span>
-        {% if e.error_type %}<span class="error-type error-type-{{ e.error_type }}">{{ type_labels.get(e.error_type, e.error_type) }}</span>{% endif %}
-        <span class="note">{{ e.note or "—" }}</span>
-        <span class="meta">{{ e.reviewed_at[:10] }}</span>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty">暂无错题记录</p>
-    {% endif %}
-  </section>
-</main>
-</body>
-</html>
+</div>
+<script src="/static/tracker.js"></script>
+{% endcall %}

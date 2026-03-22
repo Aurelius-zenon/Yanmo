@@ -1,7 +1,6 @@
 """Load subject profiles from TOML config files."""
 import tomllib
 from pathlib import Path
-from typing import Optional
 
 CONFIGS_DIR = Path(__file__).parent / "configs"
 
@@ -43,6 +42,11 @@ def load_profile(subject_code: str) -> dict:
     for key in _DEFAULTS:
         profile[key] = {**_DEFAULTS.get(key, {}), **data.get(key, {})}
 
+    # Pass through extra TOML sections not in defaults (schedule, chapters, etc.)
+    for key in data:
+        if key not in profile:
+            profile[key] = data[key]
+
     # card_types needs special handling: TOML has nested tables
     if "card_types" in data:
         ct = data["card_types"]
@@ -76,6 +80,11 @@ def get_error_types(subject_code: str) -> dict:
 def get_rules(subject_code: str) -> dict:
     """Get review rules for a subject."""
     return load_profile(subject_code).get("rules", _DEFAULTS["rules"])
+
+
+def get_fsrs_config(subject_code: str = "") -> dict:
+    """Get FSRS configuration (desired_retention, etc.) for a subject."""
+    return load_profile(subject_code).get("fsrs", _DEFAULTS["fsrs"])
 
 
 def list_profiles() -> list[dict]:

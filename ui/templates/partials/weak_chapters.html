@@ -1,17 +1,16 @@
-<h2>薄弱章节</h2>
 {% if weak_chapters %}
-<ul class="weak-list">
+<div class="space-y-2">
   {% for w in weak_chapters %}
-  <li class="weak-item" style="--rate: {{ (w.error_rate * 100) | int }}%">
-    <span class="weak-subject">{{ w.subject }}</span>
-    <span class="weak-chapter">{{ w.chapter }}</span>
-    <span class="weak-bar"><span class="weak-fill"></span></span>
-    <span class="weak-rate {% if w.error_rate > 0.5 %}rate-high{% elif w.error_rate > 0.2 %}rate-mid{% endif %}">
+  <a href="/drill?chapter={{ w.chapter }}" class="flex items-center gap-3 py-2 px-1 hover:bg-paper-dark transition-colors no-underline group" style="--rate: {{ (w.error_rate * 100) | int }}%">
+    <span class="font-sans text-xs text-ink-light w-16 shrink-0">{{ w.subject }}</span>
+    <span class="font-sans text-xs text-ink-dark flex-1 group-hover:text-seal transition-colors">{{ w.chapter }}</span>
+    <span class="weak-bar w-24 shrink-0"><span class="weak-fill"></span></span>
+    <span class="font-sans text-xs font-bold w-10 text-right {% if w.error_rate > 0.5 %}text-seal{% elif w.error_rate > 0.2 %}text-ink-dark{% else %}text-ink-light{% endif %}">
       {{ (w.error_rate * 100) | int }}%
     </span>
-  </li>
+  </a>
   {% endfor %}
-</ul>
+</div>
 {% else %}
-<p class="empty">暂无薄弱章节数据</p>
+<p class="font-sans text-xs text-ink-light">暂无薄弱章节数据</p>
 {% endif %}

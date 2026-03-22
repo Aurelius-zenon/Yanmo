@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Generator
 
 from core.models import (
-    Annotation, Card, ErrorLog, Review, Source, Space, WeakChapter, DEFAULT_SPACE,
+    Annotation, Card, ErrorLog, FocusSession, Review, Source, Space, WeakChapter, DEFAULT_SPACE,
 )
 
 DB_PATH = Path("data/study.db")
@@ -17,6 +17,9 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA synchronous=NORMAL")   # safe with WAL, 2-3x faster writes
+    conn.execute("PRAGMA cache_size=-8000")      # 8MB page cache (default 2MB)
+    conn.execute("PRAGMA busy_timeout=5000")     # wait 5s on lock instead of failing
     return conn
 
 
@@ -132,11 +135,52 @@ def migrate():
             );
             CREATE INDEX IF NOT EXISTS idx_ann_source_page
                 ON annotations(source_id, page_number);
+
+            -- reviews: get_latest_review() hot path (called every rating)
+            CREATE INDEX IF NOT EXISTS idx_reviews_card_latest
+                ON reviews(card_id, space_id, reviewed_at DESC);
+
+            -- reviews: get_due_reviews() / balance_load() pending reviews
+            CREATE INDEX IF NOT EXISTS idx_reviews_pending
+                ON reviews(space_id, scheduled_at)
+                WHERE reviewed_at IS NULL;
+
+            -- cards: list_cards(source_id=X), JOIN in weak chapter refresh
+            CREATE INDEX IF NOT EXISTS idx_cards_source
+                ON cards(source_id, space_id);
+
+            -- cards: list_errors_by_chapter JOIN, error_stats_by_chapter
+            CREATE INDEX IF NOT EXISTS idx_cards_chapter
+                ON cards(chapter, space_id);
+
+            -- error_logs: DISTINCT card_id in weak chapter refresh
+            CREATE INDEX IF NOT EXISTS idx_error_logs_card
+                ON error_logs(card_id);
+
+            -- error_logs: error_stats_by_type, list_errors_by_type
+            CREATE INDEX IF NOT EXISTS idx_error_logs_space_type
+                ON error_logs(space_id, error_type);
+
+            CREATE TABLE IF NOT EXISTS focus_sessions (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                started_at  TEXT NOT NULL,
+                ended_at    TEXT,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                space_id    TEXT NOT NULL DEFAULT 'default',
+                note        TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_focus_sessions_date
+                ON focus_sessions(started_at, space_id);
+
+            CREATE TABLE IF NOT EXISTS settings (
+                key   TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
         """)
         # Migration: add fsrs_state column to reviews (safe to run multiple times)
         try:
             conn.execute("ALTER TABLE reviews ADD COLUMN fsrs_state TEXT NOT NULL DEFAULT ''")
-        except Exception:
+        except sqlite3.OperationalError:
             pass  # column already exists
 
 
@@ -172,6 +216,13 @@ def insert_source(path: str, title: str, subject: str, page_count: int,
 def get_source(source_id: int) -> Source | None:
     with read_conn() as conn:
         row = conn.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+        return Source(**dict(row)) if row else None
+
+
+def get_source_by_path(path: str) -> Source | None:
+    """Lookup source by path (uses UNIQUE index on sources.path)."""
+    with read_conn() as conn:
+        row = conn.execute("SELECT * FROM sources WHERE path=?", (path,)).fetchone()
         return Source(**dict(row)) if row else None
 
 
@@ -364,6 +415,29 @@ def get_due_reviews(as_of: datetime | None = None,
         return [Review(**dict(r)) for r in rows]
 
 
+def get_due_reviews_with_details(
+    as_of: datetime, space_id: str = DEFAULT_SPACE
+) -> list[dict]:
+    """Load pending reviews with card + source details in a single JOIN query."""
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT r.id AS review_id, r.card_id, r.scheduled_at,
+                      r.stability, r.difficulty, r.fsrs_state,
+                      c.front, c.back, c.chapter, c.card_type,
+                      c.source_id, c.page_number, c.context_snippet,
+                      s.title AS source_title, s.subject AS source_subject
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               JOIN sources s ON s.id = c.source_id
+               WHERE r.reviewed_at IS NULL
+                 AND r.scheduled_at <= ?
+                 AND r.space_id = ?
+               ORDER BY r.scheduled_at""",
+            (as_of.isoformat(), space_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 # ── Error Stats ───────────────────────────────────────────────────────────────
 
 def error_stats_by_type(space_id: str = DEFAULT_SPACE) -> list[dict]:
@@ -527,3 +601,154 @@ def list_cards_for_page(source_id: int, page_number: int,
             (source_id, page_number, space_id),
         ).fetchall()
         return [Card(**dict(r)) for r in rows]
+
+
+# ── Settings ────────────────────────────────────────────────────────────────
+
+def get_setting(key: str) -> str | None:
+    with read_conn() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+
+def set_setting(key: str, value: str | None):
+    with transaction() as conn:
+        if value is None:
+            conn.execute("DELETE FROM settings WHERE key=?", (key,))
+        else:
+            conn.execute(
+                """INSERT INTO settings (key, value) VALUES (?, ?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
+                (key, value),
+            )
+
+
+# ── Focus Sessions ──────────────────────────────────────────────────────────
+
+def insert_focus_session(started_at: str, ended_at: str | None,
+                         duration_ms: int, note: str = "",
+                         space_id: str = DEFAULT_SPACE) -> int:
+    with transaction() as conn:
+        cur = conn.execute(
+            """INSERT INTO focus_sessions (started_at, ended_at, duration_ms, note, space_id)
+               VALUES (?,?,?,?,?)""",
+            (started_at, ended_at, duration_ms, note, space_id),
+        )
+        return cur.lastrowid
+
+
+def list_focus_sessions(days: int = 30,
+                        space_id: str = DEFAULT_SPACE) -> list[FocusSession]:
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT * FROM focus_sessions
+               WHERE started_at >= ? AND space_id=?
+               ORDER BY started_at DESC""",
+            (cutoff, space_id),
+        ).fetchall()
+        return [FocusSession(**dict(r)) for r in rows]
+
+
+def get_heatmap_data(weeks: int = 52,
+                     space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Per-day aggregation: review count + focus minutes for heatmap."""
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(weeks=weeks)).strftime("%Y-%m-%d")
+    with read_conn() as conn:
+        rows = conn.execute(
+            """SELECT date(r.reviewed_at) AS day,
+                      COUNT(*) AS review_count
+               FROM reviews r
+               WHERE r.reviewed_at IS NOT NULL
+                 AND date(r.reviewed_at) >= ?
+                 AND r.space_id = ?
+               GROUP BY date(r.reviewed_at)""",
+            (cutoff, space_id),
+        ).fetchall()
+        review_map = {r["day"]: r["review_count"] for r in rows}
+
+        focus_rows = conn.execute(
+            """SELECT date(started_at) AS day,
+                      SUM(duration_ms) AS total_ms
+               FROM focus_sessions
+               WHERE date(started_at) >= ?
+                 AND space_id = ?
+               GROUP BY date(started_at)""",
+            (cutoff, space_id),
+        ).fetchall()
+        focus_map = {r["day"]: r["total_ms"] for r in focus_rows}
+
+    all_days = sorted(set(list(review_map.keys()) + list(focus_map.keys())))
+    return [
+        {
+            "day": d,
+            "reviews": review_map.get(d, 0),
+            "focus_ms": focus_map.get(d, 0),
+        }
+        for d in all_days
+    ]
+
+
+def get_focus_stats(space_id: str = DEFAULT_SPACE) -> dict:
+    """Today / this week / this month total focus duration in ms."""
+    from datetime import timedelta
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    week_start = (now - timedelta(days=now.weekday())).strftime("%Y-%m-%d")
+    month_start = now.strftime("%Y-%m-01")
+
+    with read_conn() as conn:
+        def _sum(since: str) -> int:
+            row = conn.execute(
+                """SELECT COALESCE(SUM(duration_ms), 0) AS total
+                   FROM focus_sessions
+                   WHERE date(started_at) >= ? AND space_id = ?""",
+                (since, space_id),
+            ).fetchone()
+            return row["total"]
+
+        return {
+            "today_ms": _sum(today),
+            "week_ms": _sum(week_start),
+            "month_ms": _sum(month_start),
+        }
+
+
+def get_daily_timeline(date_str: str | None = None,
+                       space_id: str = DEFAULT_SPACE) -> list[dict]:
+    """Events for a single day: reviews + focus sessions, sorted by time."""
+    if date_str is None:
+        date_str = datetime.now().strftime("%Y-%m-%d")
+
+    events: list[dict] = []
+    with read_conn() as conn:
+        reviews = conn.execute(
+            """SELECT r.reviewed_at AS time, 'review' AS type,
+                      c.front, c.chapter, r.rating
+               FROM reviews r
+               JOIN cards c ON c.id = r.card_id
+               WHERE date(r.reviewed_at) = ? AND r.space_id = ?
+                 AND r.reviewed_at IS NOT NULL
+               ORDER BY r.reviewed_at""",
+            (date_str, space_id),
+        ).fetchall()
+        events.extend({"time": r["time"], "type": "review",
+                        "front": r["front"][:60], "chapter": r["chapter"],
+                        "rating": r["rating"]} for r in reviews)
+
+        sessions = conn.execute(
+            """SELECT started_at AS time, 'focus' AS type,
+                      duration_ms, note
+               FROM focus_sessions
+               WHERE date(started_at) = ? AND space_id = ?
+               ORDER BY started_at""",
+            (date_str, space_id),
+        ).fetchall()
+        events.extend({"time": s["time"], "type": "focus",
+                        "duration_ms": s["duration_ms"],
+                        "note": s["note"]} for s in sessions)
+
+    events.sort(key=lambda e: e["time"])
+    return events

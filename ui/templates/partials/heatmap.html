@@ -1,0 +1,10 @@
+{# Heatmap SVG grid — 52 weeks x 7 days #}
+<div class="heatmap-container" id="heatmap-container">
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const data = {{ heatmap_data | tojson }};
+            renderHeatmap('heatmap-container', data);
+        });
+    </script>
+    <noscript><p class="text-ink-light text-xs">需要 JavaScript 渲染热力图</p></noscript>
+</div>

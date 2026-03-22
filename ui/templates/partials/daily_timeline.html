@@ -1,0 +1,26 @@
+{# Daily timeline events #}
+{% if timeline %}
+<div class="timeline">
+    {% for event in timeline %}
+    <div class="timeline-event timeline-event-{{ event.type }}">
+        <div class="timeline-time">{{ event.time[11:16] if event.time|length > 16 else event.time }}</div>
+        <div class="timeline-dot"></div>
+        <div class="timeline-content">
+            {% if event.type == 'review' %}
+                <span class="timeline-label">复习</span>
+                <span class="timeline-text">{{ event.front }} · {{ event.chapter }}</span>
+                <span class="timeline-rating rating-{{ event.rating }}">{{ ['','忘','模糊','记得','简单'][event.rating] }}</span>
+            {% elif event.type == 'focus' %}
+                <span class="timeline-label">专注</span>
+                <span class="timeline-text">
+                    <script>document.write(formatDuration({{ event.duration_ms }}))</script>
+                    {% if event.note %} · {{ event.note }}{% endif %}
+                </span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p class="text-ink-light text-xs font-sans">今日尚无记录</p>
+{% endif %}

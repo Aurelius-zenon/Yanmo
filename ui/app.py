@@ -12,10 +12,11 @@ from search.search import search
 from tracker.tracker import (
     log_error, get_weak_chapters, get_error_logs,
     get_error_type_stats, get_error_chapter_stats,
-    get_errors_for_chapter, get_errors_for_type, ERROR_TYPE_LABELS,
+    ERROR_TYPE_LABELS,
+    refresh_all_weak_chapters,
 )
-from planner.planner import daily_plan, set_exam_date, get_exam_date
-from scheduler.scheduler import process_review
+from planner.planner import daily_plan, set_exam_date, get_exam_date, build_drill_set, get_plan_by_subject
+from scheduler.scheduler import process_review, schedule_new_card
 from cards.templates import CARD_TEMPLATES, format_card_back, get_templates
 from plugins.loader import list_profiles, get_card_types, get_error_types
 from reader.renderer import (
@@ -41,10 +42,13 @@ def startup():
 def index(request: Request):
     plan = daily_plan()
     sources = db.list_sources()
+    # Edge-of-forgetting items for floating title matrix
+    due_items = _get_due_items()
     return templates.TemplateResponse("index.html", {
         "request": request,
         "plan": plan,
         "sources": sources,
+        "due_items": due_items,
     })
 
 
@@ -60,11 +64,15 @@ def search_page(request: Request, q: str = ""):
 
 @app.get("/tracker", response_class=HTMLResponse)
 def tracker_page(request: Request):
+    refresh_all_weak_chapters()
     weak = get_weak_chapters()
     errors = get_error_logs()
     cards = db.list_cards()
     type_stats = get_error_type_stats()
     chapter_stats = get_error_chapter_stats()
+    heatmap_data = db.get_heatmap_data()
+    focus_stats = db.get_focus_stats()
+    timeline = db.get_daily_timeline()
     return templates.TemplateResponse("tracker.html", {
         "request": request,
         "weak_chapters": weak,
@@ -73,6 +81,9 @@ def tracker_page(request: Request):
         "type_stats": type_stats,
         "chapter_stats": chapter_stats,
         "type_labels": ERROR_TYPE_LABELS,
+        "heatmap_data": heatmap_data,
+        "focus_stats": focus_stats,
+        "timeline": timeline,
     })
 
 
@@ -96,6 +107,42 @@ def review_page(request: Request):
         "remaining": len(mix) - 1 if mix else 0,
         "total": plan["mix_count"],
         "is_done": plan["is_done"],
+    })
+
+
+@app.get("/plan", response_class=HTMLResponse)
+def plan_page(request: Request):
+    plan = daily_plan()
+    grouped = get_plan_by_subject()
+    return templates.TemplateResponse("plan.html", {
+        "request": request,
+        "plan": plan,
+        "grouped": grouped,
+    })
+
+
+@app.get("/drill", response_class=HTMLResponse)
+def drill_page(request: Request, chapter: str = "", error_type: str = ""):
+    items = build_drill_set(
+        chapter=chapter or None,
+        error_type=error_type or None,
+        limit=10,
+    )
+    return templates.TemplateResponse("drill.html", {
+        "request": request,
+        "items": items,
+        "chapter": chapter,
+        "error_type": error_type,
+        "total": len(items),
+    })
+
+
+@app.get("/add-card", response_class=HTMLResponse)
+def add_card_page(request: Request):
+    return templates.TemplateResponse("add_card.html", {
+        "request": request,
+        "card_templates": CARD_TEMPLATES,
+        "profiles": list_profiles(),
     })
 
 
@@ -161,7 +208,12 @@ def htmx_log_error(request: Request, card_id: int = Form(...),
 @app.post("/htmx/review", response_class=HTMLResponse)
 def htmx_review(request: Request, card_id: int = Form(...),
                 rating: int = Form(...), elapsed_ms: int = Form(0)):
-    process_review(card_id, rating, elapsed_ms=elapsed_ms)
+    card = db.get_card(card_id)
+    subject_code = ""
+    if card:
+        source = db.get_source(card.source_id)
+        subject_code = source.subject if source else ""
+    process_review(card_id, rating, elapsed_ms=elapsed_ms, subject_code=subject_code)
     plan = daily_plan()
     mix = plan["mix"]
     current = mix[0] if mix else None
@@ -178,40 +230,22 @@ def htmx_review(request: Request, card_id: int = Form(...),
 
 @app.get("/tracker/chapter/{chapter}", response_class=HTMLResponse)
 def tracker_chapter(request: Request, chapter: str):
-    errors = get_errors_for_chapter(chapter)
-    return templates.TemplateResponse("tracker_drill.html", {
-        "request": request,
-        "title": f"章节：{chapter}",
-        "errors": errors,
-        "type_labels": ERROR_TYPE_LABELS,
-    })
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url=f"/drill?chapter={chapter}", status_code=302)
 
 
 @app.get("/tracker/type/{error_type}", response_class=HTMLResponse)
 def tracker_type(request: Request, error_type: str):
-    errors = get_errors_for_type(error_type)
-    label = ERROR_TYPE_LABELS.get(error_type, error_type)
-    return templates.TemplateResponse("tracker_drill.html", {
-        "request": request,
-        "title": f"错因：{label}",
-        "errors": errors,
-        "type_labels": ERROR_TYPE_LABELS,
-    })
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url=f"/drill?error_type={error_type}", status_code=302)
 
 
-# ── Schedule view ─────────────────────────────────────────────────────────────
+# ── Schedule view (redirects to plan) ────────────────────────────────────────
 
 @app.get("/schedule", response_class=HTMLResponse)
 def schedule_page(request: Request):
-    today = db.get_reviews_due_today()
-    week = db.get_reviews_due_week()
-    return templates.TemplateResponse("schedule.html", {
-        "request": request,
-        "today": today,
-        "week": week,
-        "today_count": len(today),
-        "week_count": len(week),
-    })
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/plan", status_code=302)
 
 
 # ── Exam countdown ────────────────────────────────────────────────────────────
@@ -252,16 +286,16 @@ def htmx_create_card(
     )
     # Get or create a "manual" source for hand-created cards
     manual_source = _get_manual_source()
-    db.insert_card(manual_source, chapter, card_type, front, final_back)
+    card_id = db.insert_card(manual_source, chapter, card_type, front, final_back)
+    schedule_new_card(card_id)
     return HTMLResponse(f'<p class="msg-ok">卡片已创建：{front[:50]}</p>')
 
 
 def _get_manual_source() -> int:
     """Get or create the 'manual' source for hand-created cards."""
-    sources = db.list_sources()
-    for s in sources:
-        if s.path == "__manual__":
-            return s.id
+    source = db.get_source_by_path("__manual__")
+    if source:
+        return source.id
     return db.insert_source("__manual__", "手动创建", "通用", 0)
 
 
@@ -367,6 +401,110 @@ def htmx_reader_create_card(
         source_id=source_id, chapter=chapter, card_type="concept",
         front=front, back=back, page_number=page_number,
     )
+    schedule_new_card(card_id)
     if ann_id:
         db.update_annotation_card(ann_id, card_id)
     return HTMLResponse(f'<p class="msg-ok">卡片已创建（ID: {card_id}）</p>')
+
+
+# ── Focus sessions ───────────────────────────────────────────────────────────
+
+@app.post("/htmx/focus-session", response_class=HTMLResponse)
+def htmx_focus_session(request: Request,
+                       started_at: str = Form(...),
+                       duration_ms: int = Form(...),
+                       note: str = Form("")):
+    from datetime import datetime as dt
+    ended_at = dt.now().isoformat()
+    db.insert_focus_session(started_at, ended_at, duration_ms, note)
+    return HTMLResponse('<p class="msg-ok">专注时段已记录</p>')
+
+
+# ── Drill endpoints ──────────────────────────────────────────────────────────
+
+@app.post("/htmx/drill/record", response_class=HTMLResponse)
+def htmx_drill_record(request: Request,
+                      card_id: int = Form(...),
+                      elapsed_ms: int = Form(0)):
+    """Record drill answer with implicit rating based on time."""
+    # Implicit rating: <10s = easy(4), <30s = good(3), <60s = hard(2), else again(1)
+    if elapsed_ms < 10000:
+        rating = 4
+    elif elapsed_ms < 30000:
+        rating = 3
+    elif elapsed_ms < 60000:
+        rating = 2
+    else:
+        rating = 1
+
+    card = db.get_card(card_id)
+    subject_code = ""
+    if card:
+        source = db.get_source(card.source_id)
+        subject_code = source.subject if source else ""
+    process_review(card_id, rating, elapsed_ms=elapsed_ms, subject_code=subject_code)
+    return HTMLResponse(f'<p class="msg-ok">已记录 (评分: {rating})</p>')
+
+
+# ── Stats HTMX partials ─────────────────────────────────────────────────────
+
+@app.get("/htmx/heatmap", response_class=HTMLResponse)
+def htmx_heatmap(request: Request):
+    heatmap_data = db.get_heatmap_data()
+    return templates.TemplateResponse("partials/heatmap.html", {
+        "request": request,
+        "heatmap_data": heatmap_data,
+    })
+
+
+@app.get("/htmx/focus-stats", response_class=HTMLResponse)
+def htmx_focus_stats(request: Request):
+    focus_stats = db.get_focus_stats()
+    return templates.TemplateResponse("partials/focus_stats.html", {
+        "request": request,
+        "focus_stats": focus_stats,
+    })
+
+
+@app.get("/htmx/due-items", response_class=HTMLResponse)
+def htmx_due_items(request: Request):
+    due_items = _get_due_items()
+    return templates.TemplateResponse("partials/due_items.html", {
+        "request": request,
+        "due_items": due_items,
+    })
+
+
+@app.get("/htmx/daily-timeline", response_class=HTMLResponse)
+def htmx_daily_timeline(request: Request, date: str = ""):
+    timeline = db.get_daily_timeline(date or None)
+    return templates.TemplateResponse("partials/daily_timeline.html", {
+        "request": request,
+        "timeline": timeline,
+    })
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+def _get_due_items(limit: int = 12) -> list[dict]:
+    """Get cards near the edge of forgetting (R between 0.5 and 0.85)."""
+    from scheduler.scheduler import get_retrievability
+    from datetime import datetime as dt
+    reviews = db.get_due_reviews(as_of=dt(2099, 12, 31))  # all pending
+    items = []
+    for r in reviews[:50]:  # cap scan
+        try:
+            ret = get_retrievability(r.card_id)
+        except Exception:
+            continue
+        if 0.3 <= ret <= 0.85:
+            card = db.get_card(r.card_id)
+            if card:
+                items.append({
+                    "card_id": card.id,
+                    "front": card.front[:30],
+                    "chapter": card.chapter,
+                    "retrievability": ret,
+                })
+    items.sort(key=lambda x: x["retrievability"])
+    return items[:limit]

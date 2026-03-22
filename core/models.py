@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 DEFAULT_SPACE = "default"
 
@@ -43,7 +42,7 @@ class Review:
     card_id: int
     rating: int          # 1-4 (Again/Hard/Good/Easy)
     scheduled_at: datetime
-    reviewed_at: Optional[datetime]
+    reviewed_at: datetime | None
     stability: float
     difficulty: float
     elapsed_ms: int = 0  # answer time in ms
@@ -73,7 +72,7 @@ class Annotation:
     x1: float = 0.0
     y1: float = 0.0
     content: str = ""
-    card_id: Optional[int] = None
+    card_id: int | None = None
     space_id: str = DEFAULT_SPACE
     created_at: datetime = field(default_factory=datetime.now)
 
@@ -85,3 +84,13 @@ class WeakChapter:
     error_rate: float    # 0.0 - 1.0
     space_id: str = DEFAULT_SPACE
     last_updated: datetime = field(default_factory=datetime.now)
+
+
+@dataclass
+class FocusSession:
+    id: int
+    started_at: str
+    ended_at: str | None = None
+    duration_ms: int = 0
+    space_id: str = DEFAULT_SPACE
+    note: str = ""

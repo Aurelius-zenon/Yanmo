@@ -1,0 +1,208 @@
+{# ── 研墨 Jinja2 Macro 组件库 ──
+   改设计只改此文件 + style.css，全站自动更新。
+   用法: {% from "_macros.html" import ink_btn, zen_card, nav_bar %} #}
+
+{# ── 页面基础骨架 ── #}
+{% macro page_base(title="研墨", active_nav="", zen_mode=false, dark_mode=false) %}
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="midday">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - 研墨</title>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: { DEFAULT: 'var(--paper)', light: 'var(--paper-light)', dark: 'var(--paper-dark)' },
+                        ink: { dark: 'var(--ink-dark)', base: 'var(--ink-base)', light: 'var(--ink-light)', pale: 'var(--ink-pale)' },
+                        seal: { DEFAULT: 'var(--seal)', light: 'var(--seal-light)' },
+                        jade: { DEFAULT: 'var(--jade)', light: 'var(--jade-light)' }
+                    },
+                    fontFamily: {
+                        serif: ['"Noto Serif SC"', 'serif'],
+                        sans: ['"Noto Sans SC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="{{ 'drill-body' if dark_mode else 'bg-paper text-ink-base' }} font-sans antialiased overflow-hidden h-screen flex flex-col relative">
+    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none texture-paper"></div>
+    {% if not zen_mode %}{{ nav_bar(active=active_nav) }}{% endif %}
+    {{ caller() }}
+    <script src="/static/app.js"></script>
+    <script src="/static/ink-btn-effect.js"></script>
+</body>
+</html>
+{% endmacro %}
+
+{# ── 导航栏 ── #}
+{% macro nav_bar(active="") %}
+<header class="absolute top-0 left-0 right-0 h-16 px-8 flex items-center justify-between z-20">
+    <div class="flex items-baseline gap-4">
+        <a href="/" class="font-serif text-xl font-black text-ink-dark tracking-widest opacity-80 hover:opacity-100 transition-opacity no-underline">研墨</a>
+    </div>
+    <nav class="flex items-center gap-5 text-xs font-sans">
+        <a href="/" class="nav-link {{ 'nav-active' if active == 'home' }}">书案</a>
+        <a href="/review" class="nav-link {{ 'nav-active' if active == 'review' }}">温顾</a>
+        <a href="/plan" class="nav-link {{ 'nav-active' if active == 'plan' }}">排布</a>
+        <a href="/drill" class="nav-link {{ 'nav-active' if active == 'drill' }}">专项</a>
+        <a href="/search" class="nav-link {{ 'nav-active' if active == 'search' }}">寻章</a>
+        <a href="/add-card" class="nav-link {{ 'nav-active' if active == 'add-card' }}">录帖</a>
+        <a href="/import" class="nav-link {{ 'nav-active' if active == 'import' }}">典藏</a>
+        <a href="/tracker" class="nav-link {{ 'nav-active' if active == 'tracker' }}">印迹</a>
+    </nav>
+</header>
+{% endmacro %}
+
+{# ── 水墨按钮 ── #}
+{% macro ink_btn(text, href="", onclick="", variant="default", size="md", type="button", extra_class="") %}
+{% if href %}
+<a href="{{ href }}" class="ink-btn ink-btn-{{ variant }} ink-btn-{{ size }} {{ extra_class }}" {% if onclick %}onclick="{{ onclick }}"{% endif %}>
+    <span class="ink-btn-bg" data-stroke="1"></span>
+    <span class="ink-btn-text">{{ text }}</span>
+</a>
+{% else %}
+<button type="{{ type }}" class="ink-btn ink-btn-{{ variant }} ink-btn-{{ size }} {{ extra_class }}" {% if onclick %}onclick="{{ onclick }}"{% endif %}>
+    <span class="ink-btn-bg" data-stroke="1"></span>
+    <span class="ink-btn-text">{{ text }}</span>
+</button>
+{% endif %}
+{% endmacro %}
+
+{# ── 禅意卡片 ── #}
+{% macro zen_card(title="", extra_class="") %}
+<div class="zen-card {{ extra_class }}">
+    {% if title %}<h3 class="zen-card-title">{{ title }}</h3>{% endif %}
+    {{ caller() }}
+</div>
+{% endmacro %}
+
+{# ── 费曼对话气泡 ── #}
+{% macro chat_bubble(role, content, time="") %}
+<div class="chat-bubble chat-bubble-{{ role }}">
+    <div class="chat-bubble-content">{{ content }}</div>
+    {% if time %}<div class="chat-bubble-time">{{ time }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# ── PDF 书卡 ── #}
+{% macro book_card(source) %}
+<a href="/reader/{{ source.id }}" class="book-card group">
+    <div class="book-card-cover">
+        <div class="book-card-glyph">{{ source.subject[:1] if source.subject else '卷' }}</div>
+        <div class="book-card-bar"></div>
+    </div>
+    <h3 class="book-card-title">{{ source.title }}</h3>
+    <p class="book-card-meta">{{ source.subject }} · {{ source.page_count }}页</p>
+</a>
+{% endmacro %}
+
+{# ── 评分按钮组 ── #}
+{% macro rating_buttons(card_id, elapsed_name="elapsed_ms") %}
+<form class="rating-buttons" hx-post="/htmx/review" hx-target="#review-area" hx-swap="innerHTML">
+    <input type="hidden" name="card_id" value="{{ card_id }}">
+    <input type="hidden" name="{{ elapsed_name }}" value="0" class="elapsed-input">
+    <button type="submit" name="rating" value="1" class="btn-rating btn-again">忘了</button>
+    <button type="submit" name="rating" value="2" class="btn-rating btn-hard">模糊</button>
+    <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得</button>
+    <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单</button>
+</form>
+{% endmacro %}
+
+{# ── 计时器下拉 ── #}
+{% macro timer_dropdown() %}
+<div class="relative" id="timer-dropdown-container">
+    <div id="zen-timer" class="flex items-center gap-2 cursor-pointer group px-3 py-1 rounded-full border border-transparent hover:border-ink-pale transition-colors" onclick="toggleTimerMenu()">
+        <svg id="timer-icon" class="w-4 h-4 text-seal opacity-80 group-hover:animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span class="font-sans text-xs text-ink-light tracking-widest group-hover:text-ink-dark transition-colors" id="timer-text">点香 (时辰)</span>
+    </div>
+    <div id="timer-menu" class="absolute left-0 top-full mt-2 w-64 bg-paper-light border border-ink-pale/30 shadow-2xl z-50 hidden flex-col p-4">
+        <div class="flex justify-between items-center mb-4 pb-2 border-b border-ink-pale/30">
+            <span class="font-serif text-sm font-bold text-ink-dark flex items-center gap-2">
+                <div class="w-1.5 h-1.5 bg-seal rounded-full"></div> 结绳计时
+            </span>
+            <button onclick="stopTimer()" class="text-xs text-seal hover:text-seal-light font-sans hidden" id="stop-timer-btn">掐断</button>
+        </div>
+        <div class="space-y-2 mb-4">
+            <button onclick="startCustomTimer(25)" class="w-full flex justify-between items-center p-2 hover:bg-paper-dark border border-transparent hover:border-ink-pale transition-colors text-left">
+                <div><div class="font-serif text-sm text-ink-dark">一刻 (25分钟)</div><div class="font-sans text-[10px] text-ink-light mt-0.5">极速破冰 · 番茄钟</div></div>
+                <span class="text-ink-pale">→</span>
+            </button>
+            <button onclick="startCustomTimer(50)" class="w-full flex justify-between items-center p-2 hover:bg-paper-dark border border-transparent hover:border-ink-pale transition-colors text-left">
+                <div><div class="font-serif text-sm text-ink-dark">半时 (50分钟)</div><div class="font-sans text-[10px] text-ink-light mt-0.5">深度推理 · 超日节律</div></div>
+                <span class="text-ink-pale">→</span>
+            </button>
+        </div>
+        <div class="flex items-center gap-2">
+            <input type="number" id="custom-time-input" placeholder="自定(分)" class="w-full bg-transparent border-b border-ink-pale py-1 px-2 font-sans text-xs text-ink-dark focus:outline-none focus:border-ink-dark" min="1" max="180">
+            <button onclick="startCustomTimer()" class="bg-paper-dark border border-ink-pale/30 px-3 py-1 font-serif text-xs text-ink-dark hover:border-seal hover:text-seal transition-colors">落笔</button>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+{# ── 搜索模态框 ── #}
+{% macro search_modal() %}
+<div id="search-modal" class="fixed inset-0 z-[100] hidden" onclick="if(event.target===this)toggleSearchModal()">
+    <div class="absolute inset-0 bg-ink-dark/40 backdrop-blur-sm"></div>
+    <div class="relative z-10 max-w-xl mx-auto mt-[15vh] bg-paper border border-ink-pale/30 shadow-2xl p-6">
+        <form hx-post="/htmx/search" hx-target="#search-modal-results" hx-trigger="input changed delay:300ms, search">
+            <input type="search" name="q" placeholder="寻章摘句..." class="w-full bg-transparent border-b-2 border-ink-pale py-3 px-2 font-serif text-lg text-ink-dark focus:outline-none focus:border-seal placeholder:text-ink-pale" autofocus>
+        </form>
+        <div id="search-modal-results" class="mt-4 max-h-[50vh] overflow-y-auto custom-scrollbar"></div>
+    </div>
+</div>
+{% endmacro %}
+
+{# ── 闪念录帖模态框 ── #}
+{% macro quick_capture_modal() %}
+<div id="capture-modal" class="fixed inset-0 z-[100] hidden" onclick="if(event.target===this)toggleCaptureModal()">
+    <div class="absolute inset-0 bg-ink-dark/40 backdrop-blur-sm"></div>
+    <div class="relative z-10 max-w-lg mx-auto mt-[15vh] bg-paper border border-ink-pale/30 shadow-2xl p-6">
+        <h3 class="font-serif text-lg font-bold text-ink-dark mb-4">闪念录帖</h3>
+        <form hx-post="/htmx/create-card" hx-target="#capture-result" hx-swap="innerHTML">
+            <input type="hidden" name="card_type" value="concept">
+            <div class="mb-3">
+                <input type="text" name="chapter" placeholder="章节 (可选)" class="w-full bg-transparent border-b border-ink-pale py-2 px-1 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal">
+            </div>
+            <div class="mb-3">
+                <textarea name="front" rows="2" placeholder="正面 (问题/概念)" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-none" required></textarea>
+            </div>
+            <div class="mb-4">
+                <textarea name="back" rows="2" placeholder="背面 (答案/解释)" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-none"></textarea>
+            </div>
+            <div class="flex justify-between items-center">
+                <div id="capture-result"></div>
+                {{ ink_btn("盖印落卡", type="submit", variant="seal", size="sm") }}
+            </div>
+        </form>
+    </div>
+</div>
+{% endmacro %}
+
+{# ── 倒计时显示 ── #}
+{% macro countdown_display(plan) %}
+{% if plan.exam_date %}
+<div class="countdown {{ 'countdown-sprint' if plan.sprint_mode }}">
+    <span class="countdown-days">{{ plan.days_left }}</span>
+    <span class="countdown-label">天</span>
+    {% if plan.sprint_mode %}<span class="countdown-badge">冲刺</span>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# ── 空状态 ── #}
+{% macro empty_state(message="暂无内容", icon="") %}
+<div class="flex flex-col items-center justify-center py-12 text-ink-light">
+    {% if icon %}<div class="text-4xl mb-4 opacity-40">{{ icon }}</div>{% endif %}
+    <p class="font-sans text-sm">{{ message }}</p>
+</div>
+{% endmacro %}

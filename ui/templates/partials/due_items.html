@@ -1,0 +1,10 @@
+{# Floating due items — edge-of-forgetting cards #}
+{% if due_items %}
+<div class="due-items-float" aria-hidden="true">
+    {% for item in due_items %}
+    <span class="due-item-tag" style="--stagger-index: {{ loop.index }}; --ret: {{ '%.0f' | format(item.retrievability * 100) }}">
+        {{ item.front }}
+    </span>
+    {% endfor %}
+</div>
+{% endif %}

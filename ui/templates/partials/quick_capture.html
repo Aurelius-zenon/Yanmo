@@ -1,0 +1,20 @@
+{# Quick capture form (used in modal) #}
+<form hx-post="/htmx/create-card" hx-target="#capture-result" hx-swap="innerHTML">
+    <input type="hidden" name="card_type" value="concept">
+    <div class="mb-3">
+        <input type="text" name="chapter" placeholder="章节 (可选)" class="w-full bg-transparent border-b border-ink-pale py-2 px-1 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal">
+    </div>
+    <div class="mb-3">
+        <textarea name="front" rows="2" placeholder="正面 (问题/概念)" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-none" required></textarea>
+    </div>
+    <div class="mb-4">
+        <textarea name="back" rows="2" placeholder="背面 (答案/解释)" class="w-full bg-paper-dark border border-ink-pale/30 p-3 font-sans text-sm text-ink-dark focus:outline-none focus:border-seal resize-none"></textarea>
+    </div>
+    <div class="flex justify-between items-center">
+        <div id="capture-result"></div>
+        <button type="submit" class="ink-btn ink-btn-seal ink-btn-sm">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text">盖印落卡</span>
+        </button>
+    </div>
+</form>
