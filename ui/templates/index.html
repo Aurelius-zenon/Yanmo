@@ -627,6 +627,8 @@
         let timerInterval;
         let isTiming = false;
         let timeLeft = 0;
+        let timerStartedAt = null;
+        let timerTotalMs = 0;
 
         function toggleTimerMenu() { document.getElementById('timer-menu').classList.toggle('hidden'); }
 
@@ -644,6 +646,8 @@
 
             clearInterval(timerInterval);
             timeLeft = minutes * 60;
+            timerTotalMs = minutes * 60 * 1000;
+            timerStartedAt = new Date().toISOString();
             isTiming = true;
             updateTimerDisplay();
 
@@ -677,6 +681,20 @@
             icon.classList.remove('animate-pulse');
             document.getElementById('stop-timer-btn').classList.add('hidden');
             document.getElementById('timer-menu').classList.add('hidden');
+
+            // Save focus session to backend
+            if (timerStartedAt) {
+                const elapsedMs = timerTotalMs - (timeLeft * 1000);
+                if (elapsedMs > 0) {
+                    const formData = new FormData();
+                    formData.append('started_at', timerStartedAt);
+                    formData.append('duration_ms', elapsedMs);
+                    formData.append('note', completed ? '完整专注' : '提前结束');
+                    fetch('/htmx/focus-session', { method: 'POST', body: formData });
+                }
+                timerStartedAt = null;
+                timerTotalMs = 0;
+            }
 
             setTimeout(() => { if(!isTiming) timerText.innerText = "点香 (时辰)"; }, 3000);
 
