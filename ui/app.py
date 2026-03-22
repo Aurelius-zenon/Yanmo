@@ -31,6 +31,8 @@ templates = Jinja2Templates(directory="ui/templates")
 UPLOAD_DIR = Path("data/uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
+_MD_EXTS = {".md", ".markdown", ".txt"}
+
 
 @app.on_event("startup")
 def startup():
@@ -319,7 +321,24 @@ def reader_page(request: Request, source_id: int, page: int = 1):
     source = db.get_source(source_id)
     if not source:
         return HTMLResponse("资料不存在", status_code=404)
-    toc = get_toc(db.resolve_source_path(source.path)) if source.path != "__manual__" else []
+
+    real_path = db.resolve_source_path(source.path)
+    is_md = Path(real_path).suffix.lower() in _MD_EXTS
+
+    if is_md:
+        # Markdown files: read raw text and render in a dedicated template
+        try:
+            md_text = Path(real_path).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return HTMLResponse("文件不存在", status_code=404)
+        return templates.TemplateResponse("reader_md.html", {
+            "request": request,
+            "source": source,
+            "md_text": md_text,
+        })
+
+    # PDF path
+    toc = get_toc(real_path) if source.path != "__manual__" else []
     annotations = db.list_annotations(source_id, page)
     return templates.TemplateResponse("reader.html", {
         "request": request,
@@ -335,7 +354,10 @@ def reader_page_png(source_id: int, page_num: int):
     source = db.get_source(source_id)
     if not source:
         return Response("not found", status_code=404)
-    png = render_page(db.resolve_source_path(source.path), page_num, source_id=source_id)
+    real_path = db.resolve_source_path(source.path)
+    if Path(real_path).suffix.lower() in _MD_EXTS:
+        return Response("Markdown 文件无需图片渲染", status_code=404)
+    png = render_page(real_path, page_num, source_id=source_id)
     return Response(content=png, media_type="image/png")
 
 
@@ -344,7 +366,10 @@ def reader_words(source_id: int, page_num: int):
     source = db.get_source(source_id)
     if not source:
         return []
-    return get_word_boxes(db.resolve_source_path(source.path), page_num)
+    real_path = db.resolve_source_path(source.path)
+    if Path(real_path).suffix.lower() in _MD_EXTS:
+        return []
+    return get_word_boxes(real_path, page_num)
 
 
 @app.post("/htmx/annotation", response_class=HTMLResponse)
@@ -362,9 +387,11 @@ def htmx_create_annotation(
 ):
     source = db.get_source(source_id)
     if source and source.path != "__manual__":
-        text = extract_rect_text(db.resolve_source_path(source.path), page_number, x0, y0, x1, y1)
-        if not content:
-            content = text
+        real_path = db.resolve_source_path(source.path)
+        if Path(real_path).suffix.lower() not in _MD_EXTS:
+            text = extract_rect_text(real_path, page_number, x0, y0, x1, y1)
+            if not content:
+                content = text
     db.insert_annotation(source_id, page_number, ann_type, x0, y0, x1, y1,
                          color=color, content=content)
     annotations = db.list_annotations(source_id, page_number)

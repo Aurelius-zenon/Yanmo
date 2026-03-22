@@ -23,7 +23,7 @@
                 ← 收官
             </a>
             <div class="w-px h-4 bg-ink-base fei-bai"></div>
-            <span class="font-serif text-seal font-bold">中盘专项：图的遍历 (数据结构)</span>
+            <span class="font-serif text-seal font-bold">中盘专项：{% if chapter %}{{ chapter }}{% elif error_type %}{{ error_type }}{% else %}弱点强化{% endif %}</span>
         </div>
         <div class="flex items-center gap-6 text-xs font-sans text-ink-pale tracking-widest">
             <div class="hidden md:block" data-tip="今日特训总专注用时">
@@ -31,7 +31,7 @@
             </div>
             <div class="w-px h-4 bg-ink-base hidden md:block fei-bai"></div>
             <div>
-                <span class="border-b border-dashed border-ink-base pb-0.5 cursor-help" data-tip="当前残余的待解题数">本局余</span> <span class="text-seal font-bold text-lg px-1">8</span> 题
+                <span class="border-b border-dashed border-ink-base pb-0.5 cursor-help" data-tip="当前残余的待解题数">本局余</span> <span class="text-seal font-bold text-lg px-1" id="remaining-count">{{ total }}</span> 题
             </div>
         </div>
     </header>

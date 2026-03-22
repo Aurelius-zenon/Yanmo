@@ -1,0 +1,53 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="阅文 - " + source.title, active_nav="", zen_mode=true) %}
+    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none bg-paper-dark"></div>
+
+    <main class="flex-1 flex flex-col relative z-10 overflow-hidden">
+        <!-- 顶栏 -->
+        <div class="h-12 border-b border-paper-border flex justify-between items-center px-6 text-sm text-ink-light font-sans bg-paper shadow-sm z-10 shrink-0">
+            <a href="/import" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm">
+                ← 归案
+            </a>
+            <span class="font-serif tracking-widest text-ink-dark">{{ source.title }}</span>
+            <span class="font-sans text-xs text-ink-pale">Markdown 文稿</span>
+        </div>
+
+        <!-- 正文阅读区 -->
+        <div class="flex-1 overflow-y-auto flex justify-center p-8 custom-scrollbar">
+            <article class="w-full max-w-[780px] bg-paper border border-paper-dark shadow-xl p-12 md:p-16 font-serif text-ink-base leading-[2.2] text-justify">
+                <h1 class="text-2xl font-bold text-ink-dark mb-8 text-center border-b border-ink-pale pb-6">
+                    {{ source.title }}
+                </h1>
+                <div id="md-content" class="md-body space-y-4 text-lg">
+                    {# Render markdown as pre-formatted text with basic styling #}
+                    {% for line in md_text.split('\n') %}
+                        {% if line.startswith('# ') %}
+                            <h2 class="text-xl font-bold text-ink-dark mt-10 mb-4 border-b border-paper-border pb-2">{{ line[2:] }}</h2>
+                        {% elif line.startswith('## ') %}
+                            <h3 class="text-lg font-bold text-ink-dark mt-8 mb-3">{{ line[3:] }}</h3>
+                        {% elif line.startswith('### ') %}
+                            <h4 class="text-base font-bold text-ink-dark mt-6 mb-2">{{ line[4:] }}</h4>
+                        {% elif line.startswith('- ') or line.startswith('* ') %}
+                            <p class="pl-6 before:content-['·'] before:mr-2 before:text-seal">{{ line[2:] }}</p>
+                        {% elif line.strip() == '' %}
+                            {# skip blank lines, spacing handled by space-y #}
+                        {% elif line.startswith('---') %}
+                            <hr class="border-paper-border my-8">
+                        {% elif line.startswith('> ') %}
+                            <blockquote class="border-l-2 border-seal pl-4 italic text-ink-light">{{ line[2:] }}</blockquote>
+                        {% else %}
+                            <p class="indent-8">{{ line }}</p>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <style>
+        .md-body h2 { font-family: 'Noto Serif SC', serif; }
+        .md-body h3 { font-family: 'Noto Serif SC', serif; }
+        .md-body p { font-family: 'Noto Serif SC', serif; }
+        .md-body blockquote { font-family: 'Noto Sans SC', sans-serif; font-size: 0.9em; }
+    </style>
+{% endcall %}
