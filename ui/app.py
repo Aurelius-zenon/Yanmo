@@ -1,9 +1,9 @@
-from fastapi import FastAPI, Request, Form, UploadFile, File
+from fastapi import FastAPI, Request, Form, UploadFile, File, Cookie, Depends
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
-import shutil
+import hashlib, hmac, os, secrets, shutil
 
 import core.db as db
 from ingest.pdf import ingest_pdf
@@ -565,3 +565,86 @@ def _get_due_items(limit: int = 12) -> list[dict]:
                 })
     items.sort(key=lambda x: x["retrievability"])
     return items[:limit]
+
+
+# ── Admin (password-protected) ──────────────────────────────────────────────
+
+ADMIN_KEY = os.environ.get("YANMO_ADMIN_KEY", "")
+
+
+def _make_token(key: str) -> str:
+    return hmac.new(key.encode(), b"yanmo-admin-session", hashlib.sha256).hexdigest()
+
+
+def _verify_admin(yanmo_admin: str = Cookie(default="")) -> bool:
+    if not ADMIN_KEY:
+        return False
+    return hmac.compare_digest(yanmo_admin, _make_token(ADMIN_KEY))
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request, authenticated: bool = Depends(_verify_admin)):
+    if not ADMIN_KEY:
+        return HTMLResponse("管理功能未启用（未配置 YANMO_ADMIN_KEY）", status_code=403)
+    if not authenticated:
+        return templates.TemplateResponse("admin.html", {
+            "request": request, "authenticated": False,
+        })
+    stats = db.get_db_stats()
+    sources = db.get_admin_source_stats()
+    return templates.TemplateResponse("admin.html", {
+        "request": request, "authenticated": True,
+        "stats": stats, "sources": sources,
+    })
+
+
+@app.post("/htmx/admin/login", response_class=HTMLResponse)
+def htmx_admin_login(request: Request, password: str = Form(...)):
+    if not ADMIN_KEY or not secrets.compare_digest(password, ADMIN_KEY):
+        return HTMLResponse('<p class="msg-error">钥匙不对</p>')
+    stats = db.get_db_stats()
+    sources = db.get_admin_source_stats()
+    resp = templates.TemplateResponse("partials/admin_dashboard.html", {
+        "request": request, "stats": stats, "sources": sources,
+    })
+    resp.set_cookie(
+        "yanmo_admin", _make_token(ADMIN_KEY),
+        httponly=True, samesite="strict", max_age=86400,
+    )
+    return resp
+
+
+@app.post("/htmx/admin/logout", response_class=HTMLResponse)
+def htmx_admin_logout(request: Request):
+    resp = HTMLResponse(
+        '<p class="font-serif text-ink-light text-sm">已退出管理</p>'
+        '<script>setTimeout(()=>location.reload(),800)</script>'
+    )
+    resp.delete_cookie("yanmo_admin")
+    return resp
+
+
+@app.delete("/htmx/admin/source/{source_id}", response_class=HTMLResponse)
+def htmx_admin_delete_source(request: Request, source_id: int,
+                              authenticated: bool = Depends(_verify_admin)):
+    if not authenticated:
+        return HTMLResponse("未授权", status_code=403)
+    db.delete_source_cascade(source_id)
+    sources = db.get_admin_source_stats()
+    stats = db.get_db_stats()
+    return templates.TemplateResponse("partials/admin_dashboard.html", {
+        "request": request, "stats": stats, "sources": sources,
+    })
+
+
+@app.post("/htmx/admin/clear-all", response_class=HTMLResponse)
+def htmx_admin_clear_all(request: Request,
+                          authenticated: bool = Depends(_verify_admin)):
+    if not authenticated:
+        return HTMLResponse("未授权", status_code=403)
+    db.clear_all_data()
+    stats = db.get_db_stats()
+    sources = db.get_admin_source_stats()
+    return templates.TemplateResponse("partials/admin_dashboard.html", {
+        "request": request, "stats": stats, "sources": sources,
+    })

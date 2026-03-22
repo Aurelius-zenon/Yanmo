@@ -1,0 +1,75 @@
+{# 管理面板主体 — 由 /htmx/admin/* 端点刷新 #}
+<div class="space-y-8">
+
+    {# ── 统计概览 ── #}
+    <div class="flex items-center justify-between border-b border-ink-pale/20 pb-4">
+        <h1 class="font-serif text-xl font-bold text-ink-dark tracking-widest">掌 卷</h1>
+        <div class="flex items-center gap-6 font-sans text-xs text-ink-light">
+            <span>典籍 <b class="text-ink-dark">{{ stats.source_count }}</b></span>
+            <span>卡片 <b class="text-ink-dark">{{ stats.card_count }}</b></span>
+            <span>复习 <b class="text-ink-dark">{{ stats.review_count }}</b></span>
+            <span>错题 <b class="text-ink-dark">{{ stats.error_count }}</b></span>
+            <span>标注 <b class="text-ink-dark">{{ stats.annotation_count }}</b></span>
+            <span>专注 <b class="text-ink-dark">{{ stats.focus_count }}</b></span>
+            <span>库容 <b class="text-ink-dark">{{ stats.db_size_kb }} KB</b></span>
+        </div>
+    </div>
+
+    {# ── 典籍列表 ── #}
+    <div>
+        <h2 class="font-serif text-sm font-bold text-ink-dark mb-4">已入库典籍</h2>
+        {% if sources %}
+        <div class="space-y-2">
+            {% for s in sources %}
+            <div class="flex items-center justify-between p-3 border border-ink-pale/15 hover:border-ink-pale/40 transition-colors group">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="font-serif text-xs text-paper bg-ink-dark px-1.5 py-0.5">{{ s.subject }}</span>
+                        <span class="font-sans text-sm text-ink-dark truncate">{{ s.title }}</span>
+                    </div>
+                    <div class="font-sans text-xs text-ink-light flex gap-4">
+                        <span>{{ s.page_count }} 页</span>
+                        <span>卡片 {{ s.card_count }}</span>
+                        <span>复习 {{ s.review_count }}</span>
+                        <span>错题 {{ s.error_count }}</span>
+                        <span>标注 {{ s.annotation_count }}</span>
+                        <span>{{ s.imported_at[:10] }}</span>
+                    </div>
+                </div>
+                <button hx-delete="/htmx/admin/source/{{ s.id }}"
+                        hx-target="#admin-area" hx-swap="innerHTML"
+                        hx-confirm="确认删除「{{ s.title }}」？\n将同时清除其所有卡片、复习记录、错题、标注。此操作不可逆！"
+                        class="font-sans text-xs text-ink-light hover:text-seal transition-colors
+                               opacity-0 group-hover:opacity-100 ml-4 px-2 py-1 border border-transparent
+                               hover:border-seal/30">
+                    删除
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="font-sans text-sm text-ink-light italic">暂无典籍</p>
+        {% endif %}
+    </div>
+
+    {# ── 危险区 ── #}
+    <div class="border border-seal/20 p-4 space-y-3">
+        <h2 class="font-serif text-sm font-bold text-seal">危险操作</h2>
+        <div class="flex items-center gap-4">
+            <button hx-post="/htmx/admin/clear-all"
+                    hx-target="#admin-area" hx-swap="innerHTML"
+                    hx-confirm="确认清空所有数据？\n典籍、卡片、复习记录、错题、标注、专注记录将全部删除。\n此操作不可逆！"
+                    class="font-sans text-xs text-seal border border-seal/30 bg-seal/5 px-3 py-1.5
+                           hover:bg-seal hover:text-paper transition-colors">
+                清空所有数据
+            </button>
+            <button hx-post="/htmx/admin/logout"
+                    hx-target="#admin-area" hx-swap="innerHTML"
+                    class="font-sans text-xs text-ink-light border border-ink-pale/30 px-3 py-1.5
+                           hover:border-ink-base hover:text-ink-dark transition-colors">
+                退出管理
+            </button>
+        </div>
+    </div>
+
+</div>

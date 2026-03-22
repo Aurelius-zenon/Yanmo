@@ -724,6 +724,98 @@ def get_focus_stats(space_id: str = DEFAULT_SPACE) -> dict:
         }
 
 
+# ── Admin ────────────────────────────────────────────────────────────────────
+
+def get_db_stats() -> dict:
+    """Summary counts for the admin dashboard."""
+    with read_conn() as conn:
+        row = conn.execute("""
+            SELECT
+                (SELECT COUNT(*) FROM sources) AS source_count,
+                (SELECT COUNT(*) FROM cards) AS card_count,
+                (SELECT COUNT(*) FROM reviews) AS review_count,
+                (SELECT COUNT(*) FROM error_logs) AS error_count,
+                (SELECT COUNT(*) FROM annotations) AS annotation_count,
+                (SELECT COUNT(*) FROM focus_sessions) AS focus_count
+        """).fetchone()
+        stats = dict(row)
+    size = DB_PATH.stat().st_size if DB_PATH.exists() else 0
+    stats["db_size_kb"] = round(size / 1024, 1)
+    return stats
+
+
+def get_admin_source_stats() -> list[dict]:
+    """All sources with aggregated child counts."""
+    with read_conn() as conn:
+        rows = conn.execute("""
+            SELECT s.id, s.path, s.title, s.subject, s.page_count, s.imported_at,
+                   COUNT(DISTINCT c.id) AS card_count,
+                   COUNT(DISTINCT r.id) AS review_count,
+                   COUNT(DISTINCT e.id) AS error_count,
+                   COUNT(DISTINCT a.id) AS annotation_count
+            FROM sources s
+            LEFT JOIN cards c ON c.source_id = s.id
+            LEFT JOIN reviews r ON r.card_id = c.id
+            LEFT JOIN error_logs e ON e.card_id = c.id
+            LEFT JOIN annotations a ON a.source_id = s.id
+            GROUP BY s.id
+            ORDER BY s.imported_at DESC
+        """).fetchall()
+        return [dict(r) for r in rows]
+
+
+def delete_source_cascade(source_id: int) -> None:
+    """Delete a source and all its children (cards, reviews, errors, annotations, FTS)."""
+    with transaction() as conn:
+        card_ids = [r["id"] for r in conn.execute(
+            "SELECT id FROM cards WHERE source_id=?", (source_id,)
+        ).fetchall()]
+
+        if card_ids:
+            placeholders = ",".join("?" * len(card_ids))
+            conn.execute(f"DELETE FROM reviews WHERE card_id IN ({placeholders})", card_ids)
+            conn.execute(f"DELETE FROM error_logs WHERE card_id IN ({placeholders})", card_ids)
+            for cid in card_ids:
+                conn.execute("DELETE FROM cards_fts WHERE rowid=?", (cid,))
+
+        conn.execute("DELETE FROM annotations WHERE source_id=?", (source_id,))
+        conn.execute("DELETE FROM cards WHERE source_id=?", (source_id,))
+
+        # Delete the physical file
+        row = conn.execute("SELECT path FROM sources WHERE id=?", (source_id,)).fetchone()
+        if row and row["path"] != "__manual__":
+            fp = DATA_DIR / row["path"]
+            if fp.exists():
+                fp.unlink(missing_ok=True)
+
+        conn.execute("DELETE FROM sources WHERE id=?", (source_id,))
+
+
+def clear_all_data() -> None:
+    """Wipe all user data. Preserves settings and spaces."""
+    with transaction() as conn:
+        conn.executescript("""
+            DELETE FROM reviews;
+            DELETE FROM error_logs;
+            DELETE FROM annotations;
+            DELETE FROM cards;
+            DELETE FROM weak_chapters;
+            DELETE FROM focus_sessions;
+            DELETE FROM sources;
+        """)
+        conn.execute("DROP TABLE IF EXISTS cards_fts")
+        conn.execute("""CREATE VIRTUAL TABLE cards_fts USING fts5(
+            front, back, chapter
+        )""")
+
+    # Clean uploaded files
+    uploads = DATA_DIR / "uploads"
+    if uploads.exists():
+        for f in uploads.iterdir():
+            if f.is_file():
+                f.unlink(missing_ok=True)
+
+
 def get_daily_timeline(date_str: str | None = None,
                        space_id: str = DEFAULT_SPACE) -> list[dict]:
     """Events for a single day: reviews + focus sessions, sorted by time."""
