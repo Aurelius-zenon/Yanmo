@@ -200,10 +200,10 @@ header, #library-drawer, #flow-starter {
     inset: 0;
     pointer-events: none;
     z-index: 2;
-    opacity: 0.035;
+    opacity: 0.025;
     mix-blend-mode: multiply;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 256px 256px;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 512px 512px;
 }
 
 /* 墨气流动 SVG 背景 (赫子蠕动感) */
@@ -267,6 +267,12 @@ header, #library-drawer, #flow-starter {
 }
 :root[data-time="night"] .ink-trail-canvas {
     opacity: 0.3;
+}
+
+/* drill 暗色背景：噪点用 screen 混合，深色背景下几乎不可见 */
+.drill-body .noise-overlay {
+    mix-blend-mode: screen;
+    opacity: 0.012;
 }
 
 /* Glitch 闪烁 (关键交互节点触发，0.15s) */
