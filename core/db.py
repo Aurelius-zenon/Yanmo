@@ -739,8 +739,12 @@ def get_db_stats() -> dict:
                 (SELECT COUNT(*) FROM focus_sessions) AS focus_count
         """).fetchone()
         stats = dict(row)
+    import shutil
     size = DB_PATH.stat().st_size if DB_PATH.exists() else 0
     stats["db_size_kb"] = round(size / 1024, 1)
+    disk = shutil.disk_usage(DB_PATH.parent if DB_PATH.exists() else ".")
+    stats["disk_free_gb"] = round(disk.free / (1024 ** 3), 1)
+    stats["disk_total_gb"] = round(disk.total / (1024 ** 3), 1)
     return stats
 
 
@@ -802,11 +806,9 @@ def clear_all_data() -> None:
             DELETE FROM weak_chapters;
             DELETE FROM focus_sessions;
             DELETE FROM sources;
+            DROP TABLE IF EXISTS cards_fts;
+            CREATE VIRTUAL TABLE cards_fts USING fts5(front, back, chapter);
         """)
-        conn.execute("DROP TABLE IF EXISTS cards_fts")
-        conn.execute("""CREATE VIRTUAL TABLE cards_fts USING fts5(
-            front, back, chapter
-        )""")
 
     # Clean uploaded files
     uploads = DATA_DIR / "uploads"
@@ -814,6 +816,43 @@ def clear_all_data() -> None:
         for f in uploads.iterdir():
             if f.is_file():
                 f.unlink(missing_ok=True)
+
+
+_BROWSABLE_TABLES = {
+    "sources": "典籍",
+    "cards": "卡片",
+    "reviews": "复习",
+    "error_logs": "错题",
+    "annotations": "标注",
+    "focus_sessions": "专注",
+    "weak_chapters": "薄弱章节",
+}
+
+
+def browse_table(table: str, page: int = 1, page_size: int = 50) -> dict:
+    """Return paginated rows from a browsable table."""
+    if table not in _BROWSABLE_TABLES:
+        return {"columns": [], "rows": [], "total": 0, "page": page, "page_size": page_size}
+    offset = (page - 1) * page_size
+    with read_conn() as conn:
+        total = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        rows = conn.execute(
+            f"SELECT * FROM {table} LIMIT ? OFFSET ?", (page_size, offset)
+        ).fetchall()
+        columns = [d[0] for d in conn.execute(f"SELECT * FROM {table} LIMIT 0").description or []]
+        if rows:
+            columns = list(rows[0].keys())
+    return {
+        "columns": columns,
+        "rows": [dict(r) for r in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "pages": max(1, (total + page_size - 1) // page_size),
+        "table": table,
+        "table_label": _BROWSABLE_TABLES[table],
+        "browsable_tables": _BROWSABLE_TABLES,
+    }
 
 
 def get_daily_timeline(date_str: str | None = None,

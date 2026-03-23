@@ -1,55 +1,79 @@
 {# 管理面板主体 — 由 /htmx/admin/* 端点刷新 #}
 <div class="space-y-8">
 
-    {# ── 统计概览 ── #}
-    <div class="flex items-center justify-between border-b border-ink-pale/20 pb-4">
-        <h1 class="font-serif text-xl font-bold text-ink-dark tracking-widest">掌 卷</h1>
-        <div class="flex items-center gap-6 font-sans text-xs text-ink-light">
-            <span>典籍 <b class="text-ink-dark">{{ stats.source_count }}</b></span>
-            <span>卡片 <b class="text-ink-dark">{{ stats.card_count }}</b></span>
-            <span>复习 <b class="text-ink-dark">{{ stats.review_count }}</b></span>
-            <span>错题 <b class="text-ink-dark">{{ stats.error_count }}</b></span>
-            <span>标注 <b class="text-ink-dark">{{ stats.annotation_count }}</b></span>
-            <span>专注 <b class="text-ink-dark">{{ stats.focus_count }}</b></span>
-            <span>库容 <b class="text-ink-dark">{{ stats.db_size_kb }} KB</b></span>
+    {# ── 统计卡片网格 ── #}
+    <div>
+        <h1 class="font-serif text-lg font-bold text-ink-dark tracking-widest mb-5">掌 卷</h1>
+        <div class="grid grid-cols-4 gap-4">
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">典 籍</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.source_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">卡 片</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.card_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">复 习</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.review_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">错 题</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.error_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">标 注</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.annotation_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">专 注</p>
+                <p class="font-serif text-3xl font-bold text-ink-dark">{{ stats.focus_count }}</p>
+            </div>
+            <div class="border border-paper-border bg-paper-light p-4 col-span-2">
+                <p class="font-sans text-[10px] text-ink-light tracking-widest mb-2">磁盘占用</p>
+                <p class="font-serif text-xl font-bold text-ink-dark">
+                    {{ stats.db_size_kb }} <span class="text-sm font-normal text-ink-light">KB 已用</span>
+                </p>
+                <p class="font-sans text-xs text-ink-pale mt-1">磁盘剩余 {{ stats.disk_free_gb }} GB / 共 {{ stats.disk_total_gb }} GB</p>
+                {# 用量进度条 #}
+                {% set pct = [(stats.db_size_kb / 1024 / stats.disk_total_gb * 100), 100] | min %}
+                <div class="mt-2 h-1 bg-paper-border w-full">
+                    <div class="h-1 bg-ink-base transition-all" style="width: {{ '%.2f' % pct }}%"></div>
+                </div>
+            </div>
         </div>
     </div>
 
-    {# ── 典籍列表 ── #}
+    {# ── 表格浏览器（水平 Tab）── #}
     <div>
-        <h2 class="font-serif text-sm font-bold text-ink-dark mb-4">已入库典籍</h2>
-        {% if sources %}
-        <div class="space-y-2">
-            {% for s in sources %}
-            <div class="flex items-center justify-between p-3 border border-ink-pale/15 hover:border-ink-pale/40 transition-colors group">
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="font-serif text-xs text-paper bg-ink-dark px-1.5 py-0.5">{{ s.subject }}</span>
-                        <span class="font-sans text-sm text-ink-dark truncate">{{ s.title }}</span>
-                    </div>
-                    <div class="font-sans text-xs text-ink-light flex gap-4">
-                        <span>{{ s.page_count }} 页</span>
-                        <span>卡片 {{ s.card_count }}</span>
-                        <span>复习 {{ s.review_count }}</span>
-                        <span>错题 {{ s.error_count }}</span>
-                        <span>标注 {{ s.annotation_count }}</span>
-                        <span>{{ s.imported_at[:10] }}</span>
-                    </div>
-                </div>
-                <button hx-delete="/htmx/admin/source/{{ s.id }}"
-                        hx-target="#admin-area" hx-swap="innerHTML"
-                        hx-confirm="确认删除「{{ s.title }}」？\n将同时清除其所有卡片、复习记录、错题、标注。此操作不可逆！"
-                        class="font-sans text-xs text-ink-light hover:text-seal transition-colors
-                               opacity-0 group-hover:opacity-100 ml-4 px-2 py-1 border border-transparent
-                               hover:border-seal/30">
-                    删除
-                </button>
-            </div>
+        <h2 class="font-serif text-sm font-bold text-ink-dark mb-3 tracking-widest">数据浏览</h2>
+        {# Tab 栏 #}
+        <div class="flex border-b border-paper-border gap-0" id="table-tabs">
+            {% set tables = [
+                ('sources',       '典籍'),
+                ('cards',         '卡片'),
+                ('reviews',       '复习'),
+                ('error_logs',    '错题'),
+                ('annotations',   '标注'),
+                ('focus_sessions','专注'),
+                ('weak_chapters', '薄弱章节'),
+            ] %}
+            {% for tbl, label in tables %}
+            <button
+                onclick="switchTab('{{ tbl }}', this)"
+                class="table-tab font-sans text-xs px-4 py-2 border-b-2 transition-colors
+                       {% if loop.first %}border-ink-dark text-ink-dark{% else %}border-transparent text-ink-light hover:text-ink-dark{% endif %}"
+            >{{ label }}</button>
             {% endfor %}
         </div>
-        {% else %}
-        <p class="font-sans text-sm text-ink-light italic">暂无典籍</p>
-        {% endif %}
+        {# 内容区 — HTMX 换入 admin_table.html #}
+        <div class="pt-4" id="table-content"
+             hx-get="/htmx/admin/table/sources"
+             hx-trigger="load"
+             hx-target="#table-content"
+             hx-swap="innerHTML">
+            <p class="font-sans text-xs text-ink-pale py-6 text-center">加载中...</p>
+        </div>
     </div>
 
     {# ── 危险区 ── #}
@@ -73,3 +97,21 @@
     </div>
 
 </div>
+
+<script>
+function switchTab(table, btn) {
+    // 更新 Tab 高亮
+    document.querySelectorAll('.table-tab').forEach(b => {
+        b.classList.remove('border-ink-dark', 'text-ink-dark');
+        b.classList.add('border-transparent', 'text-ink-light');
+    });
+    btn.classList.remove('border-transparent', 'text-ink-light');
+    btn.classList.add('border-ink-dark', 'text-ink-dark');
+
+    // HTMX 加载对应表
+    htmx.ajax('GET', '/htmx/admin/table/' + table, {
+        target: '#table-content',
+        swap: 'innerHTML',
+    });
+}
+</script>

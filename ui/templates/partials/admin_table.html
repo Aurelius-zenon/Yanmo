@@ -1,0 +1,54 @@
+{# 单表数据浏览 — hx-get="/htmx/admin/table/{table}?page=N" 刷新此区域 #}
+<div id="table-view">
+    {% if not rows %}
+    <p class="font-sans text-sm text-ink-light italic py-8 text-center">暂无数据</p>
+    {% else %}
+    <div class="overflow-x-auto">
+        <table class="w-full font-sans text-xs border-collapse">
+            <thead>
+                <tr class="border-b border-ink-pale/30">
+                    {% for col in columns %}
+                    <th class="text-left px-3 py-2 text-ink-light font-normal tracking-widest whitespace-nowrap">{{ col }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr class="border-b border-paper-border/50 hover:bg-paper-dark/30 transition-colors">
+                    {% for col in columns %}
+                    <td class="px-3 py-2 text-ink-base max-w-[240px] truncate" title="{{ row[col] }}">
+                        {{ row[col] if row[col] is not none else '—' }}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# 分页 #}
+    {% if pages > 1 %}
+    <div class="flex items-center justify-between pt-4 border-t border-paper-border/50 mt-2">
+        <span class="font-sans text-xs text-ink-light">共 {{ total }} 行 · 第 {{ page }}/{{ pages }} 页</span>
+        <div class="flex gap-2">
+            {% if page > 1 %}
+            <button hx-get="/htmx/admin/table/{{ table }}?page={{ page - 1 }}"
+                    hx-target="#table-view" hx-swap="outerHTML"
+                    class="font-sans text-xs border border-ink-pale/30 px-3 py-1 hover:border-ink-base text-ink-light hover:text-ink-dark transition-colors">
+                ← 上页
+            </button>
+            {% endif %}
+            {% if page < pages %}
+            <button hx-get="/htmx/admin/table/{{ table }}?page={{ page + 1 }}"
+                    hx-target="#table-view" hx-swap="outerHTML"
+                    class="font-sans text-xs border border-ink-pale/30 px-3 py-1 hover:border-ink-base text-ink-light hover:text-ink-dark transition-colors">
+                下页 →
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <p class="font-sans text-xs text-ink-pale pt-3 border-t border-paper-border/50 mt-2">共 {{ total }} 行</p>
+    {% endif %}
+    {% endif %}
+</div>

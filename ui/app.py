@@ -681,3 +681,14 @@ def htmx_admin_clear_all(request: Request,
     return templates.TemplateResponse("partials/admin_dashboard.html", {
         "request": request, "stats": stats, "sources": sources,
     })
+
+
+@app.get("/htmx/admin/table/{table}", response_class=HTMLResponse)
+def htmx_admin_table(request: Request, table: str, page: int = 1,
+                     authenticated: bool = Depends(_verify_admin)):
+    if not authenticated:
+        return HTMLResponse("未授权", status_code=403)
+    data = db.browse_table(table, page=page)
+    return templates.TemplateResponse("partials/admin_table.html", {
+        "request": request, **data,
+    })
