@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', () => {
+function initFlowStarter() {
     const enterBtn = document.getElementById('enter-flow');
     const starterScreen = document.getElementById('flow-starter');
     const mainDashboard = document.getElementById('main-dashboard');
@@ -10,10 +10,8 @@ document.addEventListener('DOMContentLoaded', () => {
             mainDashboard.classList.remove('opacity-0', 'scale-95');
             mainDashboard.classList.add('opacity-100', 'scale-100');
             mainDashboard.style.transition = 'none';
-            // 注意：保留 pointer-events-none，子元素各自有 pointer-events-auto
         } else {
-            // 首次进入：显示心流起子，body 需要立即可见（起子屏是 fixed 覆盖层）
-            // 覆盖 page-transition 的 opacity:0，让起子屏先展示
+            // 首次进入：显示心流起子
             document.body.style.opacity = '1';
 
             enterBtn.addEventListener('click', () => {
@@ -33,6 +31,12 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initFlowStarter();
+    // hx-boost 返回首页时 DOMContentLoaded 不重发，需监听 afterSwap
+    document.body.addEventListener('htmx:afterSwap', initFlowStarter);
 
     // 搜索框快捷键绑定 (Cmd+K / Ctrl+K)
     document.addEventListener('keydown', (e) => {

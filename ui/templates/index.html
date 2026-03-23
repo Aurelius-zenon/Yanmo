@@ -417,7 +417,8 @@
         <div class="zen-card w-full max-w-2xl bg-paper relative shadow-2xl transform scale-95 transition-all text-ink-base flex flex-col max-h-[70vh]">
             <div class="px-6 py-4 border-b border-ink-pale/50 flex items-center gap-3">
                 <svg class="w-5 h-5 text-ink-light" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                <input type="text" id="global-search-input" placeholder="输入关键字寻章... (支持拼音与全文检索)" class="w-full bg-transparent font-sans text-lg text-ink-dark focus:outline-none placeholder-ink-pale">
+                <input type="text" id="global-search-input" placeholder="输入关键字寻章... (支持拼音与全文检索)" class="w-full bg-transparent font-sans text-lg text-ink-dark focus:outline-none placeholder-ink-pale"
+                    hx-post="/htmx/search" hx-trigger="input changed delay:300ms" hx-target="#global-search-results" hx-swap="innerHTML" name="q">
                 <button onclick="toggleGlobalSearch()" class="text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-1 rounded border border-paper-border hover:text-ink-dark">ESC</button>
             </div>
             <div id="global-search-results" class="flex-1 overflow-y-auto custom-scrollbar p-0 bg-paper-light">
@@ -714,12 +715,12 @@
         // =========================================================================
         (function initFloatingTitles() {
             // 从后端数据驱动，不再写死
-            const fileTitles = [
-                {% for src in sources %}'{{ src.title }}'{% if not loop.last %}, {% endif %}{% endfor %}
+            const fileSources = [
+                {% for src in sources %}{ title: '{{ src.title | replace("'", "\\'") }}', id: {{ src.id }} }{% if not loop.last %}, {% endif %}{% endfor %}
             ];
 
             const noteTitles = [
-                {% for item in due_items %}'{{ item.front }}'{% if not loop.last %}, {% endif %}{% endfor %}
+                {% for item in due_items %}'{{ item.front | replace("'", "\\'") }}'{% if not loop.last %}, {% endif %}{% endfor %}
             ];
 
             const deepContainer = document.getElementById('floating-titles-deep');
@@ -733,15 +734,15 @@
             const uniformDuration = 25;
 
             // 大号字 → 深层容器（远山之后）
-            fileTitles.forEach((title, i) => {
+            fileSources.forEach((src, i) => {
                 const el = document.createElement('div');
                 el.className = 'floating-title title-large';
-                el.textContent = title;
-                el.onclick = () => window.location.href = '/reader';
+                el.textContent = src.title;
+                el.onclick = () => window.location.href = '/reader/' + src.id;
                 const track = allTracks.pop() || (10 + Math.random() * 80);
                 el.style.left = track + '%';
                 el.style.animationDuration = uniformDuration + 's';
-                el.style.animationDelay = (i * (uniformDuration / fileTitles.length)) + 's';
+                el.style.animationDelay = (i * (uniformDuration / fileSources.length)) + 's';
                 deepContainer.appendChild(el);
             });
 
