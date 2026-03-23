@@ -98,6 +98,7 @@ def import_page(request: Request):
         "request": request,
         "card_templates": CARD_TEMPLATES,
         "profiles": list_profiles(),
+        "sources": db.list_sources(),
     })
 
 
@@ -637,15 +638,12 @@ def admin_page(request: Request, authenticated: bool = Depends(_verify_admin)):
 def htmx_admin_login(request: Request, password: str = Form(...)):
     if not ADMIN_KEY or not secrets.compare_digest(password, ADMIN_KEY):
         return HTMLResponse('<p class="msg-error">钥匙不对</p>')
-    stats = db.get_db_stats()
-    sources = db.get_admin_source_stats()
-    resp = templates.TemplateResponse("partials/admin_dashboard.html", {
-        "request": request, "stats": stats, "sources": sources,
-    })
+    resp = HTMLResponse("", status_code=200)
     resp.set_cookie(
         "yanmo_admin", _make_token(ADMIN_KEY),
         httponly=True, samesite="strict", max_age=86400,
     )
+    resp.headers["HX-Redirect"] = "/admin"
     return resp
 
 
