@@ -149,22 +149,23 @@
             <!-- 最近纳书记录 -->
             <div class="mt-8">
                 <h3 class="font-serif text-sm font-bold text-ink-dark mb-4 border-b border-paper-border pb-2">藏阁记录</h3>
+                {% if sources %}
                 <ul class="space-y-3">
-                    <li class="flex justify-between items-center group cursor-pointer hover:bg-paper-dark p-2 -mx-2 transition-colors">
-                        <div class="flex items-center gap-3">
-                            <span class="font-serif text-xs text-paper bg-ink-dark px-2 py-0.5">高数</span>
-                            <span class="font-sans text-sm text-ink-dark group-hover:text-seal transition-colors">张宇高等数学18讲 (2024版).pdf</span>
-                        </div>
-                        <span class="font-sans text-xs text-ink-light">已完全解析入库</span>
+                    {% for src in sources %}
+                    <li>
+                        <a href="/reader/{{ src.id }}" class="flex justify-between items-center group cursor-pointer hover:bg-paper-dark p-2 -mx-2 transition-colors">
+                            <div class="flex items-center gap-3">
+                                <span class="font-serif text-xs text-paper bg-ink-dark px-2 py-0.5">{{ src.subject }}</span>
+                                <span class="font-sans text-sm text-ink-dark group-hover:text-seal transition-colors">{{ src.title }}</span>
+                            </div>
+                            <span class="font-sans text-xs text-ink-light">{{ src.page_count }}页 · 已入库</span>
+                        </a>
                     </li>
-                    <li class="flex justify-between items-center group cursor-pointer hover:bg-paper-dark p-2 -mx-2 transition-colors">
-                        <div class="flex items-center gap-3">
-                            <span class="font-serif text-xs text-paper bg-ink-dark px-2 py-0.5">政治</span>
-                            <span class="font-sans text-sm text-ink-dark group-hover:text-seal transition-colors">肖秀荣知识点精讲精练.pdf</span>
-                        </div>
-                        <span class="font-sans text-xs text-ink-light">解析包含 304 项标记</span>
-                    </li>
+                    {% endfor %}
                 </ul>
+                {% else %}
+                <p class="font-sans text-sm text-ink-light italic py-4 text-center">尚无典籍入库。请上传 PDF 或 Markdown 文档。</p>
+                {% endif %}
             </div>
         </div>
     </main>
