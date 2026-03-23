@@ -1,25 +1,10 @@
 {% from "_macros.html" import page_base %}
-{% call page_base(title="阅文 - 研墨文献库", active_nav="", zen_mode=true) %}
+{% call page_base(title=(source.title ~ " - 研墨文献库"), active_nav="", zen_mode=true) %}
     <style>
         .collapsed-left { margin-left: -18rem; opacity: 0; pointer-events: none; }
         .collapsed-right { margin-right: -24rem; opacity: 0; pointer-events: none; }
         .sidebar-transition { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
 
-        /* 绘制高亮框的动效 */
-        .drawn-box { transition: background-color 0.3s, border 0.3s; }
-        .box-highlight { background-color: rgba(140, 34, 32, 0.15); border-bottom: 2px dashed rgba(140, 34, 32, 0.8); mix-blend-mode: multiply; }
-        .box-mask { background-color: #2A2A2A; border: 1px solid #111; opacity: 0.95; cursor: pointer; }
-        .box-mask:hover { opacity: 0.7; }
-
-        /* 框选删除按钮：右上角，hover 时显示 */
-        .box-delete-btn {
-            position: absolute; top: -8px; right: -8px; width: 18px; height: 18px;
-            background: var(--color-seal); color: var(--color-paper); border: none; border-radius: 50%;
-            font-size: 11px; line-height: 18px; text-align: center; cursor: pointer;
-            opacity: 0; transition: opacity 0.2s; z-index: 10; pointer-events: auto;
-        }
-        .drawn-box.finalized:hover .box-delete-btn { opacity: 1; }
-        .box-delete-btn:hover { background: #a33; transform: scale(1.15); }
     </style>
     <!-- 次级页面背景山势 (轻量化、淡入) -->
     <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
@@ -145,8 +130,8 @@
             <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm mb-6">
                 ← 悬卷 (归案)
             </a>
-            <h2 class="font-serif text-lg font-bold text-ink-dark truncate">张宇高等数学18讲</h2>
-            <p class="text-xs text-ink-light mt-1 font-sans">当前进度: 第七讲</p>
+            <h2 class="font-serif text-lg font-bold text-ink-dark truncate">{{ source.title }}</h2>
+            <p class="text-xs text-ink-light mt-1 font-sans">当前进度: 第 {{ page }} / {{ source.page_count }} 页</p>
         </div>
 
         <!-- 全文检索 -->
@@ -171,12 +156,18 @@
                 <span class="text-[9px] text-ink-pale font-sans font-normal border border-ink-pale/30 px-1 rounded-sm">PyMuPDF 解析</span>
             </div>
             <ul id="toc-list" class="space-y-0 font-sans text-sm py-2 pb-10">
-                <li><a href="#" class="block px-6 py-2.5 text-ink-light hover:bg-seal/5 transition-colors">第一讲 极限与连续</a></li>
-                <li><a href="#" class="block px-6 py-2.5 text-ink-light hover:bg-seal/5 transition-colors">第二讲 一元函数微分学</a></li>
-                <li><a href="#" class="block px-6 py-3 bg-paper-light text-ink-dark font-bold border-l-2 border-seal shadow-sm">第七讲 导数与微分</a></li>
-                <li><a href="#" class="block px-6 py-2 text-ink-light hover:bg-seal/5 transition-colors pl-10 text-xs">[费曼探讨] 7.1 导数的物理意义</a></li>
-                <li><a href="#" class="block px-6 py-2 text-seal hover:bg-seal/5 transition-colors pl-10 text-xs font-medium cursor-pointer">[费曼探讨] 7.2 洛必达法则的盲区 (当前)</a></li>
-                <li><a href="#" class="block px-6 py-2.5 text-ink-light hover:bg-seal/5 transition-colors mt-2">第八讲 一元函数积分学</a></li>
+                {% if toc %}
+                    {% for item in toc %}
+                        <li>
+                            <a href="/reader/{{ source.id }}?page={{ item.page }}"
+                               class="block px-6 {{ 'py-3 bg-paper-light text-ink-dark font-bold border-l-2 border-seal shadow-sm' if item.page == page else 'py-2.5 text-ink-light hover:bg-seal/5 transition-colors' }} {{ 'pl-10 text-xs' if item.level > 1 else '' }}">
+                                {{ item.title }}{% if item.page == page %} (当前){% endif %}
+                            </a>
+                        </li>
+                    {% endfor %}
+                {% else %}
+                    <li class="px-6 py-4 text-xs text-ink-pale tracking-widest">暂无目录</li>
+                {% endif %}
             </ul>
         </div>
 
@@ -190,60 +181,47 @@
 
     <!-- =================中间：吞噬区 (拉框交互层)================= -->
     <main class="flex-1 flex flex-col relative z-0 overflow-hidden bg-ink-dark/5">
-        <div class="h-12 border-b border-paper-border flex justify-center items-center gap-6 text-sm text-ink-light font-sans bg-paper shadow-sm z-10 shrink-0">
-            <button class="hover:text-ink-dark transition-colors">上一页</button>
-            <span class="font-serif tracking-widest">- 142 / 365 -</span>
-            <button class="hover:text-ink-dark transition-colors">下一页</button>
+        <div class="h-12 border-b border-paper-border flex justify-center items-center gap-6 text-sm text-ink-light font-sans bg-paper shadow-sm z-10 shrink-0 relative">
+            {% if page > 1 %}
+                <a href="/reader/{{ source.id }}?page={{ page - 1 }}" class="hover:text-ink-dark transition-colors">上一页</a>
+            {% else %}
+                <span class="opacity-40 cursor-default">上一页</span>
+            {% endif %}
+            <label for="page-jump" class="font-serif tracking-widest flex items-center gap-2 text-ink-dark">
+                <span>-</span>
+                <input id="page-jump" type="number" min="1" max="{{ source.page_count }}" value="{{ page }}" class="w-16 bg-transparent border-b border-paper-border text-center focus:outline-none focus:border-ink-dark" />
+                <span>/ {{ source.page_count }}</span>
+                <span>-</span>
+            </label>
+            {% if page < source.page_count %}
+                <a href="/reader/{{ source.id }}?page={{ page + 1 }}" class="hover:text-ink-dark transition-colors">下一页</a>
+            {% else %}
+                <span class="opacity-40 cursor-default">下一页</span>
+            {% endif %}
             <div class="absolute right-6 flex items-center gap-4 text-xs font-serif opacity-70">
-                <span class="text-ink-light">Ctrl+Z 撤回</span>
-                <span class="text-jade">拉框选文 ↑</span>
+                <span class="text-ink-light">← / → 翻页</span>
+                <span class="text-jade">拉框批注 ↑</span>
             </div>
         </div>
 
         <div class="flex-1 overflow-y-auto flex justify-center p-8 custom-scrollbar relative" id="pdf-scroll-container">
-            <!-- 模拟的 PDF 画布 -->
-            <div id="pdf-canvas" class="w-full max-w-[850px] min-h-[1100px] p-16 flex flex-col relative shadow-xl bg-paper border border-paper-dark cursor-crosshair select-none">
-
-                <!-- 预设的旧标记示例 -->
-                <div class="absolute top-[285px] left-[15%] w-[70%] h-[30px] box-highlight drawn-box" title="此为旧朱批"></div>
-                <div class="absolute right-[15px] top-[280px] w-8 h-8 bg-seal text-paper text-[10px] flex items-center justify-center font-serif transform -rotate-12 shadow-sm cursor-pointer border border-seal/30 hover:scale-110 transition-transform hover:z-50" title="溯源旧批注">溯</div>
-
-                <!-- 文本内容 (不可选中，模拟图片底图) -->
-                <div class="pointer-events-none">
-                    <h3 class="font-serif text-2xl font-bold text-ink-dark mb-10 text-center border-b border-ink-pale pb-6">7.2 洛必达法则的盲区与替代</h3>
-                    <p class="font-serif text-ink-base leading-[2.5] text-justify indent-8 mb-8 text-lg">
-                        在求解极限问题时，许多同学一看到 $\frac{0}{0}$ 或 $\frac{\infty}{\infty}$ 型不定式，便条件反射般地使用洛必达法则。然而命题人深谙此[费曼探讨]，常在关键节点设置致命陷阱。例如，当求导后导函数出现极点剧烈振荡（如公式中含有 $\sin(1/x)$ 因子）时，洛必达法则的极限根本不存在，此时法则会彻底失效。
-                    </p>
-                    <p class="font-serif text-ink-base leading-[2.5] text-justify indent-8 mb-8 text-lg">
-                        遇到此类绝境，我们必须立刻回归更为底层且厚实的数学工具：**泰勒公式（Taylor's Formula）**结合**等价无穷小代换**。切记，泰勒展开是我们探究函数局部多项式性态的一台"高倍显微镜"，它能无视振荡，精准揭示出分子分母在取极限逼近过程中的真实阶数，从而暴力破局。
-                    </p>
-                    <div class="mt-12 p-8 border border-paper-border bg-paper-light">
-                        <p class="font-sans text-sm text-ink-light text-center cursor-crosshair">【例题 7.2.1】 求 $\lim_{x \to 0} \frac{x^2 \sin(1/x)}{\sin x}$</p>
-                    </div>
-                </div>
-
-                <!-- 画框的交互蒙层 -->
-                <div id="draw-layer" class="absolute inset-0 z-20"></div>
-
+            <div id="page-container"
+                 data-source-id="{{ source.id }}"
+                 data-page="{{ page }}"
+                 data-page-count="{{ source.page_count }}"
+                 class="relative w-full max-w-[850px] min-h-[1100px] shadow-xl bg-paper border border-paper-dark select-none">
+                <img id="page-img"
+                     src="/reader/{{ source.id }}/page/{{ page }}.png"
+                     alt="{{ source.title }} 第 {{ page }} 页"
+                     class="block w-full h-auto" />
+                <svg id="annotation-svg" viewBox="0 0 1 1" preserveAspectRatio="none" class="absolute inset-0">
+                    {% include "partials/annotation_overlay.html" %}
+                </svg>
+                <div id="select-box" class="absolute hidden border-2 border-dashed bg-seal/10 pointer-events-none"></div>
             </div>
         </div>
 
         </main>
-
-    <!-- 悬浮裁决菜单 (落笔定性) -->
-        <div id="action-menu" class="absolute hidden z-50 bg-paper-light border border-seal shadow-xl rounded-sm transform scale-95 opacity-0 transition-all duration-200">
-            <div class="flex flex-col p-1">
-                <button onclick="applyAction('highlight')" class="flex items-center gap-2 px-3 py-2 text-xs font-serif text-ink-dark hover:bg-seal/10 hover:text-seal transition-colors border-b border-paper-border/50">
-                    <span class="w-2 h-2 rounded-full bg-seal/50"></span> 朱批 (重点高亮)
-                </button>
-                <button onclick="applyAction('mask')" class="flex items-center gap-2 px-3 py-2 text-xs font-serif text-ink-dark hover:bg-seal/10 hover:text-seal transition-colors border-b border-paper-border/50">
-                    <span class="w-2 h-2 bg-ink-dark border border-ink-light"></span> 糊名 (遮挡默写)
-                </button>
-                <button onclick="createBookmark()" class="flex items-center gap-2 px-3 py-2 text-xs font-serif text-jade hover:bg-jade-light transition-colors">
-                    <span class="font-bold">⚑</span> 立签 (增补左侧导纲)
-                </button>
-            </div>
-        </div>
 
     <!-- =================右侧：炼化区 ([费曼探讨]/记忆工坊)================= -->
     <button id="restore-right" onclick="toggleRight()" class="fixed right-0 top-1/2 transform -translate-y-1/2 w-8 h-16 bg-paper border-y border-l border-paper-border rounded-l-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none translate-x-[100%] transition-all shadow-md">
@@ -270,13 +248,29 @@
 
         <div class="p-6 flex-1 flex flex-col justify-start space-y-6 overflow-y-auto custom-scrollbar">
             <!-- 案文来源区 (The Devoured Knowledge) -->
-            <div class="space-y-2">
-                <label class="font-serif text-xs text-seal font-bold tracking-widest flex items-center gap-2">
-                    <span class="w-1 h-1 bg-seal rounded-full"></span> 案文 (已被吞噬)
-                </label>
-                <div id="extraction-box" class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] italic shadow-inner transition-colors duration-300">
-                    <span class="text-ink-pale text-xs not-italic tracking-widest">在左侧 PDF 画布上拉出辅助框，选中区域将被提取于此...</span>
+            <div class="space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                    <label class="font-serif text-xs text-seal font-bold tracking-widest flex items-center gap-2">
+                        <span class="w-1 h-1 bg-seal rounded-full"></span> 案文 (已被吞噬)
+                    </label>
+                    <button id="tool-highlight" type="button" data-color="#FBBF24" class="shrink-0 border border-seal/40 px-3 py-1 text-[10px] font-serif tracking-[0.2em] text-seal transition-colors hover:bg-seal/10">
+                        朱批
+                    </button>
                 </div>
+                <div id="selected-text-area" class="space-y-3" style="display:none;">
+                    <div id="selected-text-content" class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] shadow-inner whitespace-pre-wrap break-words"></div>
+                    {% include "partials/reader_card_form.html" %}
+                </div>
+                <div id="extraction-box" class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] italic shadow-inner transition-colors duration-300">
+                    <span class="text-ink-pale text-xs not-italic tracking-widest">点击批注高亮后，摘录将显现在此，并可顺手制卡。</span>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-4 border-t border-paper-border/30">
+                <label class="font-serif text-xs text-seal font-bold tracking-widest flex items-center gap-2">
+                    <span class="w-1 h-1 bg-seal rounded-full"></span> 批注索引
+                </label>
+                <ul id="annotation-list" class="space-y-2"></ul>
             </div>
 
             <!-- ODL 结构化解析元素 (Structured Elements from OpenDataLoader) -->
@@ -388,191 +382,9 @@
             icon.style.transform = panel.classList.contains('hidden') ? '' : 'rotate(180deg)';
         }
 
-        // ==========================================
-        // 核心突破：PDF 拉框交互引擎 (Bounding Box)
-        // ==========================================
-        const drawLayer = document.getElementById('draw-layer');
-        const menu = document.getElementById('action-menu');
-        const scrollContainer = document.getElementById('pdf-scroll-container');
+        // reader.js 负责真实 PDF 的拉框、批注与翻页交互。
 
-        let isDrawing = false;
-        let startX, startY;
-        let currentBox = null;
-        const boxHistory = []; // 撤回栈
 
-        // 给框选添加删除按钮
-        function attachDeleteBtn(box) {
-            const btn = document.createElement('span');
-            btn.className = 'box-delete-btn';
-            btn.textContent = '×';
-            btn.onclick = function(e) {
-                e.stopPropagation();
-                removeBox(box);
-            };
-            box.appendChild(btn);
-        }
-
-        // 删除框选
-        function removeBox(box) {
-            const idx = boxHistory.indexOf(box);
-            if (idx > -1) boxHistory.splice(idx, 1);
-            box.style.transition = 'opacity 0.2s, transform 0.2s';
-            box.style.opacity = '0';
-            box.style.transform = 'scale(0.95)';
-            setTimeout(() => box.remove(), 200);
-        }
-
-        // Ctrl+Z 撤回
-        function undoLastBox() {
-            if (boxHistory.length === 0) return;
-            const last = boxHistory.pop();
-            last.style.transition = 'opacity 0.2s';
-            last.style.opacity = '0';
-            setTimeout(() => last.remove(), 200);
-        }
-
-        drawLayer.addEventListener('mousedown', (e) => {
-            // 只响应鼠标左键
-            if(e.button !== 0) return;
-
-            // 如果点在空白蒙层上才触发画框，点在已有框上则不画
-            if(e.target !== drawLayer) return;
-
-            // 清理悬浮菜单与上一个未彻底定性（未点击朱批/糊名）的临时画框
-            hideMenu();
-            if (currentBox && !currentBox.classList.contains('finalized')) {
-                currentBox.remove();
-            }
-
-            isDrawing = true;
-            const rect = drawLayer.getBoundingClientRect();
-            // 精确计算相对画布内部的位置
-            startX = e.clientX - rect.left;
-            startY = e.clientY - rect.top;
-
-            currentBox = document.createElement('div');
-            // 初始化样式：半透明的墨绿色辅助线
-            currentBox.className = 'absolute bg-jade/10 border border-jade/30 drawn-box pointer-events-none';
-            currentBox.style.left = startX + 'px';
-            currentBox.style.top = startY + 'px';
-            drawLayer.appendChild(currentBox);
-        });
-
-        drawLayer.addEventListener('mousemove', (e) => {
-            if (!isDrawing) return;
-            const rect = drawLayer.getBoundingClientRect();
-            let currentX = e.clientX - rect.left;
-            let currentY = e.clientY - rect.top;
-
-            // 越界保护
-            currentX = Math.max(0, Math.min(currentX, rect.width));
-            currentY = Math.max(0, Math.min(currentY, rect.height));
-
-            const width = Math.abs(currentX - startX);
-            const height = Math.abs(currentY - startY);
-            const left = Math.min(startX, currentX);
-            const top = Math.min(startY, currentY);
-
-            currentBox.style.width = width + 'px';
-            currentBox.style.height = height + 'px';
-            currentBox.style.left = left + 'px';
-            currentBox.style.top = top + 'px';
-        });
-
-        window.addEventListener('mouseup', (e) => {
-            if (!isDrawing) return;
-            isDrawing = false;
-
-            const width = parseFloat(currentBox.style.width);
-            const height = parseFloat(currentBox.style.height);
-
-            // 容错处理：当心太小视为点击误触，自动销毁
-            if (width < 10 || height < 10) {
-                currentBox.remove();
-                currentBox = null;
-                return;
-            }
-
-            currentBox.classList.remove('pointer-events-none');
-            // 在拉框的右下角位置呼出定性裁决菜单
-            showMenu(e.clientX, e.clientY);
-        });
-
-        // ==========================================
-        // 叙事菜单与"吞噬(抽取)"动作反馈
-        // ==========================================
-        function showMenu(x, y) {
-            // 先解除隐藏，让浏览器计算出尺寸 (虽然有缩放但占据位置)
-            menu.classList.remove('hidden');
-            
-            // 默认右下角弹出
-            let finalX = x + 10;
-            let finalY = y + 10;
-            
-            // 估算菜单高宽（因为 scale 还没完全放开）
-            const menuWidth = 180; 
-            const menuHeight = 120;
-            
-            const rightSidebar = document.getElementById('sidebar-right');
-            const rsRect = rightSidebar.getBoundingClientRect();
-            
-            // 核心修复：如果右侧面板展开，且鼠标加菜单的宽度侵入了右侧面板的领域（炼化工坊区）
-            if (rightOpen && (finalX + menuWidth > rsRect.left)) {
-                // 往左边弹，避开区域
-                finalX = x - menuWidth - 15;
-            } else if (finalX + menuWidth > window.innerWidth) {
-                // 或者超出了整个屏幕右侧
-                finalX = x - menuWidth - 15;
-            }
-            
-            // 下边缘防遮挡
-            if (finalY + menuHeight > window.innerHeight) {
-                finalY = Math.max(10, y - menuHeight - 15);
-            }
-            
-            // 设置到高优先级坐标
-            menu.style.left = finalX + 'px';
-            menu.style.top = finalY + 'px';
-            
-            setTimeout(() => {
-                menu.classList.remove('scale-95', 'opacity-0');
-                menu.classList.add('scale-100', 'opacity-100');
-            }, 10);
-        }
-
-        function hideMenu() {
-            menu.classList.remove('scale-100', 'opacity-100');
-            menu.classList.add('scale-95', 'opacity-0');
-            setTimeout(() => { menu.classList.add('hidden'); }, 200);
-        }
-
-        function applyAction(type) {
-            hideMenu();
-            currentBox.classList.add('finalized');
-
-            if (type === 'highlight') {
-                currentBox.className = 'absolute drawn-box box-highlight finalized shadow-sm';
-                mockExtraction("遇到此类绝境，我们必须立刻回归更为底层且厚实的数学工具：泰勒公式结合等价无穷小代换...");
-            } else if (type === 'mask') {
-                currentBox.className = 'absolute drawn-box box-mask finalized flex items-center justify-center';
-                currentBox.innerHTML = '<span class="text-ink-pale text-xs font-serif opacity-50 tracking-widest">[糊名遮盖]</span>';
-                mockExtraction("【系统提示】：此选区在复习时已被黑色糊层遮挡。你可以结合「剥茧」方法，拆解背后的数学推导。");
-            }
-
-            // 添加删除按钮 + 记录历史
-            attachDeleteBtn(currentBox);
-            boxHistory.push(currentBox);
-
-            if(!rightOpen) toggleRight();
-
-            const rb = document.getElementById('sidebar-right');
-            rb.classList.add('ring-1', 'ring-seal', 'ring-offset-4', 'ring-offset-paper');
-            setTimeout(() => rb.classList.remove('ring-1', 'ring-seal', 'ring-offset-4', 'ring-offset-paper'), 1000);
-
-            currentBox = null;
-        }
-
-        
         function sendFeynmanMsg() {
             const input = document.getElementById('feynman-reply');
             const val = input.value.trim();
@@ -633,11 +445,6 @@
                 e.preventDefault();
                 saveToFSRS();
             }
-            // Ctrl+Z 撤回最后一个框选
-            if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.target.matches('input, textarea')) {
-                e.preventDefault();
-                undoLastBox();
-            }
         });
 
         // 结丹入匣：将当前笔记/对话收录为 FSRS 卡片 (Demo Mock)
@@ -681,53 +488,6 @@
             }, 3000);
         }
 
-
-        // 方法[费曼探讨]三：立签入图 (联动左侧大纲)
-        function createBookmark() {
-            hideMenu();
-            currentBox.classList.add('finalized');
-            currentBox.className = 'absolute drawn-box border-2 border-jade bg-jade/10 finalized shadow-sm cursor-pointer';
-
-            // 尝试从选区的 PDF 文本中提取签名；若无则用默认标签
-            const extBox = document.getElementById('extraction-box');
-            const extText = extBox ? extBox.textContent.trim().replace(/^"|"$/g, '') : '';
-            const bookmarkLabel = extText && extText.length > 2 && !extText.startsWith('在左侧')
-                ? extText.substring(0, 20) + (extText.length > 20 ? '…' : '')
-                : '自定立纲 (未命名)';
-
-            // 向左侧目录（记忆骨架）动态注入节点
-            const toc = document.getElementById('toc-list');
-            const newLi = document.createElement('li');
-            const newA = document.createElement('a');
-            newA.href = '#';
-            newA.className = 'block px-6 py-2.5 text-jade hover:bg-jade/10 transition-colors pl-14 text-xs font-bold bg-jade/5 border-l-2 border-jade tracking-widest mt-1';
-            newA.textContent = '⚑ ' + bookmarkLabel;
-            newLi.appendChild(newA);
-            // 插在目前高亮的目录项后面
-            toc.insertBefore(newLi, toc.children[5]);
-
-            if(!leftOpen) toggleLeft();
-
-            const lb = document.getElementById('sidebar-left');
-            lb.classList.add('ring-1', 'ring-jade', 'ring-offset-4', 'ring-offset-paper');
-            setTimeout(() => lb.classList.remove('ring-1', 'ring-jade', 'ring-offset-4', 'ring-offset-paper'), 1000);
-
-            // 添加删除按钮 + 记录历史
-            attachDeleteBtn(currentBox);
-            boxHistory.push(currentBox);
-
-            currentBox = null;
-        }
-
-        // 把假数据吸到右侧工坊
-        function mockExtraction(text) {
-            const extBox = document.getElementById('extraction-box');
-            extBox.innerHTML = `"${text}"`;
-            extBox.classList.add('bg-seal/5', 'text-seal');
-            // 取消默认提示词斜体
-            extBox.classList.remove('italic', 'text-ink-base');
-            setTimeout(()=> extBox.classList.remove('bg-seal/5', 'text-seal'), 1000);
-        }
 
         // ==========================================
         // 认知方法[费曼探讨]引擎 (Fen Jue / Methodologies)
@@ -844,7 +604,7 @@
                     </div>
                     <ul class="space-y-0">
                         <li>
-                            <a href="#" onclick="mockJumpToPage(142, event)" class="block px-6 py-4 border-b border-paper-border/50 hover:bg-paper transition-colors group">
+                            <a href="/reader/{{ source.id }}?page=142" class="block px-6 py-4 border-b border-paper-border/50 hover:bg-paper transition-colors group">
                                 <div class="flex justify-between font-sans text-xs text-ink-dark mb-2">
                                     <span class="font-bold border-b border-transparent group-hover:border-seal transition-colors">书页 142</span>
                                     <span class="text-ink-pale text-[10px] bg-paper-dark px-1 border border-paper-border">7.2 节</span>
@@ -855,7 +615,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="#" onclick="mockJumpToPage(145, event)" class="block px-6 py-4 border-b border-paper-border/50 hover:bg-paper transition-colors group">
+                            <a href="/reader/{{ source.id }}?page=145" class="block px-6 py-4 border-b border-paper-border/50 hover:bg-paper transition-colors group">
                                 <div class="flex justify-between font-sans text-xs text-ink-dark mb-2">
                                     <span class="font-bold border-b border-transparent group-hover:border-seal transition-colors">书页 145</span>
                                     <span class="text-ink-pale text-[10px] bg-paper-dark px-1 border border-paper-border">课后习题</span>
@@ -884,29 +644,8 @@
             searchInput.focus();
         }
 
-        function mockJumpToPage(pageNum, e) {
-            if(e) e.preventDefault();
-            const canvas = document.getElementById('pdf-canvas');
-
-            // 吸卷切换动效 (Page flip transition mock)
-            canvas.style.opacity = '0.3';
-            canvas.style.transform = 'translateY(10px) scale(0.98)';
-
-            setTimeout(() => {
-                canvas.style.opacity = '1';
-                canvas.style.transform = 'translateY(0) scale(1)';
-                const headerText = document.querySelector('.h-12.border-b.border-paper-border .font-serif.tracking-widest');
-                if (headerText) {
-                    headerText.textContent = `- ${pageNum} / 365 -`;
-                }
-
-                // 给触发侧边栏点击后，给左栏加个轻反馈
-                const lb = document.getElementById('sidebar-left');
-                lb.classList.add('ring-1', 'ring-seal', 'ring-inset');
-                setTimeout(() => lb.classList.remove('ring-1', 'ring-seal', 'ring-inset'), 500);
-            }, 300);
-        }
     </script>
+    <script src="/static/reader.js"></script>
 
     <!-- Stagger Load Animation (reader 三栏 stagger 展开) -->
     <script>

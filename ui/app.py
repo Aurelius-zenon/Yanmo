@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Form, UploadFile, File, Cookie, Depends
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -24,7 +25,13 @@ from reader.renderer import (
     render_page, get_word_boxes, extract_rect_text, get_toc, get_page_count,
 )
 
-app = FastAPI(title="考研学习工具")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.migrate()
+    yield
+
+
+app = FastAPI(title="考研学习工具", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="ui/static"), name="static")
 templates = Jinja2Templates(directory="ui/templates")
 
@@ -34,9 +41,8 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 _MD_EXTS = {".md", ".markdown", ".txt"}
 
 
-@app.on_event("startup")
-def startup():
-    db.migrate()
+def render_template(request: Request, name: str, context: dict):
+    return templates.TemplateResponse(request, name, context)
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
@@ -48,7 +54,7 @@ def index(request: Request):
     # Edge-of-forgetting items for floating title matrix
     due_items = _get_due_items()
     focus_stats = db.get_focus_stats()
-    return templates.TemplateResponse("index.html", {
+    return render_template(request, "index.html", {
         "request": request,
         "plan": plan,
         "sources": sources,
@@ -60,7 +66,7 @@ def index(request: Request):
 @app.get("/search", response_class=HTMLResponse)
 def search_page(request: Request, q: str = ""):
     results = search(q) if q else []
-    return templates.TemplateResponse("search.html", {
+    return render_template(request, "search.html", {
         "request": request,
         "q": q,
         "results": results,
@@ -78,7 +84,7 @@ def tracker_page(request: Request):
     heatmap_data = db.get_heatmap_data()
     focus_stats = db.get_focus_stats()
     timeline = db.get_daily_timeline()
-    return templates.TemplateResponse("tracker.html", {
+    return render_template(request, "tracker.html", {
         "request": request,
         "weak_chapters": weak,
         "error_logs": errors,
@@ -94,7 +100,7 @@ def tracker_page(request: Request):
 
 @app.get("/import", response_class=HTMLResponse)
 def import_page(request: Request):
-    return templates.TemplateResponse("import.html", {
+    return render_template(request, "import.html", {
         "request": request,
         "card_templates": CARD_TEMPLATES,
         "profiles": list_profiles(),
@@ -107,7 +113,7 @@ def review_page(request: Request):
     plan = daily_plan()
     mix = plan["mix"]
     current = mix[0] if mix else None
-    return templates.TemplateResponse("review.html", {
+    return render_template(request, "review.html", {
         "request": request,
         "current": current,
         "remaining": len(mix) - 1 if mix else 0,
@@ -121,7 +127,7 @@ def review_page(request: Request):
 def plan_page(request: Request):
     plan = daily_plan()
     grouped = get_plan_by_subject()
-    return templates.TemplateResponse("plan.html", {
+    return render_template(request, "plan.html", {
         "request": request,
         "plan": plan,
         "grouped": grouped,
@@ -135,7 +141,7 @@ def drill_page(request: Request, chapter: str = "", error_type: str = ""):
         error_type=error_type or None,
         limit=10,
     )
-    return templates.TemplateResponse("drill.html", {
+    return render_template(request, "drill.html", {
         "request": request,
         "items": items,
         "chapter": chapter,
@@ -146,7 +152,7 @@ def drill_page(request: Request, chapter: str = "", error_type: str = ""):
 
 @app.get("/add-card", response_class=HTMLResponse)
 def add_card_page(request: Request):
-    return templates.TemplateResponse("add_card.html", {
+    return render_template(request, "add_card.html", {
         "request": request,
         "card_templates": CARD_TEMPLATES,
         "profiles": list_profiles(),
@@ -159,7 +165,7 @@ def add_card_page(request: Request):
 @app.post("/htmx/search", response_class=HTMLResponse)
 def htmx_search(request: Request, q: str = Form("")):
     results = search(q) if q else []
-    return templates.TemplateResponse("partials/search_results.html", {
+    return render_template(request, "partials/search_results.html", {
         "request": request,
         "results": results,
         "q": q,
@@ -176,7 +182,7 @@ def htmx_import(
 ):
     dest = UPLOAD_DIR / Path(file.filename).name  # strip directory components
     if not dest.name or dest.name.startswith('.'):
-        return templates.TemplateResponse("partials/import_result.html", {
+        return render_template(request, "partials/import_result.html", {
             "request": request, "ok": False, "msg": "无效文件名",
         })
     with dest.open("wb") as f:
@@ -195,7 +201,7 @@ def htmx_import(
     except (FileNotFoundError, ValueError, OSError) as e:
         msg = f"导入失败：{e}"
         ok = False
-    return templates.TemplateResponse("partials/import_result.html", {
+    return render_template(request, "partials/import_result.html", {
         "request": request,
         "ok": ok,
         "msg": msg,
@@ -208,7 +214,7 @@ def htmx_log_error(request: Request, card_id: int = Form(...),
                    note: str = Form(""), error_type: str = Form("")):
     log_error(card_id, note, error_type=error_type)
     weak = get_weak_chapters()
-    return templates.TemplateResponse("partials/weak_chapters.html", {
+    return render_template(request, "partials/weak_chapters.html", {
         "request": request,
         "weak_chapters": weak,
     })
@@ -226,7 +232,7 @@ def htmx_review(request: Request, card_id: int = Form(...),
     plan = daily_plan()
     mix = plan["mix"]
     current = mix[0] if mix else None
-    return templates.TemplateResponse("partials/review_card.html", {
+    return render_template(request, "partials/review_card.html", {
         "request": request,
         "current": current,
         "remaining": len(mix) - 1 if mix else 0,
@@ -267,7 +273,7 @@ def htmx_set_exam_date(request: Request, exam_date: str = Form("")):
     else:
         set_exam_date(None)
     plan = daily_plan()
-    return templates.TemplateResponse("partials/countdown.html", {
+    return render_template(request, "partials/countdown.html", {
         "request": request,
         "plan": plan,
     })
@@ -332,7 +338,7 @@ def reader_page(request: Request, source_id: int, page: int = 1):
             md_text = Path(real_path).read_text(encoding="utf-8")
         except FileNotFoundError:
             return HTMLResponse("文件不存在", status_code=404)
-        return templates.TemplateResponse("reader_md.html", {
+        return render_template(request, "reader_md.html", {
             "request": request,
             "source": source,
             "md_text": md_text,
@@ -341,7 +347,7 @@ def reader_page(request: Request, source_id: int, page: int = 1):
     # PDF path
     toc = get_toc(real_path) if source.path != "__manual__" else []
     annotations = db.list_annotations(source_id, page)
-    return templates.TemplateResponse("reader.html", {
+    return render_template(request, "reader.html", {
         "request": request,
         "source": source,
         "page": page,
@@ -396,7 +402,7 @@ def htmx_create_annotation(
     db.insert_annotation(source_id, page_number, ann_type, x0, y0, x1, y1,
                          color=color, content=content)
     annotations = db.list_annotations(source_id, page_number)
-    return templates.TemplateResponse("partials/annotation_overlay.html", {
+    return render_template(request, "partials/annotation_overlay.html", {
         "request": request,
         "annotations": annotations,
         "source_id": source_id,
@@ -409,7 +415,7 @@ def htmx_delete_annotation(request: Request, ann_id: int,
                            source_id: int = 0, page_number: int = 1):
     db.delete_annotation(ann_id)
     annotations = db.list_annotations(source_id, page_number)
-    return templates.TemplateResponse("partials/annotation_overlay.html", {
+    return render_template(request, "partials/annotation_overlay.html", {
         "request": request,
         "annotations": annotations,
         "source_id": source_id,
@@ -420,7 +426,7 @@ def htmx_delete_annotation(request: Request, ann_id: int,
 @app.get("/htmx/annotations/{source_id}/{page_num}", response_class=HTMLResponse)
 def htmx_annotations(request: Request, source_id: int, page_num: int):
     annotations = db.list_annotations(source_id, page_num)
-    return templates.TemplateResponse("partials/annotation_overlay.html", {
+    return render_template(request, "partials/annotation_overlay.html", {
         "request": request,
         "annotations": annotations,
         "source_id": source_id,
@@ -470,7 +476,7 @@ def htmx_reader_elements(request: Request, source_id: int, page_num: int):
     if cache:
         parser = cache.get("parser", "unknown")
         elements = [e for e in cache.get("elements", []) if e.get("page") == page_num]
-    return templates.TemplateResponse("partials/odl_elements.html", {
+    return render_template(request, "partials/odl_elements.html", {
         "request": request,
         "elements": elements,
         "source_id": source_id,
@@ -544,7 +550,7 @@ def htmx_drill_record(request: Request,
 @app.get("/htmx/heatmap", response_class=HTMLResponse)
 def htmx_heatmap(request: Request):
     heatmap_data = db.get_heatmap_data()
-    return templates.TemplateResponse("partials/heatmap.html", {
+    return render_template(request, "partials/heatmap.html", {
         "request": request,
         "heatmap_data": heatmap_data,
     })
@@ -553,7 +559,7 @@ def htmx_heatmap(request: Request):
 @app.get("/htmx/focus-stats", response_class=HTMLResponse)
 def htmx_focus_stats(request: Request):
     focus_stats = db.get_focus_stats()
-    return templates.TemplateResponse("partials/focus_stats.html", {
+    return render_template(request, "partials/focus_stats.html", {
         "request": request,
         "focus_stats": focus_stats,
     })
@@ -562,7 +568,7 @@ def htmx_focus_stats(request: Request):
 @app.get("/htmx/due-items", response_class=HTMLResponse)
 def htmx_due_items(request: Request):
     due_items = _get_due_items()
-    return templates.TemplateResponse("partials/due_items.html", {
+    return render_template(request, "partials/due_items.html", {
         "request": request,
         "due_items": due_items,
     })
@@ -571,7 +577,7 @@ def htmx_due_items(request: Request):
 @app.get("/htmx/daily-timeline", response_class=HTMLResponse)
 def htmx_daily_timeline(request: Request, date: str = ""):
     timeline = db.get_daily_timeline(date or None)
-    return templates.TemplateResponse("partials/daily_timeline.html", {
+    return render_template(request, "partials/daily_timeline.html", {
         "request": request,
         "timeline": timeline,
     })
@@ -623,12 +629,12 @@ def admin_page(request: Request, authenticated: bool = Depends(_verify_admin)):
     if not ADMIN_KEY:
         return HTMLResponse("管理功能未启用（未配置 YANMO_ADMIN_KEY）", status_code=403)
     if not authenticated:
-        return templates.TemplateResponse("admin.html", {
+        return render_template(request, "admin.html", {
             "request": request, "authenticated": False,
         })
     stats = db.get_db_stats()
     sources = db.get_admin_source_stats()
-    return templates.TemplateResponse("admin.html", {
+    return render_template(request, "admin.html", {
         "request": request, "authenticated": True,
         "stats": stats, "sources": sources,
     })
@@ -665,7 +671,7 @@ def htmx_admin_delete_source(request: Request, source_id: int,
     db.delete_source_cascade(source_id)
     sources = db.get_admin_source_stats()
     stats = db.get_db_stats()
-    return templates.TemplateResponse("partials/admin_dashboard.html", {
+    return render_template(request, "partials/admin_dashboard.html", {
         "request": request, "stats": stats, "sources": sources,
     })
 
@@ -678,7 +684,7 @@ def htmx_admin_clear_all(request: Request,
     db.clear_all_data()
     stats = db.get_db_stats()
     sources = db.get_admin_source_stats()
-    return templates.TemplateResponse("partials/admin_dashboard.html", {
+    return render_template(request, "partials/admin_dashboard.html", {
         "request": request, "stats": stats, "sources": sources,
     })
 
@@ -689,6 +695,6 @@ def htmx_admin_table(request: Request, table: str, page: int = 1,
     if not authenticated:
         return HTMLResponse("未授权", status_code=403)
     data = db.browse_table(table, page=page)
-    return templates.TemplateResponse("partials/admin_table.html", {
+    return render_template(request, "partials/admin_table.html", {
         "request": request, **data,
     })

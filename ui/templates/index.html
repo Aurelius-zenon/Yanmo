@@ -1,6 +1,30 @@
 {% from "_macros.html" import page_base %}
 {% call page_base(title="研墨 - 深度学习心流系统", active_nav="home") %}
 
+    <svg class="ink-breath" viewBox="0 0 1440 900" preserveAspectRatio="none">
+        <path fill="var(--color-seal, #8C2220)" opacity="0.035">
+            <animate attributeName="d" dur="25s" repeatCount="indefinite"
+                values="M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z;
+                        M0,420 Q180,500 360,410 T720,470 T1080,400 T1440,460 V900 H0 Z;
+                        M0,460 Q180,390 360,470 T720,410 T1080,450 T1440,420 V900 H0 Z;
+                        M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z" />
+        </path>
+        <path fill="var(--color-jade, #5D7A6A)" opacity="0.02">
+            <animate attributeName="d" dur="30s" repeatCount="indefinite"
+                values="M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z;
+                        M0,520 Q240,550 480,490 T960,530 T1440,480 V900 H0 Z;
+                        M0,490 Q240,470 480,530 T960,470 T1440,520 V900 H0 Z;
+                        M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z" />
+        </path>
+    </svg>
+    <div class="noise-overlay"></div>
+    <div class="ember-field">
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div>
+    </div>
+
     <!-- 色温昼夜循环控制 (Circadian Rhythm) -->
     <script>
         function updateCircadianTime() {

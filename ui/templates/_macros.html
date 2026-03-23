@@ -39,17 +39,43 @@
       hx-boost="true" hx-target="#main-content" hx-select="#main-content" hx-swap="outerHTML show:window:top">
 
     {# ── 持久化音频外壳 (永不被 swap 替换) ── #}
-    <div id="yanmo-audio-shell" class="fixed bottom-4 left-4 z-[200] flex items-center gap-3 px-4 py-2 bg-paper/80 backdrop-blur-sm border border-ink-pale/20 opacity-0 hover:opacity-100 transition-opacity duration-500 group" style="pointer-events: auto;">
-        <button id="shell-play-btn" onclick="if(window.audioEngine) window.audioEngine.togglePlay()" class="font-serif text-lg font-black text-ink-dark hover:text-seal transition-colors">奏</button>
-        <span id="shell-track-name" class="font-serif text-xs text-ink-light max-w-[120px] overflow-hidden whitespace-nowrap text-ellipsis">待奏</span>
-        <button onclick="if(window.audioEngine) window.audioEngine.playNext(true)" class="font-serif text-sm text-ink-base hover:text-ink-dark transition-colors">转</button>
+    <div class="fixed bottom-4 right-4 z-[200] flex items-end gap-2" style="pointer-events: auto;">
+        <button id="yanmo-audio-shell-show" type="button" onclick="window.toggleYanMoAudioShell(false)" class="hidden rounded-full border border-ink-pale/30 bg-paper/88 px-3 py-2 font-serif text-sm text-ink-dark backdrop-blur-sm transition-colors hover:border-seal hover:text-seal" aria-controls="yanmo-audio-shell" aria-label="展开迷你播放器">
+            乐
+        </button>
+        <div id="yanmo-audio-shell" data-shell-state="expanded" class="flex items-center gap-3 rounded-full border border-ink-pale/20 bg-paper/88 px-4 py-2 shadow-sm backdrop-blur-sm transition-transform transition-opacity duration-300">
+            <button id="shell-play-btn" type="button" onclick="if(window.audioEngine) window.audioEngine.togglePlay()" class="font-serif text-lg font-black text-ink-dark transition-colors hover:text-seal">奏</button>
+            <span id="shell-track-name" class="max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap font-serif text-xs text-ink-light">待奏</span>
+            <button type="button" onclick="if(window.audioEngine) window.audioEngine.playNext(true)" class="font-serif text-sm text-ink-base transition-colors hover:text-ink-dark">转</button>
+            <button id="yanmo-audio-shell-toggle" type="button" onclick="window.toggleYanMoAudioShell(true)" class="rounded-full border border-transparent px-2 py-1 font-serif text-xs text-ink-light transition-colors hover:border-ink-pale/30 hover:text-ink-dark" aria-controls="yanmo-audio-shell" aria-label="隐藏迷你播放器">
+                隐
+            </button>
+        </div>
     </div>
     <script src="/static/playlist.js"></script>
     <script src="/static/audio-engine.js"></script>
     <script>
         window.initYanMoAudioEngine();
-        // 同步外壳迷你播放器状态
+        window.toggleYanMoAudioShell = function(hidden) {
+            var shell = document.getElementById('yanmo-audio-shell');
+            var showBtn = document.getElementById('yanmo-audio-shell-show');
+            if (!shell || !showBtn) return;
+            if (hidden) {
+                shell.dataset.shellState = 'hidden';
+                shell.classList.add('hidden');
+                showBtn.classList.remove('hidden');
+                localStorage.setItem('yanmo_audio_shell_hidden', '1');
+                return;
+            }
+            shell.dataset.shellState = 'expanded';
+            shell.classList.remove('hidden');
+            showBtn.classList.add('hidden');
+            localStorage.removeItem('yanmo_audio_shell_hidden');
+        };
         (function() {
+            if (localStorage.getItem('yanmo_audio_shell_hidden') === '1') {
+                window.toggleYanMoAudioShell(true);
+            }
             var origUpdate = YanMoAudioEngine.prototype.updatePlayBtnState;
             YanMoAudioEngine.prototype.updatePlayBtnState = function(isPlaying) {
                 origUpdate.call(this, isPlaying);
@@ -69,33 +95,6 @@
         })();
     </script>
 
-    {# ── 背景动效层（全站共用，z-1 ~ z-3） ── #}
-    {# z-1: 墨气流动 SVG #}
-    <svg class="ink-breath" viewBox="0 0 1440 900" preserveAspectRatio="none">
-        <path fill="var(--color-seal, #8C2220)" opacity="0.035">
-            <animate attributeName="d" dur="25s" repeatCount="indefinite"
-                values="M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z;
-                        M0,420 Q180,500 360,410 T720,470 T1080,400 T1440,460 V900 H0 Z;
-                        M0,460 Q180,390 360,470 T720,410 T1080,450 T1440,420 V900 H0 Z;
-                        M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z" />
-        </path>
-        <path fill="var(--color-jade, #5D7A6A)" opacity="0.02">
-            <animate attributeName="d" dur="30s" repeatCount="indefinite"
-                values="M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z;
-                        M0,520 Q240,550 480,490 T960,530 T1440,480 V900 H0 Z;
-                        M0,490 Q240,470 480,530 T960,470 T1440,520 V900 H0 Z;
-                        M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z" />
-        </path>
-    </svg>
-    {# z-2: 噪点纹理覆盖层 #}
-    <div class="noise-overlay"></div>
-    {# z-3: 浮游余烬粒子 #}
-    <div class="ember-field">
-        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
-        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
-        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
-        <div class="ember"></div>
-    </div>
 
     {# ── 可替换内容区 ── #}
     <div id="main-content" class="flex-1 flex flex-col overflow-hidden relative" data-body-class="{{ 'drill-body' if dark_mode else 'bg-paper text-ink-base' }} font-sans antialiased overflow-hidden h-screen flex flex-col relative">
