@@ -126,24 +126,11 @@ header, #library-drawer, #flow-starter {
                 border-color var(--dur-flow) ease;
 }
 
-/* 宣纸纹理背景 (Base64 SVG) */
-/* 中盘特训暗色模式 */
-.drill-body {
-    background-color: #1A1815;
-    color: #A89F91;
-    --color-paper: #D4CDB3;
-    --color-paper-light: #221F1C;
-    --color-paper-dark: #12100E;
-    --color-paper-border: #2D2924;
-    --color-ink-dark: #D4CDB3;
-    --color-ink-base: #A89F91;
-    --color-ink-light: #7A7266;
-    --color-ink-pale: #4A453D;
-    --color-seal: #A64D48;
-}
-
+/* 宣纸纹理背景（赛博古风专用：真实低频纤维 + 轻微起伏，底层纸质不影响上层棋盘/扫描线） */
 .texture-paper {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuanpaper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='6' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='1.2' result='blurred'/%3E%3CfeDiffuseLighting in='blurred' lighting-color='white' surfaceScale='2.8'%3E%3CfeDistantLight azimuth='60' elevation='55'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuanpaper)' opacity='0.22'/%3E%3C/svg%3E");
+    background-size: 180% 180%;
+    background-blend-mode: multiply;
     perspective: 1000px;
     overflow: hidden;
 }
@@ -273,6 +260,14 @@ header, #library-drawer, #flow-starter {
 .drill-body .noise-overlay {
     mix-blend-mode: screen;
     opacity: 0.012;
+}
+
+/* 夜间宣纸纹理（赛博古风专属：暗檀纤维版，保持棋盘扫描线完全不变） */
+:root[data-time="night"] .texture-paper,
+:root[data-time="night"] .static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuanpaper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='5' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='1.5' result='blurred'/%3E%3CfeDiffuseLighting in='blurred' lighting-color='%23d4cdb3' surfaceScale='2.2'%3E%3CfeDistantLight azimuth='50' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuanpaper)' opacity='0.18'/%3E%3C/svg%3E");
+    background-size: 180% 180%;
+    background-blend-mode: multiply;
 }
 
 /* Glitch 闪烁 (关键交互节点触发，0.15s) */
@@ -644,9 +639,11 @@ body.page-ink-exit {
     100% { opacity: 0.35; transform: translateY(0); filter: blur(0); }
 }
 
-/* 静态宣纸纹理 (专供次级页面使用，剔除了耗费性能的赛博棋盘和扫描线伪元素) */
+/* 静态宣纸纹理（次级页面专用，赛博棋盘已移除，仅保留宣纸纤维） */
 .static-paper {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.0' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuanpaper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='6' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='1.2' result='blurred'/%3E%3CfeDiffuseLighting in='blurred' lighting-color='white' surfaceScale='2.8'%3E%3CfeDistantLight azimuth='60' elevation='55'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuanpaper)' opacity='0.22'/%3E%3C/svg%3E");
+    background-size: 180% 180%;
+    background-blend-mode: multiply;
 }
 
 /* =========================================================================
