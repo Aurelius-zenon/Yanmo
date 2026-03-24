@@ -125,6 +125,13 @@ def test_reader_template_does_not_reference_removed_mock_reader_handlers():
     assert 'undoLastBox()' not in html
 
 
+def test_reader_template_keeps_pdf_stage_above_decorative_mountains():
+    html = (TEMPLATE_DIR / "reader.html").read_text(encoding="utf-8")
+
+    assert 'id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"' in html
+    assert 'class="flex-1 flex flex-col relative z-40 overflow-hidden bg-ink-dark/5"' in html
+
+
 def test_app_import_does_not_emit_startup_deprecation_warning(monkeypatch):
     monkeypatch.delitem(sys.modules, "ui.app", raising=False)
 
