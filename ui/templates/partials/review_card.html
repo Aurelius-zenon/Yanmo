@@ -1,0 +1,82 @@
+{% if is_done %}
+<div class="flex flex-col items-center justify-center py-16 text-center">
+    <svg class="w-16 h-16 text-jade opacity-60 mb-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M5 13l4 4L19 7" /></svg>
+    <h2 class="font-serif text-2xl font-bold text-ink-dark mb-3">今日温故已毕。</h2>
+    <p class="font-sans text-sm text-ink-light mb-8 italic">宜修身敛神，或展卷觅新知。</p>
+    <a href="/" class="ink-btn ink-btn-default ink-btn-md no-underline">
+        <span class="ink-btn-bg" data-stroke="1"></span>
+        <span class="ink-btn-text">回书案</span>
+    </a>
+</div>
+{% elif current %}
+<div class="max-w-xl mx-auto w-full">
+    <div class="flex gap-3 font-sans text-xs text-ink-light mb-6 flex-wrap items-center">
+        <span>{{ current.source_title }} · {{ current.chapter }}</span>
+        {% if current.page_number %}
+        <a href="/reader/{{ current.source_id }}?page={{ current.page_number }}" class="text-seal hover:text-seal-light no-underline">p.{{ current.page_number }} →</a>
+        {% endif %}
+        <span class="ml-auto text-ink-dark font-bold">{{ remaining + 1 }} / {{ total }}</span>
+    </div>
+
+    <!-- Card front -->
+    <div id="front-{{ current.card_id }}" class="min-h-[200px] flex items-center">
+        <p class="font-serif text-xl text-ink-dark leading-relaxed">{{ current.front }}</p>
+    </div>
+
+    <!-- Card back (hidden) -->
+    <div id="back-{{ current.card_id }}" style="display:none" class="min-h-[200px]">
+        <p class="font-serif text-lg text-ink-base leading-relaxed mb-4">{{ current.back }}</p>
+        {% if current.context_snippet %}
+        <div class="bg-paper-dark border-l-2 border-seal/40 px-4 py-2 font-sans text-xs text-ink-light mt-4">
+            {{ current.context_snippet[:150] }}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Actions -->
+    <div class="mt-8 flex justify-center">
+        <button id="flip-btn" class="ink-btn ink-btn-default ink-btn-lg" onclick="flipCard({{ current.card_id }})">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text">翻转 (Space)</span>
+        </button>
+
+        <div id="rating-section" style="display:none">
+            <form class="rating-buttons" hx-post="/htmx/review" hx-target="#review-area" hx-swap="innerHTML">
+                <input type="hidden" name="card_id" value="{{ current.card_id }}">
+                <input type="hidden" name="elapsed_ms" value="0" class="elapsed-input">
+                <button type="submit" name="rating" value="1" class="btn-rating btn-again">忘了 (1)</button>
+                <button type="submit" name="rating" value="2" class="btn-rating btn-hard">模糊 (2)</button>
+                <button type="submit" name="rating" value="3" class="btn-rating btn-good">记得 (3)</button>
+                <button type="submit" name="rating" value="4" class="btn-rating btn-easy">简单 (4)</button>
+            </form>
+            <!-- 错题记录 (点击展开) -->
+            <div class="mt-4 text-center">
+                <button type="button" onclick="document.getElementById('error-log-{{ current.card_id }}').classList.toggle('hidden')" class="text-[10px] font-sans text-ink-light hover:text-seal transition-colors border-b border-transparent hover:border-seal pb-0.5">
+                    记录错因 / 标记薄弱点
+                </button>
+                <div id="error-log-{{ current.card_id }}" class="hidden mt-3">
+                    <form hx-post="/htmx/error" hx-target="#error-result-{{ current.card_id }}" hx-swap="innerHTML" class="flex flex-col gap-2 max-w-sm mx-auto">
+                        <input type="hidden" name="card_id" value="{{ current.card_id }}">
+                        <select name="error_type" class="bg-paper-dark border border-paper-border px-2 py-1 font-sans text-xs text-ink-base focus:outline-none focus:border-seal">
+                            <option value="">错因分类 (可选)</option>
+                            <option value="概念混淆">概念混淆</option>
+                            <option value="计算错误">计算错误</option>
+                            <option value="审题不清">审题不清</option>
+                            <option value="方法不熟">方法不熟</option>
+                            <option value="记忆模糊">记忆模糊</option>
+                        </select>
+                        <input type="text" name="note" placeholder="简述错因或盲区..." class="bg-transparent border-b border-ink-pale py-1 font-sans text-xs text-ink-base focus:outline-none focus:border-seal placeholder-ink-pale">
+                        <button type="submit" class="text-xs font-serif text-seal border border-seal/30 px-3 py-1 hover:bg-seal/10 transition-colors self-end">标记</button>
+                    </form>
+                    <div id="error-result-{{ current.card_id }}" class="mt-2 text-xs font-sans"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="flex flex-col items-center justify-center py-16 text-center">
+    <h2 class="font-serif text-xl text-ink-dark mb-3">暂无待复习卡片</h2>
+    <p class="font-sans text-sm text-ink-light">先<a href="/import" class="text-seal">导入资料</a>，或<a href="/add-card" class="text-seal">手动录帖</a>。</p>
+</div>
+{% endif %}

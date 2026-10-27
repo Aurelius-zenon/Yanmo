@@ -1,0 +1,351 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="中盘 - 专项对弈", active_nav="drill", dark_mode=true) %}
+    <!-- SVG 飞白滤镜 (Wabi-sabi) -->
+    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" class="absolute hidden">
+        <defs>
+            <filter id="ink-effect">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="ink" />
+            </filter>
+            <filter id="feibai-filter">
+                <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="3" seed="1"/>
+                <feDisplacementMap in="SourceGraphic" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- 破釜沉舟的暗色特训模式 (Dark Mode Only for Drill) -->
+    <div class="absolute inset-0 z-0 opacity-10 mix-blend-screen pointer-events-none texture-paper"></div>
+
+    <header class="h-16 px-10 flex items-center justify-between relative z-10 border-b border-ink-base">
+        <div class="flex items-center gap-6">
+            <a href="/tracker" class="text-ink-pale hover:text-paper transition-colors flex items-center gap-1 font-serif text-sm" data-tip="围棋终局阶段，精确收束、不开新战">
+                ← 收官
+            </a>
+            <div class="w-px h-4 bg-ink-base fei-bai"></div>
+            <span class="font-serif text-seal font-bold">中盘专项：{% if chapter %}{{ chapter }}{% elif error_type %}{{ error_type }}{% else %}弱点强化{% endif %}</span>
+        </div>
+        <div class="flex items-center gap-6 text-xs font-sans text-ink-pale tracking-widest">
+            <div class="hidden md:block" data-tip="今日特训总专注用时">
+                总用时 <span id="session-timer" class="text-paper font-serif text-sm px-1">00:00</span>
+            </div>
+            <div class="w-px h-4 bg-ink-base hidden md:block fei-bai"></div>
+            <div>
+                <span class="border-b border-dashed border-ink-base pb-0.5 cursor-help" data-tip="当前残余的待解题数">本局余</span> <span class="text-seal font-bold text-lg px-1" id="remaining-count">{{ total }}</span> 题
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex items-start justify-center p-10 py-16 relative z-10 overflow-y-auto custom-scrollbar">
+        <div class="w-full max-w-4xl relative">
+            <div class="zen-card p-12 min-h-[500px] flex flex-col bg-ink-base border-ink-dark shadow-2xl relative overflow-hidden">
+                <!-- 暗色模式下的宣纸卡片质感转换 -->
+                <div class="absolute top-0 right-0 w-32 h-32 bg-seal opacity-[0.03] rounded-full blur-3xl"></div>
+
+                <div class="mb-10 flex-1 relative z-10">
+                    <div class="flex justify-between items-start mb-6 border-b border-ink-dark pb-4">
+                        <div class="relative inline-block"><div class="hover-stroke-bg absolute inset-0 w-full h-full pointer-events-none" data-stroke="3"></div><span class="text-xs font-serif text-seal px-2 py-0.5 border border-seal rounded-sm bg-seal/10 relative z-10" data-tip="围棋三阶段之二，深入交战、攻克难点">中盘</span></div>
+                        <div class="flex flex-col items-end gap-1">
+                            <span class="text-xs text-ink-pale font-sans">本局对弈中</span>
+                            <div class="text-xs font-sans text-ink-pale mt-1" data-tip="本题用时，翻页即刻清零">
+                                <span class="bg-ink-dark border border-ink-base px-2 py-0.5 rounded shadow-inner font-serif"><span id="card-timer" class="text-paper tracking-wider">00:00</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 class="font-serif text-2xl text-paper leading-relaxed font-bold mb-6">
+                        请手写实现邻接表表示法下，利用栈进行的深度优先搜索（DFS）非递归遍历算法。
+                    </h3>
+
+                    <div class="bg-ink-dark p-6 font-sans text-sm text-ink-pale border-l-2 border-seal">
+                        破局提示：核心在于栈的出入顺序与节点访问标记 `visited[]` 的时机切片，注意与 BFS 队列实现的本质区别。
+                    </div>
+                </div>
+
+                <div class="text-center mt-auto relative z-10">
+                    <button id="drill-reveal-btn" onclick="revealDrillAnswer()" class="ink-btn font-serif text-sm tracking-widest text-paper px-12 py-3 transition-colors">
+                        <div class="ink-btn-bg" data-stroke="4"></div>
+                        <span class="relative z-10 font-bold">落子 (查看答案 / 空格键)</span>
+                    </button>
+                    <!-- 答案区 (初始隐藏) -->
+                    <div id="drill-answer" class="hidden text-left mt-8 animate-[fadeIn_0.5s_ease-out]">
+                        <div class="border-t border-seal/30 pt-6">
+                            <h4 class="font-serif text-sm font-bold text-seal mb-4">■ 核心思路</h4>
+                            <pre class="font-sans text-sm text-ink-pale leading-relaxed whitespace-pre-wrap bg-ink-dark p-6 border border-ink-base overflow-x-auto">void DFS_NonRecursive(ALGraph G, int v) {
+    Stack S; InitStack(S);
+    bool visited[MAX_VERTEX] = {false};
+    Push(S, v);
+    while (!StackEmpty(S)) {
+        Pop(S, v);
+        if (!visited[v]) {
+            visit(v);
+            visited[v] = true;
+            // 逆序压栈保证访问顺序
+            for (ArcNode *p = G.vertices[v].firstarc;
+                 p != NULL; p = p->nextarc) {
+                if (!visited[p->adjvex])
+                    Push(S, p->adjvex);
+            }
+        }
+    }
+}</pre>
+                                                        <p class="font-sans text-xs text-ink-pale mt-4 opacity-60">关键：先 Pop 再判 visited，逆序压栈保证与递归 DFS 相同的访问顺序。</p>
+                            
+                            <!-- 翻页与评价反馈 (隐式计时记录取代手动评分) -->
+                            <div class="mt-10 flex justify-end border-t border-seal/30 pt-8">
+                                <button onclick="nextCard()" class="ink-btn font-serif text-sm font-bold text-paper px-12 py-3 transition-colors flex items-center gap-2 group">
+                                    <div class="ink-btn-bg" data-stroke="2"></div>
+                                    <span class="relative z-10">洞悉，下一卷 <span class="transition-transform ml-1">→</span></span>
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 8 道样板题目数据
+        const drillData = [
+            {
+                tag: "中盘",
+                title: "请手写实现邻接表表示法下，利用栈进行的深度优先搜索（DFS）非递归遍历算法。",
+                tip: "核心在于栈的出入顺序与节点访问标记 `visited[]` 的时机切片，注意与 BFS 队列实现的本质区别。",
+                ansTitle: "■ 核心思路",
+                ansCode: "void DFS_NonRecursive(ALGraph G, int v) {\n    Stack S; InitStack(S);\n    bool visited[MAX_VERTEX] = {false};\n    Push(S, v);\n    while (!StackEmpty(S)) {\n        Pop(S, v);\n        if (!visited[v]) {\n            visit(v);\n            visited[v] = true;\n            // 逆序压栈保证访问顺序\n            for (ArcNode *p = G.vertices[v].firstarc;\n                 p != NULL; p = p->nextarc) {\n                if (!visited[p->adjvex])\n                    Push(S, p->adjvex);\n            }\n        }\n    }\n}",
+                ansDesc: "关键：先 Pop 再判 visited，逆序压栈保证与递归 DFS 相同的访问顺序。"
+            },
+            {
+                tag: "手筋",
+                title: "说明 Kruskal 算法中并查集的作用，以及路径压缩如何优化其时间复杂度。",
+                tip: "回忆树的高度变化。路径压缩是在哪个操作中进行的？",
+                ansTitle: "■ 并查集与路径压缩",
+                ansCode: "int Find(int x) {\n    if (x != parent[x]) {\n        parent[x] = Find(parent[x]); // 路径压缩\n    }\n    return parent[x];\n}",
+                ansDesc: "作用：检查加入的边是否构成环。\n路径压缩：在Find过程中将节点直接挂到根节点，使后续查找接近 O(1)。"
+            },
+            {
+                tag: "布局",
+                title: "简述 B 树与 B+ 树在内部节点存储和叶子节点链表上的两个核心区别。",
+                tip: "思考数据库索引为什么偏爱 B+ 树，这与范围查询和磁盘 I/O 次数有关。",
+                ansTitle: "■ B 树 vs B+ 树",
+                ansCode: "// 核心区别特征\n1. 数据聚集：B+树的非叶节点仅存素引，不存数据；B树所有节点既存索引也存数据。\n2. 链表结构：B+树所有叶子节点形成一个有序链表，便于范围查询；B树没有。",
+                ansDesc: "B+树非叶节点更小，一个磁盘页能装更多关键字，树更矮胖，磁盘 IO 次数更少。"
+            },
+            {
+                tag: "收官",
+                title: "快速排序在最坏情况下的时间复杂度是多少？什么情况会导致最坏的发生？该如何优化？",
+                tip: "如果每次划分都是 1 : n-1 就会退化。怎么选枢轴可以避免？",
+                ansTitle: "■ 快排退化及优化",
+                ansCode: "// 优化策略：三数取中找出 pivoting\nint selectPivot(int arr[], int low, int high) {\n    int mid = low + (high - low) / 2;\n    // 比较 arr[low], arr[mid], arr[high] 并返回中间值对应的下标\n}",
+                ansDesc: "最坏 O(n^2)。当数组已有序或逆序时发生。\n优化：三数取中法选枢轴，或随机选择枢轴；小区间切换插入排序。"
+            },
+            {
+                tag: "定石",
+                title: "说明 TCP 三次握手中，为什么需要第三次握手（客户端发送 ACK）？",
+                tip: "考虑网络层存在延迟的旧连接请求报文突然到达服务端会发生什么。",
+                ansTitle: "■ 防止历史连接",
+                ansCode: "SYN (Seq=x)\nSYN-ACK (Seq=y, Ack=x+1)\nACK (Seq=x+1, Ack=y+1)   <-- 第三次",
+                ansDesc: "主要为了防止已失效的连接请求报文段突然又传送到了服务端，产生错误，导致服务端资源浪费。"
+            },
+            {
+                tag: "中盘",
+                title: "在虚拟内存管理中，什么是 Thrashing（抖动）？如何解决？",
+                tip: "频繁的页面置换。工作集（Working Set）模型能否解决此问题？",
+                ansTitle: "■ 抖动 (Thrashing)",
+                ansCode: "// 当 CPU 利用率极低，而磁盘 I/O 极高时发生。\n// 根本原因：多道程序度过高，每个进程分配的物理块太少。",
+                ansDesc: "定义：刚换出的页面马上又要换入，导致系统大部时间在做 I/O。\n解决：降低多道程序度；增加物理内存；采用工作集模型。"
+            },
+            {
+                tag: "手筋",
+                title: "写出计算无权无向图中，两点之间最短路径长度的算法核心思路。",
+                tip: "回顾所有遍历算法，既然无权，谁最适合做这种层次推进？",
+                ansTitle: "■ BFS 求无权最短路径",
+                ansCode: "void BFS_MinDistance(Graph G, int u) {\n    for(i=0; i<G.vexnum; ++i) d[i] = ∞;\n    d[u] = 0; visited[u] = true;\n    Enqueue(Q, u);\n    while(!isEmpty(Q)) {\n        DeQueue(Q, u);\n        for(w=FirstNeighbor(G, u); w>=0; w=NextNeighbor(G, u, w)) {\n            if(!visited[w]) {\n                visited[w] = true;\n                d[w] = d[u] + 1; // 核心：距离+1\n                path[w] = u;\n                EnQueue(Q, w);\n            }\n        }\n    }\n}",
+                ansDesc: "利用队列逐层向外扩展（BFS），最先到达目标节点的路径即为最短路径。"
+            },
+            {
+                tag: "收官",
+                title: "如何处理哈希冲突？简述拉链法和线性探测法的优缺点。",
+                tip: "装填因子不同，链表和连续数组的缓存友好性也不同。",
+                ansTitle: "■ 哈希冲突处理",
+                ansCode: "1. 拉链法 (Chaining): \n   冲突元素放入链表。\n2. 开放寻址 - 线性探测 (Linear Probing): \n   H_i = (H(key) + i) % m",
+                ansDesc: "拉链法无堆积现象，适合装填因子大；但需要额外指针空间。\n线性探测对缓存友好，但易产生“堆积”聚集现象，删除麻烦。"
+            }
+        ];
+
+        var currentIndex = 0;
+        var sessionStartTime = null;
+        var cardStartTime = null;
+        var sessionInterval = null;
+
+        // 内功心法: Flow: challenge = skill × 1.04; FSRS R ≈ 0.85~0.90 maps to 4% zone
+
+        // 模拟数据库：记录每题的隐式评分记录结果
+        var studyRecords = [];
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimers() {
+            sessionStartTime = Date.now();
+            cardStartTime = Date.now();
+            sessionInterval = setInterval(() => {
+                const now = Date.now();
+                // 卡片计时
+                const cardSec = Math.floor((now - cardStartTime) / 1000);
+                const cardEl = document.getElementById('card-timer');
+                if (cardEl) cardEl.textContent = formatTime(cardSec);
+
+                // 总会话计时
+                const sessionSec = Math.floor((now - sessionStartTime) / 1000);
+                const sessionEl = document.getElementById('session-timer');
+                if (sessionEl) sessionEl.textContent = formatTime(sessionSec);
+            }, 1000);
+        }
+
+        function revealDrillAnswer() {
+            document.getElementById('drill-reveal-btn').classList.add('hidden');
+            document.getElementById('drill-answer').classList.remove('hidden');
+        }
+
+        function renderCard() {
+            const data = drillData[currentIndex];
+
+            const badge = document.querySelector('.zen-card [data-tip]');
+            badge.textContent = data.tag;
+
+            // 匹配现有的围棋 tooltip 对应关系
+            let tooltip = "";
+            if(data.tag === "中盘") tooltip = "围棋三阶段之二，深入交战、攻克难点";
+            if(data.tag === "手筋") tooltip = "围棋术语，指巧妙的局部解法";
+            if(data.tag === "收官") tooltip = "围棋终局阶段，精确收束、不开新战";
+            if(data.tag === "定石") tooltip = "围棋术语，经过验证的标准解法模板";
+            if(data.tag === "布局") tooltip = "围棋开局，纵览全局、规划方向";
+            badge.setAttribute('data-tip', tooltip);
+
+            document.querySelector('.zen-card h3').textContent = data.title;
+            const tipEl = document.querySelector('.zen-card .border-l-2');
+            tipEl.innerHTML = `破局提示：${data.tip}`;
+
+            document.querySelector('#drill-answer h4').textContent = data.ansTitle;
+            document.querySelector('#drill-answer pre').textContent = data.ansCode;
+            document.querySelector('#drill-answer p').textContent = data.ansDesc;
+
+            // 剩余题数更新
+            document.querySelector('header .text-lg').textContent = drillData.length - currentIndex;
+
+            // 恢复隐藏状态
+            document.getElementById('drill-reveal-btn').classList.remove('hidden');
+            const answerArea = document.getElementById('drill-answer');
+            answerArea.classList.add('hidden');
+
+            // 重置动画
+            answerArea.classList.remove('animate-[fadeIn_0.5s_ease-out]');
+            void answerArea.offsetWidth;
+            answerArea.classList.add('animate-[fadeIn_0.5s_ease-out]');
+
+            // 重置当前单题的计时器
+            cardStartTime = Date.now();
+        }
+
+        function nextCard() {
+            // 记录并隐式评估当前大题的投入时间
+            const timeSpentMs = Date.now() - cardStartTime;
+            const timeSpentSeconds = Math.floor(timeSpentMs / 1000);
+
+            // 简单模拟判断逻辑: (假定历史平均用时为 30 秒)
+            const mockHistoricalAverage = 30;
+            let inferredRating = "首次作答";
+            if (timeSpentSeconds < mockHistoricalAverage * 0.5) {
+                inferredRating = "透彻";
+            } else if (timeSpentSeconds < mockHistoricalAverage * 1.5) {
+                inferredRating = "尚可";
+            } else {
+                inferredRating = "生疏";
+            }
+
+            studyRecords.push({
+                questionId: currentIndex,
+                timeSpent: timeSpentSeconds,
+                rating: inferredRating
+            });
+            console.log(`✅ 第 ${currentIndex + 1} 题已完成，用时 ${timeSpentSeconds} 秒，系统判定为「${inferredRating}」，已入库。`);
+
+            if (currentIndex >= drillData.length - 1) {
+                // 如果是最后一题，带上返回主界面的动画，使用枕镜头
+                clearInterval(sessionInterval);
+                document.body.classList.add('exhale-to-light');
+                document.body.classList.add('pillow-pause');
+                setTimeout(() => { window.location.href = '/'; }, 800);
+                return;
+            }
+
+            const card = document.querySelector('.zen-card');
+
+            // 卡片退场向左漂移并淡出 (ink-exit 时序)
+            card.style.transition = 'transform var(--dur-flow) var(--ease-ink-exit), opacity var(--dur-flow) var(--ease-ink-exit)';
+            card.style.transform = 'translateX(-20px) scale(0.98)';
+            card.style.opacity = '0';
+
+            setTimeout(() => {
+                currentIndex++;
+                renderCard();
+
+                // 将卡片预分配到右侧不可见处准备进场
+                card.style.transition = 'none';
+                card.style.transform = 'translateX(20px) scale(0.98)';
+
+                // 强制浏览器回流
+                void card.offsetWidth;
+
+                // 卡片入场，带微微的落点物理感
+                card.style.transition = 'transform var(--dur-flow) var(--ease-spring-settle), opacity var(--dur-flow) var(--ease-ink-drop)';
+                card.style.transform = 'translateX(0) scale(1)';
+                card.style.opacity = '1';
+            }, 400); // 退场和入场间保持枕平稳过渡
+        }
+
+        // 绑定底部顶部导航退出
+        const exitLink = document.querySelector('header a');
+        if (exitLink) {
+            // 把原有的href移除防止直接跳转
+            exitLink.href = "#";
+            exitLink.addEventListener('click', function(e) {
+                e.preventDefault();
+                clearInterval(sessionInterval);
+                document.body.classList.add('exhale-to-light');
+                document.body.classList.add('pillow-pause');
+                setTimeout(() => { window.location.href = '/'; }, 800);
+            });
+        }
+
+        // 空格快捷键绑定
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.target.matches('input, textarea')) {
+                e.preventDefault();
+                const btn = document.getElementById('drill-reveal-btn');
+                const answerArea = document.getElementById('drill-answer');
+                if (btn && !btn.classList.contains('hidden')) {
+                    revealDrillAnswer();
+                } else if (!answerArea.classList.contains('hidden')) {
+                    nextCard();
+                }
+            }
+        });
+
+        // 启动时初始化数据与页码覆盖（确保数据与HTML初始状态一致，顺便完成第一题替换）
+        renderCard();
+        startTimers();
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+{% endcall %}

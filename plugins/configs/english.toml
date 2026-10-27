@@ -1,0 +1,58 @@
+[subject]
+name = "考研英语一"
+code = "english"
+
+[fsrs]
+desired_retention = 0.85
+
+[card_types.vocabulary]
+label = "词汇卡"
+fields = ["front", "back"]
+front_hint = "单词/短语"
+back_hint = "释义 + 例句 + 常见搭配"
+
+[card_types.sentence]
+label = "长难句卡"
+fields = ["front", "back"]
+front_hint = "英文长难句"
+back_hint = "结构分析 + 中文翻译"
+
+[card_types.reading_strategy]
+label = "阅读题型卡"
+fields = ["front", "back"]
+front_hint = "题型名称（主旨/细节/推断/态度）"
+back_hint = "解题步骤 + 常见陷阱"
+
+[card_types.writing]
+label = "写作句型卡"
+fields = ["front", "back"]
+front_hint = "表达意图（因果/转折/举例）"
+back_hint = "2-3种可替换句型"
+
+[card_types.cloze]
+label = "完形填空卡"
+fields = ["front", "back"]
+front_hint = "___处应填什么？"
+back_hint = "答案 + 辨析"
+
+[error_types]
+vocabulary = "词义混淆"
+grammar = "语法错误"
+inference = "逻辑推断错误"
+reading = "审题偏差"
+
+[rules]
+interleave = false
+normal_cap = 40
+sprint_cap = 20
+
+[chapters]
+list = [
+    "核心词汇",
+    "完形填空",
+    "阅读理解",
+    "新题型",
+    "英译汉",
+    "小作文",
+    "大作文",
+]

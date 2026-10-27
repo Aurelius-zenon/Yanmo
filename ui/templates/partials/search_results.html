@@ -1,0 +1,18 @@
+{% if results %}
+<div class="space-y-3">
+  {% for r in results %}
+  <div class="zen-card p-4">
+    <div class="font-sans text-xs text-ink-light mb-1">{{ r.chapter }}</div>
+    <div class="font-serif text-sm text-ink-dark mb-1">{{ r.front_snippet | safe }}</div>
+    <div class="font-sans text-xs text-ink-light mb-3">{{ r.back_snippet | safe }}</div>
+    <div class="flex gap-2">
+      {% if r.page_number and r.source_id %}
+      <a href="/reader/{{ r.source_id }}?page={{ r.page_number }}" class="font-sans text-xs text-seal hover:text-seal-light no-underline">查看原文 →</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% elif q %}
+<p class="font-sans text-sm text-ink-light text-center py-8">未找到"{{ q }}"相关内容</p>
+{% endif %}

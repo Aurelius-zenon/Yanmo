@@ -1,0 +1,230 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="排布 - 研墨每日排卷", active_nav="plan") %}
+    <!-- SVG 飞白滤镜 (Wabi-sabi) -->
+    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" class="absolute hidden">
+        <defs>
+            <filter id="ink-effect">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="ink" />
+            </filter>
+            <filter id="feibai-filter">
+                <feTurbulence type="turbulence" baseFrequency="0.02" numOctaves="3" seed="1"/>
+                <feDisplacementMap in="SourceGraphic" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none static-paper"></div>
+    <!-- 次级页面背景山势 (轻量化、淡入) -->
+    <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+<div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        
+        <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
+        <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+
+        <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
+        <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
+        <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        
+        <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
+        <!-- 左侧连绵低位起伏 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        
+        <!-- 左侧偏中：峭壁 (Peak 5) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        
+        <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+
+        <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+
+        <!-- 右后方留出余地，仅留平缓余脉 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+    </div>
+
+    <!-- z-20: 悬浮文件名矩阵 (知识点从山谷中升起) -->
+
+
+    <!-- 中场飘带云雾 (横贯山腰, 带有缓慢流动动画) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+
+        <!-- 云层 1: 较低、偏粗的雾带 -->
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;">
+        </div>
+
+        <!-- 云层 2: 较高、纤细的雾带，与云层 1 交错 -->
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;">
+        </div>
+
+        <!-- 云层 3: 小股游离的云气 -->
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;">
+        </div>
+    </div>
+    
+    <style>
+        @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+        @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+        @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    </style>
+    <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        
+        <!-- M2 中近景：左侧厚重，向中部隐没 -->
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+
+        <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+
+    <!-- ========================================== -->
+    </div>
+
+    <header class="h-20 px-10 flex items-center justify-between relative z-10 border-b border-paper-border/50">
+        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-2 font-serif text-sm">
+            ← 返回主案
+        </a>
+        <h1 class="font-serif text-2xl font-black text-ink-dark tracking-widest">今日卷宗 (Daily Plan)</h1>
+        <div class="w-20"></div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-10 relative z-10 custom-scrollbar flex justify-center">
+        <div class="w-full max-w-4xl flex flex-col md:flex-row gap-8">
+
+            <!-- 左侧：算法生成的具体排布清单 -->
+            <div class="flex-1 space-y-6">
+                <div class="flex items-end justify-between mb-4 border-b border-paper-border pb-2">
+                    <h2 class="font-serif text-xl font-bold text-ink-dark">今日棋局：待温故</h2>
+                    <span class="font-sans text-xs text-ink-light">源自记忆沉淀交点</span>
+                </div>
+
+                <!-- 计划组 1：数学 -->
+                <div class="zen-card p-6 border-l-4 border-l-ink-dark group">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-3">
+                            <span class="font-serif text-sm text-paper bg-ink-dark px-2 py-0.5">数学一</span>
+                            <h3 class="font-bold text-ink-dark">导数与微分 / 中值定理</h3>
+                        </div>
+                        <span class="font-serif text-xl text-ink-light font-bold">18<span class="text-xs font-sans font-normal ml-1">题</span></span>
+                    </div>
+                    <ul class="space-y-2 mb-6">
+                        <li class="flex items-center gap-3 font-sans text-sm text-ink-base">
+                            <span class="w-1.5 h-1.5 rounded-full bg-seal"></span>
+                            <span>泰勒展开法的麦克劳林级数应用 <span class="text-ink-light text-xs ml-1">（墨迹渐淡）</span></span>
+                        </li>
+                        <li class="flex items-center gap-3 font-sans text-sm text-ink-base">
+                            <span class="w-1.5 h-1.5 rounded-full bg-seal"></span>
+                            <span>拉格朗日中值定理构造辅助函数 <span class="text-seal text-xs ml-1" data-tip="围棋术语，一口气即将被提，需紧急复习">（打吃）</span></span>
+                        </li>
+                    </ul>
+                    <a href="/review" class="inline-flex font-serif text-sm border-b border-ink-dark text-ink-dark pb-0.5 hover:text-seal hover:border-seal transition-colors">
+                        单独展卷该科目 →
+                    </a>
+                </div>
+
+                <!-- 计划组 2：数据结构 -->
+                <div class="zen-card p-6 border-l-4 border-l-jade group">
+                    <div class="flex justify-between items-center mb-4">
+                        <div class="flex items-center gap-3">
+                            <span class="font-serif text-sm text-jade-bg text-jade border border-jade px-2 py-0.5">专业课</span>
+                            <h3 class="font-bold text-ink-dark">图的遍历与最小生成树</h3>
+                        </div>
+                        <span class="font-serif text-xl text-ink-light font-bold">14<span class="text-xs font-sans font-normal ml-1">题</span></span>
+                    </div>
+                    <ul class="space-y-2 mb-6">
+                        <li class="flex items-center gap-3 font-sans text-sm text-ink-base">
+                            <span class="w-1.5 h-1.5 rounded-full bg-jade"></span>
+                            Kruskal 算法的并查集实现细节 (((新卡片)))
+                        </li>
+                    </ul>
+                    <a href="/review" class="inline-flex font-serif text-sm border-b border-ink-dark text-ink-dark pb-0.5 hover:text-seal hover:border-seal transition-colors">
+                        单独展卷该科目 →
+                    </a>
+                </div>
+            </div>
+
+            <!-- 右侧：算法洞察与雷达操作区 -->
+            <div class="w-full md:w-72 flex flex-col gap-6">
+                <!-- 考试倒计时设置 -->
+                <div class="zen-card p-6">
+                    <h3 class="font-serif text-sm font-bold text-ink-dark mb-3 pb-2 border-b border-ink-pale flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 bg-seal rounded-full block"></span> 目标日期
+                    </h3>
+                    <form hx-post="/htmx/exam-date" hx-target="#exam-date-result" hx-swap="innerHTML" class="flex flex-col gap-3">
+                        <input type="date" name="exam_date" value="{{ plan.exam_date or '' }}" class="bg-paper-dark border border-paper-border px-3 py-2 font-sans text-sm text-ink-base focus:outline-none focus:border-seal w-full">
+                        <div class="flex gap-2">
+                            <button type="submit" class="flex-1 text-xs font-serif text-paper bg-seal border border-seal px-3 py-1.5 hover:bg-seal-light transition-colors">设定</button>
+                            <button type="button" onclick="clearExamDate()" class="text-xs font-sans text-ink-light border border-ink-pale px-3 py-1.5 hover:text-seal hover:border-seal transition-colors">清除</button>
+                        </div>
+                    </form>
+                    <div id="exam-date-result" class="mt-2 text-xs font-sans">
+                        {% if plan.exam_date %}
+                        <p class="text-ink-base">距考试还有 <span class="text-seal font-bold">{{ plan.days_left }}</span> 天</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 行动令 -->
+                <div class="zen-card p-8 text-center bg-paper-light border-seal/20">
+                    <div class="font-serif text-2xl text-ink-light mb-2">待复习</div>
+                    <div class="font-sans text-xs text-ink-light tracking-widest mb-8">今日需复习的卡片总数</div>
+
+                    <a href="/review" class="ink-btn block w-full py-3 font-serif text-sm text-paper transition-all">
+                        <div class="ink-btn-bg" data-stroke="3"></div>
+                        <span class="relative z-10 font-bold tracking-widest">研墨起全卷 (Start All)</span>
+                    </a>
+
+                    <!-- 调整按钮 -->
+                    <button class="block w-full mt-3 py-2 font-sans text-xs text-ink-light hover:text-ink-dark transition-colors">
+                        今日精力有限，削减为 20 题
+                    </button>
+                </div>
+
+                <!-- FSRS 算法透明度揭示 (体现专业度) -->
+                <div class="zen-card p-6 flex-1">
+                    <h3 class="font-serif text-sm font-bold text-ink-dark mb-4 pb-2 border-b border-ink-pale flex items-center gap-2">
+                        <span class="w-1.5 h-1.5 bg-ink-dark rounded-full block"></span> 学情洞察
+                    </h3>
+                    <p class="font-sans text-xs leading-relaxed text-ink-base text-justify">
+                        系统检测到您在<span class="text-seal font-bold inline-block px-1">「中值定理」</span>相关概念处<span class="border-b border-dashed border-ink-base pb-0.5 cursor-help" data-tip="围棋术语，厚=扎实可靠，薄=脆弱易断">棋形渐薄，宜加厚</span>。<br><br>
+                        根据间隔重复记忆分布，新形成的知识点已汇入今日棋局。
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+    <script>
+        function clearExamDate() {
+            const formData = new FormData();
+            formData.append('exam_date', '');
+            fetch('/htmx/exam-date', { method: 'POST', body: formData })
+                .then(r => r.text())
+                .then(html => {
+                    document.getElementById('exam-date-result').innerHTML = '<p class="msg-ok">已清除目标日期</p>';
+                    document.querySelector('input[name="exam_date"]').value = '';
+                });
+        }
+    </script>
+{% endcall %}

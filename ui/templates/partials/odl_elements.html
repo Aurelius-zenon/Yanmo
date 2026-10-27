@@ -1,0 +1,48 @@
+{% if elements %}
+<div class="space-y-2">
+    <div class="flex justify-between items-center px-1 mb-3">
+        <span class="font-serif text-xs text-ink-light tracking-widest">
+            【 结构解析 · 第 {{ page_num }} 页 】
+        </span>
+        <span class="text-[9px] text-ink-pale font-sans border border-ink-pale/30 px-1 rounded-sm">
+            {{ parser }} 解析
+        </span>
+    </div>
+    {% for el in elements %}
+    <div class="border border-paper-border/50 bg-paper p-3 group hover:border-seal/30 transition-colors">
+        <div class="flex justify-between items-start mb-2">
+            {% if el.type == "heading" %}
+            <span class="text-[9px] font-sans text-seal bg-seal/10 px-1.5 py-0.5 border border-seal/20">标题</span>
+            {% elif el.type == "formula" %}
+            <span class="text-[9px] font-sans text-jade bg-jade/10 px-1.5 py-0.5 border border-jade/20">公式</span>
+            {% elif el.type == "table" %}
+            <span class="text-[9px] font-sans text-ink-dark bg-paper-dark px-1.5 py-0.5 border border-paper-border">表格</span>
+            {% elif el.type == "list" %}
+            <span class="text-[9px] font-sans text-ink-dark bg-paper-dark px-1.5 py-0.5 border border-paper-border">列表</span>
+            {% elif el.type == "image" %}
+            <span class="text-[9px] font-sans text-ink-light bg-paper-dark px-1.5 py-0.5 border border-paper-border">图片</span>
+            {% elif el.type == "caption" %}
+            <span class="text-[9px] font-sans text-ink-light bg-paper-dark px-1.5 py-0.5 border border-paper-border">题注</span>
+            {% else %}
+            <span class="text-[9px] font-sans text-ink-pale bg-paper-dark px-1.5 py-0.5 border border-paper-border">段落</span>
+            {% endif %}
+            <form hx-post="/htmx/reader/forge-card" hx-target="closest div" hx-swap="innerHTML" class="opacity-0 group-hover:opacity-100 transition-opacity">
+                <input type="hidden" name="source_id" value="{{ source_id }}">
+                <input type="hidden" name="page_number" value="{{ page_num }}">
+                <input type="hidden" name="element_type" value="{{ el.type }}">
+                <input type="hidden" name="content" value="{{ el.content|e }}">
+                <button type="submit"
+                    class="text-[10px] font-serif text-seal border border-seal/30 px-2 py-0.5 hover:bg-seal/10 transition-colors cursor-pointer">
+                    结丹入匣
+                </button>
+            </form>
+        </div>
+        <p class="text-sm font-sans text-ink-base leading-relaxed line-clamp-4">{{ el.content[:300]|e }}</p>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="text-center py-8">
+    <p class="text-xs font-sans text-ink-pale tracking-widest">此页暂无结构化解析数据</p>
+</div>
+{% endif %}

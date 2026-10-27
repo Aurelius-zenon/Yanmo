@@ -1,0 +1,315 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="典藏 - 纳书入阁", active_nav="import") %}
+    <!-- 次级页面背景山势 (轻量化、淡入) -->
+    <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+<div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        
+        <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
+        <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+
+        <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
+        <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
+        <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        
+        <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
+        <!-- 左侧连绵低位起伏 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        
+        <!-- 左侧偏中：峭壁 (Peak 5) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        
+        <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+
+        <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+
+        <!-- 右后方留出余地，仅留平缓余脉 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+    </div>
+
+    <!-- z-20: 悬浮文件名矩阵 (知识点从山谷中升起) -->
+    
+
+        <!-- 中场飘带云雾 (横贯山腰) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%);
+                mix-blend-mode: screen; opacity: 0.65;">
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.8) 0%, transparent 70%);
+                    left: 10vw; bottom: 22vh; width: 80vw; height: 12vh;
+                    filter: blur(12px) opacity(0.85); transform: rotate(-2deg) scaleY(0.6);">
+        </div>
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.6) 0%, transparent 70%);
+                    left: 35vw; bottom: 26vh; width: 65vw; height: 15vh;
+                    filter: blur(15px) opacity(0.7); transform: rotate(3deg) scaleY(0.5);">
+        </div>
+    </div>
+
+    <!-- 中场飘带云雾 (横贯山腰, 带有缓慢流动动画) -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" 
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%); 
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        
+        <!-- 云层 1: 较低、偏粗的雾带 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;">
+        </div>
+        
+        <!-- 云层 2: 较高、纤细的雾带，与云层 1 交错 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;">
+        </div>
+        
+        <!-- 云层 3: 小股游离的云气 -->
+        <div class="absolute" 
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;">
+        </div>
+    </div>
+    
+    <style>
+        @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+        @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+        @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    </style>
+    <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        
+        <!-- M2 中近景：左侧厚重，向中部隐没 -->
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+
+        <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+
+    <!-- ========================================== -->
+    </div>
+
+    <header class="h-20 px-10 flex items-center justify-between relative z-10 border-b border-paper-border/50">
+        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-2 font-serif text-sm">
+            ← 归匣 (返回主案)
+        </a>
+        <h1 class="font-serif text-2xl font-black text-ink-dark tracking-widest">典藏 (纳书入库)</h1>
+        <div class="w-20"></div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-10 relative z-10 custom-scrollbar flex justify-center">
+        <div class="w-full max-w-2xl flex flex-col gap-8">
+
+            <!-- 拖拽上传区 (模拟画轴卷开) -->
+            <!-- [BACKEND_CONNECT] 纳书入库: 将通过 POST /api/upload/pdf 提交文件。后端拦截后进行 PyMuPDF 抽大纲、Tesseract OCR 识别图像页，然后入库 SQLite FTS5。 -->
+            <div id="drop-zone" class="zen-card h-64 border-2 border-dashed border-ink-pale hover:border-seal transition-colors flex flex-col items-center justify-center text-center cursor-pointer group bg-paper-light relative"
+                 onclick="document.getElementById('file-input').click()">
+                <input type="file" id="file-input" accept=".pdf,.md,.txt" class="hidden" onchange="handleFileSelect(this)">
+                <svg id="drop-icon" class="w-12 h-12 text-ink-pale group-hover:text-seal transition-colors mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"></path>
+                </svg>
+                <h3 id="drop-text" class="font-serif text-xl font-bold text-ink-dark mb-2">铺陈画轴 (拖入典籍)</h3>
+                <p id="drop-hint" class="font-sans text-sm text-ink-light">支持 PDF 讲义、Markdown 笔记。将自动通过 PyMuPDF 解析建库。</p>
+            </div>
+
+            <!-- 模拟上传与解析进度 (HTMX 阶段状态) -->
+            <div id="progress-container" class="zen-card p-6 border-l-4 border-l-ink-dark bg-paper-light hidden transition-all duration-500 opacity-0 translate-y-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="font-serif text-sm font-bold text-ink-dark flex items-center gap-2">
+                        <span id="progress-spinner" class="animate-pulse w-2 h-2 bg-ink-dark rounded-full"></span>
+                        <span id="progress-title">正在研磨解析中...</span>
+                    </h4>
+                    <span id="progress-pct" class="font-sans text-xs text-ink-base font-bold">0%</span>
+                </div>
+                <div class="w-full h-1 bg-ink-pale/50 flex mb-2 overflow-hidden">
+                    <div id="progress-bar" class="bg-ink-dark h-full transition-all duration-300 w-0"></div>
+                </div>
+                <div class="flex justify-between items-center">
+                    <p id="progress-status" class="font-sans text-xs text-ink-light italic">准备解析...</p>
+                    <a href="#" id="read-btn" class="font-sans text-xs text-seal border border-seal/30 bg-seal/5 px-3 py-1 hover:bg-seal hover:text-paper transition-colors hidden tracking-widest">
+                        展卷开读 →
+                    </a>
+                </div>
+            </div>
+
+            <!-- 最近纳书记录 -->
+            <div class="mt-8">
+                <h3 class="font-serif text-sm font-bold text-ink-dark mb-4 border-b border-paper-border pb-2">藏阁记录</h3>
+                {% if sources %}
+                <ul class="space-y-3">
+                    {% for src in sources %}
+                    <li>
+                        <a href="/reader/{{ src.id }}" class="flex justify-between items-center group cursor-pointer hover:bg-paper-dark p-2 -mx-2 transition-colors">
+                            <div class="flex items-center gap-3">
+                                <span class="font-serif text-xs text-paper bg-ink-dark px-2 py-0.5">{{ src.subject }}</span>
+                                <span class="font-sans text-sm text-ink-dark group-hover:text-seal transition-colors">{{ src.title }}</span>
+                            </div>
+                            <span class="font-sans text-xs text-ink-light">{{ src.page_count }}页 · 已入库</span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="font-sans text-sm text-ink-light italic py-4 text-center">尚无典籍入库。请上传 PDF 或 Markdown 文档。</p>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-seal', 'bg-seal/5');
+                dropZone.classList.remove('border-ink-pale');
+                document.getElementById('drop-text').textContent = '松手即可纳入书阁';
+                document.getElementById('drop-icon').classList.add('text-seal', 'scale-110');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-seal', 'bg-seal/5');
+                dropZone.classList.add('border-ink-pale');
+                document.getElementById('drop-text').textContent = '铺陈画轴 (拖入典籍)';
+                document.getElementById('drop-icon').classList.remove('text-seal', 'scale-110');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length) uploadFile(files[0]);
+        });
+
+        function handleFileSelect(input) {
+            if (input.files.length) uploadFile(input.files[0]);
+        }
+
+        function uploadFile(file) {
+            const filename = file.name;
+            const container = document.getElementById('progress-container');
+            const bar = document.getElementById('progress-bar');
+            const pctText = document.getElementById('progress-pct');
+            const statusText = document.getElementById('progress-status');
+            const titleText = document.getElementById('progress-title');
+            const spinner = document.getElementById('progress-spinner');
+            const readBtn = document.getElementById('read-btn');
+
+            // Show progress container
+            container.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                container.classList.remove('opacity-0', 'translate-y-4');
+            });
+
+            // Reset state
+            bar.style.width = '0%';
+            pctText.textContent = '0%';
+            titleText.textContent = '正在研磨解析中...';
+            statusText.textContent = '上传文件: ' + filename;
+            spinner.classList.add('animate-pulse');
+            readBtn.classList.add('hidden');
+
+            document.getElementById('drop-text').textContent = '正在研磨: ' + filename;
+            document.getElementById('drop-hint').textContent = '解析中...';
+
+            // Build FormData
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('title', filename.replace(/\.[^.]+$/, ''));
+            formData.append('subject', '通用');
+            formData.append('chapter', '未分类');
+
+            const xhr = new XMLHttpRequest();
+
+            // Upload progress (0% ~ 50%)
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    const uploadPct = Math.round((e.loaded / e.total) * 50);
+                    bar.style.width = uploadPct + '%';
+                    pctText.textContent = uploadPct + '%';
+                    statusText.textContent = '上传中: ' + filename;
+                }
+            });
+
+            xhr.upload.addEventListener('load', () => {
+                bar.style.width = '50%';
+                pctText.textContent = '50%';
+                statusText.textContent = '正在建立 FTS5 全文索引... (' + filename + ')';
+                // Simulate parsing progress (50% ~ 90%) while waiting for server
+                let fakePct = 50;
+                const iv = setInterval(() => {
+                    fakePct += Math.floor(Math.random() * 8) + 2;
+                    if (fakePct > 90) fakePct = 90;
+                    bar.style.width = fakePct + '%';
+                    pctText.textContent = fakePct + '%';
+                }, 500);
+                xhr._parseInterval = iv;
+            });
+
+            xhr.addEventListener('load', () => {
+                clearInterval(xhr._parseInterval);
+                bar.style.width = '100%';
+                pctText.textContent = '100%';
+                spinner.classList.remove('animate-pulse');
+
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    // Extract source_id from response to verify server-side success
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = xhr.responseText;
+                    const okEl = tmp.querySelector('[data-source-id]');
+                    if (okEl && okEl.dataset.sourceId) {
+                        titleText.textContent = '研磨完毕';
+                        statusText.textContent = '解析完成！已入库 (' + filename + ')';
+                        readBtn.href = '/reader/' + okEl.dataset.sourceId;
+                        readBtn.classList.remove('hidden');
+                        container.classList.remove('border-l-ink-dark');
+                        container.classList.add('border-l-jade');
+                    } else {
+                        // Server returned 200 but import failed (error in response body)
+                        const errEl = tmp.querySelector('.msg-error');
+                        titleText.textContent = '解析异常';
+                        statusText.textContent = errEl ? errEl.textContent : '导入失败，请重试';
+                        container.classList.remove('border-l-ink-dark');
+                        container.classList.add('border-l-seal');
+                    }
+                } else {
+                    titleText.textContent = '解析异常';
+                    statusText.textContent = '导入失败，请重试';
+                    container.classList.remove('border-l-ink-dark');
+                    container.classList.add('border-l-seal');
+                }
+
+                document.getElementById('drop-text').textContent = '铺陈画轴 (拖入典籍)';
+                document.getElementById('drop-hint').textContent = '支持 PDF 讲义、Markdown 笔记。将自动通过 PyMuPDF 解析建库。';
+            });
+
+            xhr.addEventListener('error', () => {
+                clearInterval(xhr._parseInterval);
+                titleText.textContent = '网络异常';
+                statusText.textContent = '上传失败，请检查网络连接';
+                spinner.classList.remove('animate-pulse');
+                container.classList.remove('border-l-ink-dark');
+                container.classList.add('border-l-seal');
+            });
+
+            xhr.open('POST', '/htmx/import');
+            xhr.send(formData);
+        }
+    </script>
+{% endcall %}

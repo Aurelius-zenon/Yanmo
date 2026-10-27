@@ -1,0 +1,7 @@
+{% if plan.days_remaining is not none %}
+<div class="countdown {% if plan.sprint_mode %}countdown-sprint{% endif %}">
+  <span class="countdown-days">{{ plan.days_remaining }}</span>
+  <span class="countdown-label">天</span>
+  {% if plan.sprint_mode %}<span class="countdown-badge">冲刺模式</span>{% endif %}
+</div>
+{% endif %}

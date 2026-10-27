@@ -1,0 +1,28 @@
+{# Plan grouped by subject #}
+{% if grouped %}
+{% for subject, items in grouped.items() %}
+<div class="plan-subject-group">
+    <h3 class="plan-subject-title">
+        <span class="plan-subject-dot" style="background: var(--seal)"></span>
+        {{ subject }}
+        <span class="plan-subject-count">{{ items|length }} 张</span>
+    </h3>
+    <div class="plan-cards">
+        {% for item in items %}
+        <div class="plan-card {% if item.stability < 1 %}urgency-high{% elif item.stability < 3 %}urgency-mid{% else %}urgency-low{% endif %}">
+            <div class="plan-card-chapter">{{ item.chapter }}</div>
+            <div class="plan-card-front">{{ item.front[:80] }}</div>
+            <div class="plan-card-meta">
+                <span>S={{ '%.1f' | format(item.stability) }}</span>
+                <span>{{ item.source_title }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="flex flex-col items-center py-12 text-ink-light">
+    <p class="font-sans text-sm">今日无待复习内容</p>
+</div>
+{% endif %}

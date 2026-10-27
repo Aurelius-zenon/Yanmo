@@ -1,0 +1,57 @@
+[subject]
+name = "考研政治"
+code = "politics"
+
+[fsrs]
+desired_retention = 0.85
+
+[card_types.concept]
+label = "概念辨析卡"
+fields = ["front", "back"]
+front_hint = "概念A vs 概念B"
+back_hint = "区别 + 联系 + 易混点"
+
+[card_types.keypoint]
+label = "要点记忆卡"
+fields = ["front", "back"]
+front_hint = "XX的主要内容/意义是什么？"
+back_hint = "要点1；要点2；要点3"
+
+[card_types.timeline]
+label = "时间线卡"
+fields = ["front", "back"]
+front_hint = "XX事件发生在哪一年？"
+back_hint = "时间 + 背景 + 意义"
+
+[card_types.comparison]
+label = "对比卡"
+fields = ["front", "back"]
+front_hint = "A和B的异同？"
+back_hint = "相同点 + 不同点"
+
+[card_types.analysis_frame]
+label = "分析题框架卡"
+fields = ["front", "back"]
+front_hint = "如何回答XX类分析题？"
+back_hint = "答题框架：原理+材料+结论"
+
+[error_types]
+confusion = "概念混淆"
+memory = "记忆模糊"
+timeline = "时间线错误"
+expression = "表述不准确"
+
+[rules]
+interleave = false
+normal_cap = 50
+sprint_cap = 30
+
+[chapters]
+list = [
+    "马克思主义基本原理",
+    "毛泽东思想和中国特色社会主义理论",
+    "习近平新时代中国特色社会主义思想",
+    "中国近现代史纲要",
+    "思想道德与法治",
+    "形势与政策",
+]

@@ -1,0 +1,36 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="掌卷 - 数据管理", active_nav="admin") %}
+
+    <main class="flex-1 flex items-center justify-center p-10 relative z-10 overflow-y-auto custom-scrollbar">
+        <div class="w-full max-w-4xl">
+
+            {% if not authenticated %}
+            {# ── 登录表单 ── #}
+            <div class="flex flex-col items-center justify-center gap-6 min-h-[60vh]">
+                <h1 class="font-serif text-2xl font-bold text-ink-dark tracking-widest">掌 卷</h1>
+                <p class="font-sans text-xs text-ink-light">数据管理需验证钥匙</p>
+                <form hx-post="/htmx/admin/login" hx-target="#admin-area" hx-swap="innerHTML"
+                      class="flex items-center gap-3">
+                    <input type="password" name="password" placeholder="钥匙..."
+                           class="font-sans text-sm bg-paper-light border border-ink-pale/30 px-4 py-2 text-ink-dark
+                                  focus:outline-none focus:border-ink-base transition-colors w-56"
+                           autocomplete="off" autofocus>
+                    <button type="submit"
+                            class="font-serif text-sm text-paper bg-ink-dark px-4 py-2 hover:bg-seal transition-colors">
+                        入
+                    </button>
+                </form>
+                <div id="admin-area"></div>
+            </div>
+
+            {% else %}
+            {# ── 管理面板 ── #}
+            <div id="admin-area">
+                {% include "partials/admin_dashboard.html" %}
+            </div>
+            {% endif %}
+
+        </div>
+    </main>
+
+{% endcall %}

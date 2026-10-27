@@ -1,0 +1,43 @@
+[subject]
+name = "线性代数"
+code = "linear_algebra"
+
+[fsrs]
+desired_retention = 0.90
+
+[card_types.concept]
+label = "概念卡"
+fields = ["front", "back"]
+
+[card_types.theorem]
+label = "定理卡"
+fields = ["front", "back"]
+
+[card_types.computation]
+label = "计算卡"
+fields = ["front", "back"]
+
+[card_types.judgment]
+label = "判断卡"
+fields = ["front", "choice_a", "choice_b", "answer", "reasoning"]
+
+[error_types]
+calculation = "计算错误"
+concept = "概念理解"
+method = "方法选择"
+reading = "审题错误"
+
+[rules]
+interleave = true
+normal_cap = 30
+sprint_cap = 15
+
+[chapters]
+list = [
+    "行列式",
+    "矩阵",
+    "向量",
+    "线性方程组",
+    "特征值与特征向量",
+    "二次型",
+]

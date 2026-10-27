@@ -1,0 +1,787 @@
+{% from "_macros.html" import page_base %}
+{% call page_base(title="研墨 - 深度学习心流系统", active_nav="home") %}
+
+    <svg class="ink-breath" viewBox="0 0 1440 900" preserveAspectRatio="none">
+        <path fill="var(--color-seal, #8C2220)" opacity="0.035">
+            <animate attributeName="d" dur="25s" repeatCount="indefinite"
+                values="M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z;
+                        M0,420 Q180,500 360,410 T720,470 T1080,400 T1440,460 V900 H0 Z;
+                        M0,460 Q180,390 360,470 T720,410 T1080,450 T1440,420 V900 H0 Z;
+                        M0,450 Q180,380 360,450 T720,420 T1080,460 T1440,430 V900 H0 Z" />
+        </path>
+        <path fill="var(--color-jade, #5D7A6A)" opacity="0.02">
+            <animate attributeName="d" dur="30s" repeatCount="indefinite"
+                values="M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z;
+                        M0,520 Q240,550 480,490 T960,530 T1440,480 V900 H0 Z;
+                        M0,490 Q240,470 480,530 T960,470 T1440,520 V900 H0 Z;
+                        M0,500 Q240,450 480,520 T960,480 T1440,510 V900 H0 Z" />
+        </path>
+    </svg>
+    <div class="noise-overlay"></div>
+    <div class="ember-field">
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div><div class="ember"></div><div class="ember"></div>
+        <div class="ember"></div>
+    </div>
+
+    <!-- 色温昼夜循环控制 (Circadian Rhythm) -->
+    <script>
+        function updateCircadianTime() {
+            const h = new Date().getHours();
+            let time = 'midday';
+            if (h >= 6 && h < 10) time = 'morning';
+            else if (h >= 10 && h < 17) time = 'midday';
+            else if (h >= 17 && h < 20) time = 'evening';
+            else time = 'night';
+            document.documentElement.setAttribute('data-time', time);
+        }
+        updateCircadianTime();
+        setInterval(updateCircadianTime, 60000);
+    </script>
+    <style>
+        /* 屏蔽原生滚动条以配古风 */
+        .zen-scroll::-webkit-scrollbar { width: 4px; }
+        .zen-scroll::-webkit-scrollbar-track { background: transparent; }
+        .zen-scroll::-webkit-scrollbar-thumb { background: var(--color-ink-pale); border-radius: 4px; }
+    </style>
+
+    <!-- 远山脉络 (M4, M3) 位于悬浮字体 (z-20) 之后 -->
+        <!-- 远山脉络 (M3 切片重组) 位于悬浮字体 (z-20) 之后 -->
+        <!-- 远山脉络 (极远 M4 + 远景 M3) 位于悬浮字体之前，共同构建深远层次 -->
+    <div id="mountain-system-far" class="pointer-events-none absolute inset-0 z-10 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        
+        <!-- ================= M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） ================= -->
+        <!-- 引入 6远山 (6_far_mountain.png) 作为最深层的群山。彻底打破对称！只在左侧及中左侧铺展，右侧由于透视和云雾完全留白 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <!-- 远方一抹极淡的山脉，从中央向右逐渐隐没 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+
+        <!-- ================= M4 远山连绵（填充右段与中央缝隙） ================= -->
+        <!-- 引入 5远山 (5_far_mountain.png) 作为中远景，填补中央到右侧的空白，托起前方的险峰 -->
+        <!-- 右侧拉平、拉宽，用作云盖下压抑但坚实的背景 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <!-- 中左偏沉，与前方的 M3 形成深浅错落的遮挡关系 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        
+        <!-- ================= M3 远景峰（主峰拔地而起） ================= -->
+        <!-- 左侧连绵低位起伏 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        
+        <!-- 左侧偏中：峭壁 (Peak 5) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        
+        <!-- 绝对的视觉中心：巍峨主峰 (Peak 3)，傲立于中偏左 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+
+        <!-- 中部向右的过渡群峰，逐渐平缓 (Peak 2 & 1) -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+
+        <!-- 右后方留出余地，仅留平缓余脉 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+    </div>
+
+    <!-- 悬浮文件名矩阵：分层穿插于山脉与云雾之间 -->
+    <!-- 深层：大号标题在远山之后，如山谷中的石碑 -->
+    <div class="floating-titles floating-titles-deep" id="floating-titles-deep"></div>
+    <!-- 浅层：小号笔记在云雾之上，如近处飘过的纸笺 -->
+    <div class="floating-titles floating-titles-near" id="floating-titles-near"></div>
+
+    <div id="mountain-system-close" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        
+        <!-- M2 中近景：左侧厚重，向中部隐没 -->
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+
+        <!-- M1 极近景：画龙点睛的巨大右前压阵主山 -->
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+
+    <!-- ========================================== -->
+
+    <svg xmlns="http://www.w3.org/2000/svg" version="1.1" class="absolute hidden">
+        <defs>
+            <filter id="ink-effect">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="ink" />
+            </filter>
+            <!-- 飞白/毛笔残缺滤镜，给所有手写 SVG 赋予生命力 -->
+            <filter id="feibai-filter">
+                <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="3" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- 音频引擎已由 page_base 外壳加载，此处仅保留旧 audio 标签兼容 -->
+    <audio id="focus-audio" loop preload="auto">
+        <source src="/static/audio/tvari-tvari-tokyo-cafe-159065.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- 【生辰贺彩】设置区：对齐底部书阁把手，摒除系统原生黑匣日历弹窗 -->
+    <div class="absolute bottom-0 right-10 h-12 z-[100] flex items-center gap-3 text-ink-pale hover:text-ink-dark transition-colors font-serif group">
+        <label class="cursor-help text-sm tracking-widest relative mt-0.5" data-tip="设此生辰，岁岁破冰有吉乐逢">定生辰<span class="absolute -bottom-1 left-0 w-full h-px bg-current opacity-30 group-hover:opacity-100 transition-opacity"></span></label>
+        <div class="relative flex items-center font-sans text-xs mt-1">
+            <input type="text" id="bday-mm" maxlength="2" inputmode="numeric" pattern="[0-9]*" placeholder="月" class="w-6 bg-transparent border-b border-dashed border-ink-pale/70 outline-none text-center text-ink-base focus:border-seal transition-colors cursor-text focus:outline-none placeholder-ink-pale/50" onchange="saveBday()">
+            <span class="text-ink-pale mx-1.5 opacity-50">·</span>
+            <input type="text" id="bday-dd" maxlength="2" inputmode="numeric" pattern="[0-9]*" placeholder="日" class="w-6 bg-transparent border-b border-dashed border-ink-pale/70 outline-none text-center text-ink-base focus:border-seal transition-colors cursor-text focus:outline-none placeholder-ink-pale/50" onchange="saveBday()">
+        </div>
+        <script>
+            function saveBday() {
+                let mm = document.getElementById('bday-mm').value;
+                let dd = document.getElementById('bday-dd').value;
+                if(mm && dd) {
+                    mm = mm.replace(/\D/g,'').padStart(2, '0');
+                    dd = dd.replace(/\D/g,'').padStart(2, '0');
+                    localStorage.setItem('yanmo_birthday', `2000-${mm}-${dd}`);
+                }
+            }
+            // 恢复生日设置
+            var bdaySet = localStorage.getItem('yanmo_birthday');
+            if (bdaySet && bdaySet.length >= 10) {
+                document.getElementById('bday-mm').value = bdaySet.substring(5, 7);
+                document.getElementById('bday-dd').value = bdaySet.substring(8, 10);
+            }
+        </script>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 幕一：破冰 (Flow Starter)     -->
+    <!-- ========================================== -->
+    <div id="flow-starter" class="fixed inset-0 z-50 flex flex-col justify-center items-center bg-paper-light backdrop-blur-sm">
+        <div class="absolute inset-0 z-0 opacity-40 mix-blend-multiply pointer-events-none texture-paper"></div>
+        <div class="z-10 max-w-3xl px-8 flex flex-col items-center">
+            <div class="text-seal font-serif text-sm font-bold tracking-[0.3em] mb-12 uppercase opacity-80">
+                · 每日心流起子 ·
+            </div>
+            <div class="text-center mb-10 ink-text">
+                <p class="font-serif text-2xl md:text-3xl text-ink-dark leading-relaxed font-bold mb-4">
+                    “微积分中的极限不是一堵墙，<br>而是变量无限演进的真实归宿。”
+                </p>
+                <p class="font-sans text-ink-light text-sm tracking-widest italic uppercase">
+                    "The limit is not a boundary that traps you, <br>but the inevitable tendency of an infinite process."
+                </p>
+            </div>
+            <button id="enter-flow" class="ink-btn group relative px-10 py-3 overflow-hidden text-paper font-serif text-sm tracking-widest transition-colors duration-300" onclick="document.body.classList.add('pillow-pause'); setTimeout(()=>document.body.classList.remove('pillow-pause'), 1200);">
+                <div class="ink-btn-bg" data-stroke="3"></div>
+                <span class="relative z-10 font-bold">入定 · 开启今日修行</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 幕二：书案定焦 (The Focal Desk) -->
+    <!-- ========================================== -->
+    <div id="main-dashboard" class="flex-1 flex flex-col h-full bg-transparent relative z-40 opacity-0 scale-95 transition-all duration-1000 ease-out group/desk pointer-events-none">
+        <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none texture-paper"></div>
+
+        <!-- 顶部：全息吸附栏 (Raycast-like Progressive Disclosure) -->
+                        <header class="absolute top-0 left-0 right-0 h-20 px-10 flex items-center justify-between z-50 pointer-events-auto">
+            <!-- 左侧：品牌与基础看板 -->
+            <div class="flex items-center gap-6">
+                <h1 class="font-serif text-2xl font-black text-ink-dark tracking-[0.2em] opacity-80 hover:opacity-100 transition-opacity mr-2">研墨</h1>
+
+                <div class="flex items-center gap-2 mt-1">
+                    <!-- 香篆计时器 (Zen Timer) -->
+                    <!-- 内功心法: Ultradian BRAC: alertness ≈ sin(2πt/90min); max session = 90min -->
+                    <div class="relative" id="timer-dropdown-container">
+                        <div id="zen-timer" class="flex items-center gap-1.5 cursor-pointer group py-2 transition-colors opacity-80 hover:opacity-100" onclick="toggleTimerMenu()">
+                            <svg id="timer-icon" class="w-4 h-4 text-seal transition-transform duration-500 yanmo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>
+                            <span class="font-sans text-base text-ink-base tracking-widest transition-colors" id="timer-text">点香 (时辰)</span>
+                        </div>
+
+                        <!-- 下拉时间配置面板 -->
+                        <div id="timer-menu" class="absolute left-0 top-full mt-2 w-64 bg-paper-light border border-paper-border shadow-2xl z-50 hidden flex-col p-4">
+                            <div class="flex justify-between items-center mb-4 pb-2 border-b border-paper-border">
+                                <span class="font-serif text-sm font-bold text-ink-dark flex items-center gap-2"><div class="w-1.5 h-1.5 bg-seal rounded-full"></div> 燃香计时</span>
+                                <button onclick="stopTimer()" class="text-xs text-seal hover:text-seal-light font-sans hidden" id="stop-timer-btn">掐断</button>
+                            </div>
+                            <div class="space-y-2 mb-4">
+                                <button onclick="startCustomTimer(25)" class="w-full flex justify-between items-center p-2 hover:bg-paper-dark border border-transparent hover:border-ink-pale transition-colors text-left">
+                                    <div class="font-serif text-sm text-ink-dark">一刻 (25分钟)</div>
+                                    <span class="text-ink-pale">→</span>
+                                </button>
+                                <button onclick="startCustomTimer(50)" class="w-full flex justify-between items-center p-2 hover:bg-paper-dark border border-transparent hover:border-ink-pale transition-colors text-left">
+                                    <div class="font-serif text-sm text-ink-dark">半时 (50分钟)</div>
+                                    <span class="text-ink-pale">→</span>
+                                </button>
+                                <button onclick="startCustomTimer(90)" class="w-full flex justify-between items-center p-2 hover:bg-paper-dark border border-transparent hover:border-ink-pale transition-colors text-left">
+                                    <div class="font-serif text-sm text-ink-dark">大场 (90分钟)</div>
+                                    <span class="text-ink-pale">→</span>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="custom-time-input" placeholder="自定(分)" class="w-full bg-transparent border-b border-ink-pale py-1 px-2 font-sans text-xs text-ink-dark focus:outline-none focus:border-ink-dark" min="1" max="180">
+                                <button onclick="startCustomTimer()" class="bg-paper-dark border border-paper-border px-3 py-1 font-serif text-xs text-ink-dark hover:border-seal hover:text-seal transition-colors">落笔</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <span class="text-ink-pale text-[10px] font-light mx-2 hidden md:inline">|</span>
+
+                    <!-- 今日专注轻量提示与弹窗 (Pop-over) -->
+                    <div class="relative group/stats py-6">
+                        {% set today_h = focus_stats.today_ms // 3600000 %}
+                        {% set today_m = (focus_stats.today_ms % 3600000) // 60000 %}
+                        <div class="cursor-pointer flex items-center gap-1.5 transition-colors text-base font-sans text-ink-base tracking-widest opacity-80 hover:opacity-100 pb-0.5">
+                            专注 {{ today_h }}h {{ today_m }}m
+                        </div>
+
+                        <!-- 悬浮数据面板 -->
+                        <div class="absolute left-1/2 -translate-x-1/2 top-full -mt-2 w-64 text-ink-base z-50 opacity-0 invisible group-hover/stats:opacity-100 group-hover/stats:visible transition-all duration-300 transform translate-y-2 group-hover/stats:translate-y-0 pointer-events-none group-hover/stats:pointer-events-auto">
+                            <div class="bg-paper-light border border-paper-border shadow-[0_20px_40px_rgba(0,0,0,0.08)] p-5">
+                                <div class="flex justify-between items-center mb-4 pb-2 border-b border-ink-pale/30">
+                                    <span class="font-serif text-sm font-bold text-ink-dark block">学时小计</span>
+                                    <a href="/tracker" class="text-[10px] text-seal hover:text-seal-light font-sans transition-colors">详观印迹 →</a>
+                                </div>
+                                <div class="space-y-5">
+                                    {% set week_h = focus_stats.week_ms // 3600000 %}
+                                    {% set week_m = (focus_stats.week_ms % 3600000) // 60000 %}
+                                    <div>
+                                        <div class="flex justify-between text-[10px] font-sans text-ink-light mb-1.5">
+                                            <span>本周专注</span>
+                                            <span>{{ week_h }}h {{ week_m }}m</span>
+                                        </div>
+                                        {% set week_pct = [focus_stats.week_ms * 100 // (20 * 3600000), 100] | min if focus_stats.week_ms > 0 else 0 %}
+                                        <div class="w-full h-1 bg-ink-pale/30 overflow-hidden">
+                                            <div class="h-full bg-seal" style="width: {{ week_pct }}%"></div>
+                                        </div>
+                                    </div>
+                                    {% set month_h = focus_stats.month_ms // 3600000 %}
+                                    {% set month_m = (focus_stats.month_ms % 3600000) // 60000 %}
+                                    <div class="grid grid-cols-2 gap-3 text-center">
+                                        <div class="bg-paper-dark p-2 border border-paper-border transition-colors hover:border-ink-pale">
+                                            <div class="text-[10px] text-ink-light mb-1 font-serif">今日</div>
+                                            <div class="font-serif text-base font-bold text-ink-dark">{{ today_h }}h {{ today_m }}m</div>
+                                        </div>
+                                        <div class="bg-paper-dark p-2 border border-paper-border transition-colors hover:border-ink-pale">
+                                            <div class="text-[10px] text-ink-light mb-1 font-serif">本月</div>
+                                            <div class="font-serif text-base font-bold text-ink-dark">{{ month_h }}h {{ month_m }}m</div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-4 pt-3 border-t border-ink-pale/30 text-[10px] text-ink-light italic text-center leading-relaxed">
+                                        “不积小流，无以成江海。”
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 桌面中央绝对定位：随性写意全息音乐卡片 (Wabi-sabi Ink Player) -->
+            <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[60]">
+                <!-- 取消边框，采用水墨融入纸面的写意形式 (飞白滤镜+正片叠底) -->
+                <div class="flex items-center py-2 px-6 gap-6 mix-blend-multiply relative group">
+                    <!-- 泼墨底影 (模拟一笔随意的淡墨作为背景) -->
+                    <div class="hover-stroke-bg absolute inset-0 w-full h-full pointer-events-none" data-stroke="1"></div>
+
+                    <!-- 播放/暂停 (毛笔大字) -->
+                    <button id="audio-play-btn" onclick="if(window.audioEngine) window.audioEngine.togglePlay()" class="font-serif text-3xl font-black text-ink-dark hover:text-seal transition-colors scale-y-110 tracking-widest relative z-10 drop-shadow-sm">
+                        奏
+                    </button>
+
+                    <!-- 下一曲 (小楷随笔) -->
+                    <button onclick="if(window.audioEngine) window.audioEngine.playNext(true)" class="font-serif text-lg font-bold text-ink-base hover:text-ink-dark transition-colors relative z-10">
+                        转
+                    </button>
+
+                    <!-- 曲目显示 (枯笔横贯) -->
+                    <div class="relative flex flex-col items-center justify-center min-w-[140px] px-2">
+                        <div id="audio-track-name" class="font-serif text-sm font-bold text-ink-dark tracking-[0.1em] z-10 ink-text overflow-hidden whitespace-nowrap text-ellipsis max-w-[140px] text-center">
+                            专注白噪 - 风过竹林
+                        </div>
+                        <!-- 水墨一抹下划线 -->
+                        <div class="absolute top-1/2 mt-3 w-[120%] h-[12px] opacity-40 pointer-events-none hover-stroke-bg" data-stroke="2"><div class="absolute inset-0 bg-ink-light mix-blend-color"></div></div>
+                    </div>
+
+                    <!-- 模式切换与印章回馈 -->
+                    <div class="flex items-center gap-5 border-l border-ink-pale/50 pl-5 relative z-10 fei-bai">
+                        <!-- 模式文字 -->
+                        <button onclick="if(window.audioEngine){ const modes=['shuffle','list','single']; let idx = modes.indexOf(window.audioEngine.mode); window.audioEngine.setMode(modes[(idx+1)%3]); }" class="font-serif text-base font-bold text-ink-base hover:text-ink-dark transition-colors relative">
+                            <span id="audio-mode-icon" class="italic">散</span>
+                        </button>
+
+                        <div class="flex items-center gap-3 font-serif font-black">
+                            <!-- 赏：设计为一枚手工印章 (带倾斜与边框) -->
+                            <button id="btn-rate-like" onclick="if(window.audioEngine && window.audioEngine.getCurrentTrack()) window.audioEngine.saveRating(window.audioEngine.getCurrentTrack().src, 'like')" class="text-ink-pale hover:text-seal transition-colors border border-current rounded-[2px] px-1 text-[13px] transform -rotate-3 shadow-sm leading-relaxed">
+                                赏
+                            </button>
+                            <!-- 弃：随笔废弃符号 -->
+                            <button id="btn-rate-dislike" onclick="if(window.audioEngine && window.audioEngine.getCurrentTrack()) window.audioEngine.saveRating(window.audioEngine.getCurrentTrack().src, 'dislike'); if(window.audioEngine) window.audioEngine.playNext(true);" class="text-ink-pale hover:text-ink-dark transition-colors px-1 text-[13px] transform hover:rotate-6 opacity-70 hover:opacity-100">
+                                弃
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：全局搜索与快捷记录 -->
+            <div class="flex items-center gap-6 mt-1">
+                <!-- 唤醒式搜索：点击图标或 Cmd+K 展开 -->
+                <div class="flex items-center gap-2 cursor-pointer font-sans text-base tracking-widest text-ink-base transition-colors group opacity-80 hover:opacity-100" onclick="toggleGlobalSearch()">
+                    <svg class="w-4 h-4 text-ink-light group-hover:text-ink-dark transition-colors duration-300 yanmo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+                    <span>寻章 <span class="text-sm opacity-60 ml-0.5">(Cmd+K)</span></span>
+                </div>
+
+                <div class="w-px h-3 bg-paper-border"></div>
+
+                <button onclick="openQuickCapture()" class="flex items-center gap-2 transition-colors font-sans text-base text-ink-base tracking-widest group opacity-80 hover:opacity-100">
+                    <svg class="w-4 h-4 text-seal transition-colors duration-300 yanmo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg> 闪念录帖
+                </button>
+            </div>
+        </header>
+
+        <!-- 空间右侧：记忆宫殿法 -> 印迹 (学情全景) -->
+        <a href="/tracker" class="absolute right-0 top-1/2 transform -translate-y-1/2 w-12 h-40 flex items-center justify-center z-10 group cursor-pointer text-ink-pale hover:text-ink-dark transition-all duration-500 pointer-events-auto">
+            <span class="font-serif text-xs tracking-widest" style="writing-mode: vertical-rl;">
+                印迹·全景
+                <span class="inline-block transform rotate-90 ml-2">→</span>
+            </span>
+        </a>
+
+        <!-- 正中央漏斗焦点：案头 (The Desk) -->
+        <div class="flex-1 flex flex-col items-center justify-center z-10 px-8 relative mt-12 transition-all duration-700" id="desk-center">
+
+            <!-- 状态 1：有未竟之课 (Trial) -->
+            <!-- [BACKEND_CONNECT] 首页状态路由: FastAPI 端点根据记忆曲线当前待复习卡片数量渲染 Trial 或 Return 状态 (HTMX: hx-get="/api/desk/status") -->
+            <div id="status-trial" class="flex flex-col items-center text-center max-w-lg transition-all duration-700 opacity-100 translate-y-0 pointer-events-auto">
+                <div class="w-1.5 h-1.5 bg-seal rounded-full mb-8 opacity-80 animate-pulse"></div>
+                <h2 class="font-serif text-3xl font-bold text-ink-dark mb-6 leading-relaxed">
+                    砚中墨满<br>
+                    <span class="text-lg mt-2 block font-normal text-ink-light">尚有数帖残卷待<span data-tip="温习旧知，使墨迹重新鲜活" class="border-b border-dashed border-ink-pale cursor-help">温故</span>。</span>
+                </h2>
+                <p class="font-sans text-xs text-ink-light tracking-wide mb-12">
+                    {% if plan.mix %}
+                        {% set subjects = plan.mix | map(attribute='source_subject') | unique | list %}
+                        今日尚有 {{ plan.mix_count }} 帖待温故。{% if subjects %}涉及：{{ subjects | join('、') }}。{% endif %}
+                    {% else %}
+                        暂无待复习内容，可自由研读新卷。
+                    {% endif %}
+                </p>
+                <a href="/review" class="ink-btn relative group px-12 py-3 overflow-hidden font-serif tracking-widest text-sm text-paper hover:text-paper transition-colors">
+                    <div class="ink-btn-bg" data-stroke="4"></div>
+                    <span class="relative z-10 flex items-center gap-2">
+                        <svg class="w-4 h-4 opacity-90 yanmo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                        </svg>
+                        <span class="text-base font-bold">展卷落笔</span>
+                    </span>
+                </a>
+            </div>
+
+            <!-- 状态 2：功课已结 (The Return) - 默认隐藏，右下角演示开关切换 -->
+            <div id="status-return" class="absolute inset-0 flex flex-col items-center justify-center text-center max-w-lg mx-auto transition-all duration-700 opacity-0 translate-y-10 pointer-events-none">
+                <svg class="w-14 h-14 text-jade opacity-70 mb-6 mx-auto drop-shadow-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>
+                <h2 class="font-serif text-3xl font-bold text-ink-dark mb-4 leading-relaxed">
+                    今日温故已毕。
+                </h2>
+                <p class="font-sans text-sm text-ink-base tracking-wide mb-12 italic">
+                    宜修身敛神，或展卷觅新知。
+                </p>
+                <!-- 引导向下拉开书架 -->
+                <button onclick="toggleLibrary()" class="font-serif text-xs text-ink-light hover:text-ink-dark border-b border-ink-pale hover:border-ink-dark pb-1 transition-colors flex items-center gap-2">
+                    展下卷 (开启书库) <span class="text-ink-pale relative top-0.5">↓</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 空间底部：记忆宫殿法 -> 引经据典 / 游园书库 (Progressive Disclosure) -->
+        <div id="library-drawer" class="absolute bottom-0 left-0 right-0 bg-paper-dark border-t border-paper-border/50 transform translate-y-[calc(100%-3rem)] transition-transform duration-700 cubic-bezier(0.4, 0, 0.2, 1) z-[90] pointer-events-auto">
+            <!-- 唤醒把手 -->
+            <div class="h-12 flex items-center justify-center cursor-pointer group" onclick="toggleLibrary()">
+                <span class="font-sans text-base text-ink-light tracking-widest group-hover:text-ink-dark transition-colors flex items-center gap-2">
+                    <span id="library-arrow" class="transition-transform duration-500">↑</span>
+                    典籍书阁 (PDF Lib)
+                    <span id="library-arrow-right" class="transition-transform duration-500">↑</span>
+                </span>
+            </div>
+
+            <!-- 书库内容 -->
+            <div class="p-10 pt-2 h-[45vh] overflow-y-auto custom-scrollbar">
+                <div class="max-w-5xl mx-auto">
+                    <div class="flex justify-between items-center mb-8 border-b border-ink-pale pb-4">
+                        <h2 class="font-serif text-xl font-bold text-ink-dark flex items-center gap-3"><svg class="w-6 h-6 text-seal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>游园阅卷</h2>
+                        <a href="/import" class="text-sm font-sans text-ink-base bg-paper border border-paper-border px-5 py-2 hover:border-seal hover:text-seal transition-colors flex items-center gap-2">
+                            <svg class="w-4 h-4 transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 10h6"/><path d="M12 7v6"/></svg> 研墨添书
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 stagger-in">
+                        {% for src in sources %}
+                        <a href="/reader/{{ src.id }}" class="block group cursor-pointer transition-reader book-card {% if loop.index % 2 == 1 %}legendary{% else %}epic{% endif %}">
+                            <div class="aspect-[3/4] border {% if loop.index % 2 == 1 %}border-seal/30{% else %}border-jade/30{% endif %} bg-paper shadow-sm mb-4 relative overflow-hidden flex items-center justify-center transition-all {% if loop.index % 2 == 1 %}hover:border-seal{% else %}hover:border-jade{% endif %} hover:shadow-md ">
+                                <div class="font-serif text-5xl {% if loop.index % 2 == 1 %}text-seal/20 hover:text-seal{% else %}text-jade/20 hover:text-jade{% endif %} transition-colors">{{ src.title[0] if src.title else '书' }}</div>
+                                <div class="absolute bottom-0 left-0 right-0 h-1 {% if loop.index % 2 == 1 %}bg-seal{% else %}bg-jade{% endif %} transform scale-x-0  transition-transform origin-left"></div>
+                            </div>
+                            <h3 class="font-serif text-sm font-bold text-paper truncate">{{ src.title }}</h3>
+                            <p class="font-sans text-xs text-paper/70 mt-1">{{ src.subject }} · {{ src.page_count }}页</p>
+                        </a>
+                        {% endfor %}
+
+                        <a href="/import" class="ink-btn block group cursor-pointer book-card ghost">
+                            <div class="aspect-[3/4] border border-ink-pale border-dashed bg-transparent mb-4 relative flex items-center justify-center transition-all group-hover:bg-paper-light group-hover:border-ink-dark">
+                                <svg class="w-10 h-10 text-ink-pale group-hover:text-ink-dark transition-all transform duration-500 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                                <div class="ink-btn-bg opacity-0 group-hover:opacity-10" data-stroke="2"></div>
+                            </div>
+                            <h3 class="font-serif text-sm text-ink-light truncate text-center">导入新文稿...</h3>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局寻章弹窗 (Global Search Cmd+K) -->
+    <!-- [BACKEND_CONNECT] 寻章接口: 实时防抖触发 GET /api/search?q={query}，后端执行 SQLite FTS5 MATCH 查询并返回 HTML 高亮片段 -->
+    <div id="global-search-modal" class="fixed inset-0 z-[120] hidden bg-paper-dark/80 backdrop-blur-sm flex items-start justify-center pt-[15vh] transition-all opacity-0">
+        <div class="zen-card w-full max-w-2xl bg-paper relative shadow-2xl transform scale-95 transition-all text-ink-base flex flex-col max-h-[70vh]">
+            <div class="px-6 py-4 border-b border-ink-pale/50 flex items-center gap-3">
+                <svg class="w-5 h-5 text-ink-light" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                <input type="text" id="global-search-input" placeholder="输入关键字寻章... (支持拼音与全文检索)" class="w-full bg-transparent font-sans text-lg text-ink-dark focus:outline-none placeholder-ink-pale"
+                    hx-post="/htmx/search" hx-trigger="input changed delay:300ms" hx-target="#global-search-results" hx-swap="innerHTML" name="q">
+                <button onclick="toggleGlobalSearch()" class="text-[10px] font-sans text-ink-light bg-paper-dark px-2 py-1 rounded border border-paper-border hover:text-ink-dark">ESC</button>
+            </div>
+            <div id="global-search-results" class="flex-1 overflow-y-auto custom-scrollbar p-0 bg-paper-light">
+                <div class="px-6 py-8 text-center text-ink-light italic text-sm font-sans">
+                    输入以检索书阁中的 PDF 讲义、Markdown 笔记与朱批闪念...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局闪念录帖弹窗 (Quick Capture Modal) -->
+    <div id="quick-capture-modal" class="fixed inset-0 z-[100] hidden bg-paper-dark/80 backdrop-blur-sm flex items-center justify-center transition-all">
+        <div class="zen-card w-full max-w-lg p-8 bg-paper relative shadow-2xl transform scale-100 border border-seal/20">
+            <button type="button" onclick="closeQuickCapture()" class="absolute top-4 right-4 text-ink-pale hover:text-seal transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <h3 class="font-serif text-lg text-ink-dark font-bold mb-4 border-b border-ink-pale pb-2 flex items-center gap-2">
+                <span class="w-1.5 h-1.5 bg-seal rounded-full"></span> 提笔闪念 (Cmd+N)
+            </h3>
+            <form id="qc-form" hx-post="/htmx/create-card" hx-target="#qc-result" hx-swap="innerHTML">
+                <input type="hidden" name="card_type" value="concept">
+                <input type="hidden" name="chapter" id="qc-chapter" value="未分类">
+                <textarea id="qc-front" name="front" required class="w-full bg-transparent border-b border-dashed border-ink-pale py-2 font-serif text-base text-ink-dark focus:outline-none focus:border-ink-dark resize-none min-h-[100px] leading-relaxed mb-4 placeholder-ink-pale" placeholder="灵光乍现...记下这一秒的考点或盲区 (支持 Markdown)"></textarea>
+
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <div class="relative w-32" id="qc-dropdown-container">
+                            <button type="button" onclick="toggleQcDropdown()" class="w-full bg-transparent border-b border-ink-pale py-1 font-sans text-xs text-ink-base hover:border-ink-dark transition-colors flex justify-between items-center text-left">
+                                <span id="qc-subject-selected">无名散帖</span>
+                                <svg class="w-3 h-3 text-ink-light" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </button>
+                            <div id="qc-subject-dropdown" class="absolute left-0 bottom-full mb-1 w-full bg-paper border border-paper-border shadow-lg z-20 hidden transform transition-all">
+                                <ul class="font-sans text-xs py-1 text-ink-dark">
+                                    <li><button type="button" onclick="selectQcSubject('无名散帖')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">无名散帖</button></li>
+                                    {% for src in sources %}
+                                    {% if src.subject %}
+                                    <li><button type="button" onclick="selectQcSubject('{{ src.subject }}')" class="w-full text-left px-3 py-1.5 hover:bg-seal/10 hover:text-seal transition-colors">{{ src.subject }}</button></li>
+                                    {% endif %}
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+                        <a href="/add-card" class="text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border-b border-transparent hover:border-ink-dark pb-0.5">欲图文并茂？转案头细录</a>
+                    </div>
+                    <button type="submit" class="ink-btn font-serif text-xs text-paper px-6 py-2 transition-colors relative">
+                        <div class="ink-btn-bg" data-stroke="1"></div>
+                        <span class="relative z-10 font-bold tracking-widest">入匣收纳</span>
+                    </button>
+                </div>
+                <div id="qc-result" class="mt-3 text-xs font-sans"></div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script>
+        
+        // ==== 全局寻章 Cmd+K 逻辑 ====
+        var isSearchOpen = false;
+        function toggleGlobalSearch() {
+            const modal = document.getElementById('global-search-modal');
+            const input = document.getElementById('global-search-input');
+            isSearchOpen = !isSearchOpen;
+            if(isSearchOpen) {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    modal.querySelector('.zen-card').classList.remove('scale-95');
+                    input.focus();
+                }, 10);
+            } else {
+                modal.classList.add('opacity-0');
+                modal.querySelector('.zen-card').classList.add('scale-95');
+                setTimeout(() => modal.classList.add('hidden'), 300);
+            }
+        }
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+                e.preventDefault();
+                toggleGlobalSearch();
+            }
+            if (e.key === 'Escape' && isSearchOpen) {
+                toggleGlobalSearch();
+            }
+        });
+
+        // ==== 画卷式抽屉：PDF 书库展开 ====
+        let libraryOpen = false;
+        function toggleLibrary() {
+            const drawer = document.getElementById('library-drawer');
+            const arr1 = document.getElementById('library-arrow');
+            const arr2 = document.getElementById('library-arrow-right');
+            const desk = document.getElementById('desk-center');
+
+            libraryOpen = !libraryOpen;
+            if (libraryOpen) {
+                drawer.classList.remove('translate-y-[calc(100%-3rem)]');
+                drawer.classList.add('translate-y-0', 'shadow-[0_-20px_40px_rgba(0,0,0,0.05)]');
+                arr1.classList.add('rotate-180');
+                arr2.classList.add('rotate-180');
+                desk.style.transform = "translateY(-10vh) scale(0.95)";
+                desk.style.opacity = "0.3";
+            } else {
+                drawer.classList.add('translate-y-[calc(100%-3rem)]');
+                drawer.classList.remove('translate-y-0', 'shadow-[0_-20px_40px_rgba(0,0,0,0.05)]');
+                arr1.classList.remove('rotate-180');
+                arr2.classList.remove('rotate-180');
+                desk.style.transform = "translateY(0) scale(1)";
+                desk.style.opacity = "1";
+            }
+        }
+
+        // ==== 剧情形态切换 (状态机演示) ====
+        let isTrialState = true;
+        function toggleNarrativeState() {
+            triggerGlitch();
+            isTrialState = !isTrialState;
+            const trialDom = document.getElementById('status-trial');
+            const returnDom = document.getElementById('status-return');
+
+            if (isTrialState) {
+                trialDom.classList.remove('opacity-0', 'translate-y-[-10px]', 'pointer-events-none');
+                trialDom.classList.add('opacity-100', 'translate-y-0');
+
+                returnDom.classList.remove('opacity-100', 'translate-y-0');
+                returnDom.classList.add('opacity-0', 'translate-y-10', 'pointer-events-none');
+            } else {
+                trialDom.classList.remove('opacity-100', 'translate-y-0');
+                trialDom.classList.add('opacity-0', 'translate-y-[-10px]', 'pointer-events-none');
+
+                returnDom.classList.remove('opacity-0', 'translate-y-10', 'pointer-events-none');
+                returnDom.classList.add('opacity-100', 'translate-y-0');
+            }
+        }
+
+        // ==== 下拉与计时器通用逻辑 ====
+        function toggleQcDropdown() { document.getElementById('qc-subject-dropdown').classList.toggle('hidden'); }
+        function selectQcSubject(subject) {
+            document.getElementById('qc-subject-selected').innerText = subject;
+            document.getElementById('qc-chapter').value = subject === '无名散帖' ? '未分类' : subject;
+            document.getElementById('qc-subject-dropdown').classList.add('hidden');
+        }
+
+        // ==== 提笔闪念 Cmd+N 逻辑 ====
+        let isQcOpen = false;
+        function openQuickCapture() {
+            const modal = document.getElementById('quick-capture-modal');
+            isQcOpen = true;
+            modal.classList.remove('hidden');
+            setTimeout(() => document.getElementById('qc-front').focus(), 50);
+        }
+        function closeQuickCapture() {
+            document.getElementById('quick-capture-modal').classList.add('hidden');
+            isQcOpen = false;
+        }
+        document.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'n') {
+                e.preventDefault();
+                isQcOpen ? closeQuickCapture() : openQuickCapture();
+            }
+            if (e.key === 'Escape' && isQcOpen) { closeQuickCapture(); }
+        });
+        // 提交成功后清空表单并延迟关闭
+        document.addEventListener('htmx:afterRequest', (e) => {
+            if (e.detail.elt.id === 'qc-form' && e.detail.successful) {
+                document.getElementById('qc-front').value = '';
+                setTimeout(() => {
+                    closeQuickCapture();
+                    document.getElementById('qc-result').innerHTML = '';
+                }, 1200);
+            }
+        });
+
+        var timerInterval;
+        var isTiming = false;
+        var timeLeft = 0;
+        var timerStartedAt = null;
+        var timerTotalMs = 0;
+
+        function toggleTimerMenu() { document.getElementById('timer-menu').classList.toggle('hidden'); }
+
+        function startCustomTimer(mins) {
+            let minutes = mins;
+            if (!minutes) {
+                const inputVal = document.getElementById('custom-time-input').value;
+                minutes = parseInt(inputVal);
+                if (isNaN(minutes) || minutes <= 0) return;
+            }
+
+            document.getElementById('timer-menu').classList.add('hidden');
+            document.getElementById('stop-timer-btn').classList.remove('hidden');
+            document.getElementById('timer-icon').classList.add('animate-pulse');
+
+            clearInterval(timerInterval);
+            timeLeft = minutes * 60;
+            timerTotalMs = minutes * 60 * 1000;
+            timerStartedAt = new Date().toISOString();
+            isTiming = true;
+            updateTimerDisplay();
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 0) stopTimer(true);
+            }, 1000);
+
+            // --- 魔改：专注时开启白噪音（本地白噪引擎） ---
+            if(window.audioEngine && !window.audioEngine.isPlaying) {
+                window.audioEngine.play();
+            }
+        }
+
+        function updateTimerDisplay() {
+            const timerText = document.getElementById('timer-text');
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            timerText.innerText = `燃香 (${m}:${s})`;
+        }
+
+        function stopTimer(completed = false) {
+            clearInterval(timerInterval);
+            isTiming = false;
+            if (completed) triggerGlitch();
+            const timerText = document.getElementById('timer-text');
+            const icon = document.getElementById('timer-icon');
+
+            timerText.innerText = completed ? "香尽回神" : "已掐断";
+            icon.classList.remove('animate-pulse');
+            document.getElementById('stop-timer-btn').classList.add('hidden');
+            document.getElementById('timer-menu').classList.add('hidden');
+
+            // Save focus session to backend
+            if (timerStartedAt) {
+                const elapsedMs = timerTotalMs - (timeLeft * 1000);
+                if (elapsedMs > 0) {
+                    const formData = new FormData();
+                    formData.append('started_at', timerStartedAt);
+                    formData.append('duration_ms', elapsedMs);
+                    formData.append('note', completed ? '完整专注' : '提前结束');
+                    fetch('/htmx/focus-session', { method: 'POST', body: formData });
+                }
+                timerStartedAt = null;
+                timerTotalMs = 0;
+            }
+
+            setTimeout(() => { if(!isTiming) timerText.innerText = "点香 (时辰)"; }, 3000);
+
+            // --- 魔改：掐断/结束时关闭白噪音 ---
+            if(window.audioEngine) {
+                window.audioEngine.pause();
+            }
+        }
+
+        // ==========================================
+        // 【赛博古风】：本地前沿音频引擎 (Web Audio API + Media Session)
+        // ==========================================
+        // [用户专属定制]：只保留充满道韵、意境的纯净音频，废弃所有粗糙的生成声音
+        let isAudioContextInitialized = false;
+
+        // UI State sync for Play Button
+        function updatePlayBtnState(isPlaying) {
+            window.audioEngine.updatePlayBtnState(isPlaying);
+        }
+
+        // Initialize AudioContext if needed for visualizations (not strictly used if we rely purely on AudioElements, but kept for compatibility)
+        function initAudioContext() {
+            // Replaced by YanMoAudioEngine logic since dual-audio complicates single MediaElementSource binding.
+            console.log("[研墨提示]: 音频引擎由 ES6 模块接管。可视化由于双轨交叉淡入淡出已禁用，保持留白。");
+        }
+
+        document.addEventListener('click', function(e) {
+            const tc = document.getElementById('timer-dropdown-container');
+            const qc = document.getElementById('qc-dropdown-container');
+            if (tc && !tc.contains(e.target)) document.getElementById('timer-menu').classList.add('hidden');
+            if (qc && !qc.contains(e.target)) document.getElementById('qc-subject-dropdown').classList.add('hidden');
+        });
+    </script>
+
+    <!-- 转场由 page-transition.js 统一处理 -->
+
+    <!-- 流形墨迹追踪 (替代赫眼脉冲) -->
+    <script src="/static/ink-trail.js"></script>
+
+    <script>
+        // =========================================================================
+        // [BACKEND_CONNECT] 悬浮文件名矩阵数据获取与 FSRS 算法同步逻辑
+        // -------------------------------------------------------------------------
+        // 1. 全局存储同步：此处数据需由后端全权接管，只有用户真实上传的 PDF/MD
+        //    和真实撰写的笔记卡片，才允许被推入这个悬浮阵列。
+        // 2. FSRS 算法驱动过滤：悬浮词条不是随机选的。后端需利用 FSRS(或同类遗忘曲线)
+        //    提取出用户刚好处于“边缘遗忘期”的内容加以提醒：
+        //    - 大号字体 (type: 'file'): 来源于书籍、讲义、主干文件表
+        //    - 小号字体 (type: 'note'): 来源于用户自己的笔记、易错题卡片、考点等
+        // =========================================================================
+        (function initFloatingTitles() {
+            // 从后端数据驱动，不再写死
+            const fileSources = [
+                {% for src in sources %}{ title: '{{ src.title | replace("'", "\\'") }}', id: {{ src.id }} }{% if not loop.last %}, {% endif %}{% endfor %}
+            ];
+
+            const noteTitles = [
+                {% for item in due_items %}'{{ item.front | replace("'", "\\'") }}'{% if not loop.last %}, {% endif %}{% endfor %}
+            ];
+
+            const deepContainer = document.getElementById('floating-titles-deep');
+            const nearContainer = document.getElementById('floating-titles-near');
+            if (!deepContainer || !nearContainer) return;
+
+            const leftTracks = [5, 10, 15, 20, 25];
+            const rightTracks = [75, 80, 85, 90, 95];
+            let allTracks = [...leftTracks, ...rightTracks].sort(() => Math.random() - 0.5);
+
+            const uniformDuration = 25;
+
+            // 大号字 → 深层容器（远山之后）
+            fileSources.forEach((src, i) => {
+                const el = document.createElement('div');
+                el.className = 'floating-title title-large';
+                el.textContent = src.title;
+                el.onclick = () => window.location.href = '/reader/' + src.id;
+                const track = allTracks.pop() || (10 + Math.random() * 80);
+                el.style.left = track + '%';
+                el.style.animationDuration = uniformDuration + 's';
+                el.style.animationDelay = (i * (uniformDuration / fileSources.length)) + 's';
+                deepContainer.appendChild(el);
+            });
+
+            // 小号字 → 浅层容器（云雾之上）
+            noteTitles.forEach((title, i) => {
+                const el = document.createElement('div');
+                el.className = 'floating-title title-small';
+                el.textContent = title;
+                el.onclick = () => window.location.href = '/review';
+                const track = allTracks.pop() || (10 + Math.random() * 80);
+                el.style.left = track + '%';
+                el.style.animationDuration = uniformDuration + 's';
+                el.style.animationDelay = (i * (uniformDuration / noteTitles.length) + (uniformDuration / 2)) + 's';
+                nearContainer.appendChild(el);
+            });
+        })();
+    </script>
+{% endcall %}

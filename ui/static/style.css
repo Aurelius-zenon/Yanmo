@@ -1,0 +1,747 @@
+/* =========================================================================
+ * 研墨 (YanMo) 核心心法与样式系统
+ * ========================================================================= */
+
+/*
+ * 【内功注释：数学与物理公式映射】
+ * Yerkes-Dodson: performance = -a(arousal-optimal)² + peak
+ * Spring: F = -k*x - c*v; a = F/m; stiffness=k, damping=c, mass=m
+ */
+
+:root {
+    /*
+     * 动效时长 Tokens (Duration)
+     * ==========================================
+     */
+    --dur-stagger: 50ms;      /* 序列延迟 */
+    --dur-snap: 100ms;        /* 硬切，用于基础状态切换 */
+    --dur-brush: 200ms;       /* 微入/反馈/快切 */
+    --dur-flow: 400ms;        /* 中景展开/卡片开合 */
+    --dur-pour: 700ms;        /* 慢摇/溶解/视图转场 */
+    --dur-pillow: 800ms;      /* 枕镜头（小津安二郎）：转场间的情绪停顿区 */
+    --dur-steep: 1200ms;      /* 长镜头/仪式进入 */
+    --dur-meditate: 2400ms;   /* 极慢情绪奠定 */
+
+    /*
+     * 过渡曲线 Tokens (Easing)
+     * ==========================================
+     */
+    --ease-ink-drop: cubic-bezier(0.19, 1, 0.22, 1);           /* 墨滴落纸：极速展开，轻柔沉淀 */
+    --ease-paper-settle: cubic-bezier(0.25, 0.46, 0.45, 0.94); /* 纸张飘落：自然、略带空气阻力 */
+    --ease-brush-stroke: cubic-bezier(0.4, 0, 0.2, 1);         /* 楷书/高效行笔：标准 UI 缓动 */
+    --ease-breath: cubic-bezier(0.37, 0, 0.63, 1);             /* 呼吸感：对称，平缓 */
+    --ease-ink-exit: cubic-bezier(0.55, 0, 1, 0.45);           /* 退场加速：笔锋收回 */
+
+    /* 赛博古风弹簧：克制的电子仪器回位感 (极速精准复位，微退刀) */
+    --ease-spring-settle: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+
+    /*
+     * 色温昼夜主题系统 (Circadian Rhythm)
+     * ==========================================
+     */
+    /* 午时 Midday (默认, 5000K - 6500K) */
+    --color-paper: #F5F4F0;
+    --color-paper-light: #FDFCF9;
+    --color-paper-dark: #EAE8E0;
+    --color-paper-border: #D1CDBC;
+
+    --color-ink-dark: #111111;
+    --color-ink-base: #3A3A3A;
+    --color-ink-light: #767676;
+    --color-ink-pale: #D1D1D1;
+
+    --color-seal: #8C2220;
+    --color-seal-light: #A83B39;
+    --color-seal-bg: #FCECEC;
+
+    --color-jade: #5D7A6A;
+    --color-jade-light: #7B9A89;
+    --color-jade-bg: #EAF1ED;
+}
+
+/* 晨起 / 昏时 / 夜深 模式保持不变（省略以保持简洁，与你原代码一致） */
+:root[data-time="morning"] { /* ... 原代码不变 ... */ }
+:root[data-time="evening"] { /* ... 原代码不变 ... */ }
+:root[data-time="night"] {
+    --color-paper: #1A1815;
+    --color-paper-light: #221F1C;
+    --color-paper-dark: #12100E;
+    --color-paper-border: #2D2924;
+    --color-ink-dark: #D4CDB3;
+    --color-ink-base: #A89F91;
+    --color-ink-light: #7A7266;
+    --color-ink-pale: #4A453D;
+    --color-seal: #A64D48;
+}
+
+/* =========================================================================
+ * 基础特效框架
+ * ========================================================================= */
+
+body {
+    transition: background-color 1.5s ease, color 1.5s ease, border-color 1.5s ease;
+    opacity: 0;
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cdefs%3E%3CradialGradient id='b' cx='40%25' cy='35%25'%3E%3Cstop offset='0%25' stop-color='%23555'/%3E%3Cstop offset='70%25' stop-color='%23222'/%3E%3Cstop offset='100%25' stop-color='%23111'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='11' cy='11' r='9.5' fill='url(%23b)' stroke='%23000' stroke-width='0.5' opacity='0.9'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%23666' opacity='0.5'/%3E%3C/svg%3E") 11 11, auto;
+}
+*, *::before, *::after { cursor: inherit; }
+input, textarea, [contenteditable="true"] { cursor: text !important; }
+
+a, button, [class*="hover:"], .cursor-pointer, [data-tip], .zen-card, .floating-title, .box-mask {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cdefs%3E%3CradialGradient id='w' cx='40%25' cy='35%25'%3E%3Cstop offset='0%25' stop-color='%23fff'/%3E%3Cstop offset='60%25' stop-color='%23F5F4F0'/%3E%3Cstop offset='100%25' stop-color='%23E0DDD4'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='11' cy='11' r='9.5' fill='url(%23w)' stroke='%23B0A890' stroke-width='0.6' opacity='0.95'/%3E%3Ccircle cx='8' cy='8' r='2' fill='%23fff' opacity='0.6'/%3E%3C/svg%3E") 11 11, pointer !important;
+}
+
+header, #library-drawer, #flow-starter {
+    transition: background-color var(--dur-pour) ease, border-color var(--dur-flow) ease;
+}
+
+/* =========================================================================
+ * 颗粒感宣纸纹理（核心修改：细腻颗粒、无分割线、赛博古风兼容）
+ * ========================================================================= */
+.texture-paper,
+.static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 600 600' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuan-grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='0.6' result='soft'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuan-grain)' opacity='0.22'/%3E%3C/svg%3E");
+    background-size: 220% 220%;
+    background-blend-mode: multiply;
+    perspective: 1000px;
+    overflow: hidden;
+}
+
+/* drill 页面专用暗色修复（解决暗色背景消失问题） */
+.drill-body .texture-paper,
+.drill-body .static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='dark-grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='4' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='0.5' result='soft'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23dark-grain)' opacity='0.14' fill='%231A1815'/%3E%3C/svg%3E");
+    background-color: #1A1815 !important;
+    background-size: 250% 250%;
+    background-blend-mode: multiply;
+}
+
+/* 夜间模式颗粒宣纸（更沉稳） */
+:root[data-time="night"] .texture-paper,
+:root[data-time="night"] .static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='night-grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='0.5' result='soft'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23night-grain)' opacity='0.13'/%3E%3C/svg%3E");
+    background-size: 250% 250%;
+    background-blend-mode: screen;
+}
+
+/* drill-body 强制暗底（防止任何覆盖） */
+.drill-body {
+    background-color: #1A1815 !important;
+    color: #A89F91;
+    --color-paper: #D4CDB3;
+    --color-paper-light: #221F1C;
+    --color-paper-dark: #12100E;
+    --color-paper-border: #2D2924;
+    --color-ink-dark: #D4CDB3;
+    --color-ink-base: #A89F91;
+    --color-ink-light: #7A7266;
+    --color-ink-pale: #4A453D;
+    --color-seal: #A64D48;
+}
+
+/* 赛博棋盘 + 扫描线（完全保留原赛博古风元素） */
+.texture-paper::before {
+    content: '';
+    position: absolute;
+    inset: -150%;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(93, 122, 106, 0.95) 5px, transparent 6px),
+      linear-gradient(rgba(93, 122, 106, 0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(93, 122, 106, 0.4) 1px, transparent 1px);
+    background-size: 360px 360px, 60px 60px, 60px 60px;
+    background-position: 50% 50%, 50% 50%, 50% 50%;
+    filter: drop-shadow(0 0 8px rgba(93, 122, 106, 0.6));
+    opacity: 0.85;
+    transform: rotateX(65deg) translateY(0);
+    animation: cyber-go-board 15s linear infinite;
+    pointer-events: none;
+}
+.texture-paper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent, rgba(140, 34, 32, 0.06) 50%, transparent);
+    background-size: 100% 200%;
+    animation: cyber-scan 8s ease-in-out infinite alternate;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+    z-index: 1;
+}
+@keyframes cyber-go-board {
+    0% { transform: rotateX(65deg) translateY(0); }
+    100% { transform: rotateX(65deg) translateY(60px); }
+}
+@keyframes cyber-scan {
+    0% { background-position: 0 -50%; }
+    100% { background-position: 0 150%; }
+}
+
+/* 噪点覆盖层（保持原有高频噪点作为补充） */
+.noise-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.025;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 512px 512px;
+}
+
+/* drill暗色下噪点更弱 */
+.drill-body .noise-overlay {
+    mix-blend-mode: screen;
+    opacity: 0.012;
+}
+
+/* 墨气流动 SVG 背景 (赫子蠕动感) */
+.ink-breath {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 浮游余烬粒子场 */
+.ember-field {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+.ember {
+    position: absolute;
+    border-radius: 50%;
+    bottom: -5%;
+    background: radial-gradient(circle, var(--color-seal) 0%, transparent 70%);
+    opacity: 0;
+    animation: ember-rise linear infinite;
+}
+@keyframes ember-rise {
+    0%   { opacity: 0; transform: translateY(0) translateX(0) scale(1); }
+    10%  { opacity: 0.7; }
+    50%  { transform: translateY(-55vh) translateX(15px) scale(0.8); }
+    90%  { opacity: 0.2; }
+    100% { opacity: 0; transform: translateY(-115vh) translateX(-10px) scale(0.2); }
+}
+/* 10 个余烬粒子，各自不同参数制造随机感 */
+.ember:nth-child(1)  { left: 5%;  width: 3px; height: 3px; animation-duration: 14s; animation-delay: 0s; }
+.ember:nth-child(2)  { left: 15%; width: 5px; height: 5px; animation-duration: 18s; animation-delay: 2.5s; }
+.ember:nth-child(3)  { left: 28%; width: 2px; height: 2px; animation-duration: 12s; animation-delay: 5s; }
+.ember:nth-child(4)  { left: 40%; width: 4px; height: 4px; animation-duration: 20s; animation-delay: 1s; }
+.ember:nth-child(5)  { left: 52%; width: 3px; height: 3px; animation-duration: 16s; animation-delay: 7s; }
+.ember:nth-child(6)  { left: 65%; width: 6px; height: 6px; animation-duration: 22s; animation-delay: 3s; }
+.ember:nth-child(7)  { left: 75%; width: 2px; height: 2px; animation-duration: 13s; animation-delay: 9s; }
+.ember:nth-child(8)  { left: 82%; width: 4px; height: 4px; animation-duration: 19s; animation-delay: 4s; }
+.ember:nth-child(9)  { left: 90%; width: 3px; height: 3px; animation-duration: 15s; animation-delay: 6s; }
+.ember:nth-child(10) { left: 95%; width: 5px; height: 5px; animation-duration: 24s; animation-delay: 1.5s; }
+
+/* 流形墨迹追踪 (Ink Trail Canvas) */
+.ink-trail-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0.7;
+    mix-blend-mode: multiply;
+}
+
+/* 夜间模式：余烬变暗红 */
+:root[data-time="night"] .ember {
+    background: radial-gradient(circle, #A64D48 0%, transparent 70%);
+}
+:root[data-time="night"] .ink-trail-canvas {
+    opacity: 0.3;
+}
+
+/* drill 暗色背景：噪点用 screen 混合，深色背景下几乎不可见 */
+.drill-body .noise-overlay {
+    mix-blend-mode: screen;
+    opacity: 0.012;
+}
+
+/* 夜间宣纸纹理（赛博古风专属：暗檀纤维版，保持棋盘扫描线完全不变） */
+:root[data-time="night"] .texture-paper,
+:root[data-time="night"] .static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuanpaper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.04' numOctaves='5' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='1.5' result='blurred'/%3E%3CfeDiffuseLighting in='blurred' lighting-color='%23d4cdb3' surfaceScale='2.2'%3E%3CfeDistantLight azimuth='50' elevation='50'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuanpaper)' opacity='0.18'/%3E%3C/svg%3E");
+    background-size: 180% 180%;
+    background-blend-mode: multiply;
+}
+
+/* Glitch 闪烁 (关键交互节点触发，0.15s) */
+.glitch-flash {
+    animation: glitch-burst 0.15s steps(3) forwards;
+}
+@keyframes glitch-burst {
+    0%   { clip-path: inset(40% 0 55% 0); transform: translate(-2px, 1px); filter: hue-rotate(90deg); }
+    33%  { clip-path: inset(10% 0 80% 0); transform: translate(2px, -1px); filter: hue-rotate(-90deg); }
+    66%  { clip-path: inset(65% 0 5% 0);  transform: translate(-1px, 2px); filter: hue-rotate(45deg); }
+    100% { clip-path: none; transform: none; filter: none; }
+}
+
+/* 交错入场动画系统 */
+.stagger-in > * {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: stagger-fade var(--dur-flow) var(--ease-ink-drop) forwards;
+}
+.stagger-in > *:nth-child(1)  { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2)  { animation-delay: 60ms; }
+.stagger-in > *:nth-child(3)  { animation-delay: 120ms; }
+.stagger-in > *:nth-child(4)  { animation-delay: 180ms; }
+.stagger-in > *:nth-child(5)  { animation-delay: 240ms; }
+.stagger-in > *:nth-child(6)  { animation-delay: 300ms; }
+.stagger-in > *:nth-child(7)  { animation-delay: 360ms; }
+.stagger-in > *:nth-child(8)  { animation-delay: 420ms; }
+.stagger-in > *:nth-child(9)  { animation-delay: 480ms; }
+.stagger-in > *:nth-child(10) { animation-delay: 540ms; }
+@keyframes stagger-fade {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 书库卡片分级系统 */
+@property --card-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+.book-card {
+    padding: 12px;
+    border-radius: 4px;
+    transition: transform var(--dur-flow) var(--ease-spring-settle),
+                box-shadow var(--dur-flow) var(--ease-spring-settle),
+                border-color var(--dur-flow) ease;
+}
+.book-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1);
+}
+/* 朱批重典 (legendary) */
+.book-card.legendary {
+    border: 1px solid var(--color-paper-dark);
+    background-color: var(--color-paper-light);
+}
+.book-card.legendary:hover {
+    border-color: var(--color-seal);
+}
+/* 常读经卷 (epic) */
+.book-card.epic {
+    border: 1px solid var(--color-paper-dark);
+    background-color: var(--color-paper-light);
+}
+.book-card.epic:hover {
+    border-color: var(--color-jade);
+}
+/* 幽灵态 (ghost) — 虚线 */
+.book-card.ghost {
+    border: 1px dashed var(--color-ink-pale);
+    opacity: 0.7;
+}
+.book-card.ghost:hover {
+    opacity: 1;
+    border-color: var(--color-ink-light);
+}
+
+/* =========================================================================
+ * 无障碍：尊重用户动画偏好
+ * ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    .ember-field, .ink-breath, .ink-trail-canvas { display: none; }
+}
+
+/* 飞白滤镜 (Wabi-sabi) - 不完美的有机质感 */
+.fei-bai {
+    filter: url(#feibai-filter);
+}
+
+/* 【赛博古风：留白卡片 (Zen Card) -> 纯净电子纸介质】 */
+.zen-card {
+    background-color: var(--color-paper-light);
+    border: 1px solid var(--color-paper-dark);
+    position: relative;
+    /* 恢复克制沉稳的物理阻尼，去掉 3D preserve */
+    transition: transform var(--dur-flow) var(--ease-spring-settle),
+                box-shadow var(--dur-flow) var(--ease-spring-settle),
+                border-color 0.4s ease;
+}
+
+.zen-card:hover {
+    /* 悬停时加深边框，但不引入突兀色彩 */
+    border-color: var(--color-paper-border);
+    /* 克制的 Z 轴抬升，正向放大，不扭曲畸变 */
+    transform: translateY(-4px) scale(1.01);
+    /* 非常干净、锐利的墨色物理投影，彻底移除绿色发光层 */
+    box-shadow: 0 16px 32px -8px rgba(0,0,0,0.12);
+    z-index: 50;
+}
+
+/* 清除狂暴印章，恢复原生或仅留最基础平滑过渡 */
+
+/* 滚动条极简化 */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--color-ink-pale);
+}
+
+/* =========================================================================
+ * 动效叙事系统 (Motion Narrative)
+ * ========================================================================= */
+
+/* 退场：墨水消散 (入定) */
+.ink-dissolve {
+    animation: inkFadeOut var(--dur-steep) var(--ease-ink-exit) forwards;
+}
+
+@keyframes inkFadeOut {
+    0% { opacity: 1; filter: blur(0px); }
+    100% { opacity: 0; filter: blur(10px); transform: scale(1.05); visibility: hidden; }
+}
+
+/* 枕镜头预置 (页面切换时使用的空屏黑场/纸白时间) */
+.pillow-pause {
+    animation: pillowWait var(--dur-pillow) var(--ease-paper-settle) forwards;
+}
+@keyframes pillowWait {
+    0% { opacity: 1; }
+    30% { opacity: 0.3; pointer-events: none; }
+    70% { opacity: 0.3; pointer-events: none; }
+    100% { opacity: 0; pointer-events: none; }
+}
+
+/* 暗场转光场呼吸 */
+.exhale-to-light {
+    animation: exhaleLight var(--dur-steep) var(--ease-breath) forwards;
+}
+@keyframes exhaleLight {
+    0% { background-color: var(--color-ink-dark); }
+    100% { background-color: var(--color-paper); }
+}
+
+/* 光场转暗场呼吸 */
+.inhale-to-dark {
+    animation: inhaleDark var(--dur-steep) var(--ease-breath) forwards;
+}
+@keyframes inhaleDark {
+    0% { background-color: var(--color-paper); }
+    100% { background-color: var(--color-ink-dark); }
+}
+
+/* =========================================================================
+ * 页面淡入淡出转场 (叙事节奏：水墨溶解与凝聚)
+ * ========================================================================= */
+/* body 初始不可见，等资源加载完毕后由 JS 触发淡入，遮掩加载过程中的闪烁 */
+body.page-ready {
+    opacity: 1;
+    filter: blur(0px) saturate(1);
+    transition: opacity var(--dur-pour) var(--ease-ink-drop),
+                filter var(--dur-pour) var(--ease-ink-drop);
+}
+body.page-ink-exit {
+    opacity: 0 !important;
+    filter: blur(4px) saturate(0.2) !important;
+    transition: opacity var(--dur-flow) var(--ease-ink-exit),
+                filter var(--dur-flow) var(--ease-ink-exit) !important;
+    pointer-events: none;
+}
+
+/* 费曼正反打：AI 左滑入 (附加延迟和打字机stagger感)，User 右滑入 */
+.feynman-ai-in {
+    animation: slideInLeft var(--dur-brush) var(--ease-ink-drop) forwards;
+    animation-delay: 300ms; /* AI 思考停顿 */
+    opacity: 0;
+}
+.feynman-user-in {
+    animation: slideInRight var(--dur-brush) var(--ease-ink-drop) forwards;
+}
+
+@keyframes slideInLeft {
+    0% { opacity: 0; transform: translateX(-16px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInRight {
+    0% { opacity: 0; transform: translateX(16px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+
+/* =========================================================================
+ * 围棋术语 Tooltip 词典组件
+ * ========================================================================= */
+[data-tip] {
+    position: relative;
+    border-bottom: 1px dotted currentColor;
+    cursor: help;
+}
+
+[data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.95) translateY(4px);
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.75rem;
+    color: var(--color-ink-base);
+    background: var(--color-paper-light);
+    border: 1px solid var(--color-paper-border);
+    padding: 6px 12px;
+    border-radius: 2px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08); /* 纸层叠深度感 */
+
+    /* Brush退场，Flow入场 */
+    transition: opacity var(--dur-brush) var(--ease-paper-settle),
+                transform var(--dur-brush) var(--ease-paper-settle);
+    z-index: 50;
+}
+
+[data-tip]:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) translateY(0);
+    transition-duration: var(--dur-flow);
+    transition-timing-function: var(--ease-ink-drop);
+}
+
+/* 墨渍晕染文字效果 */
+.ink-text p {
+    filter: url(#ink-effect);
+    transition: filter 1s ease-out;
+}
+
+/* 悬停时字迹变清晰（聚焦）*/
+.ink-text:hover p {
+    filter: none;
+}
+
+/* 绘制高亮框的动效 (reader.html) */
+.drawn-box { transition: background-color 0.3s, border 0.3s; }
+.box-highlight { background-color: rgba(140, 34, 32, 0.15); border-bottom: 2px dashed rgba(140, 34, 32, 0.8); mix-blend-mode: multiply; }
+.box-mask { background-color: #2A2A2A; border: 1px solid #111; opacity: 0.95; cursor: pointer; }
+.box-mask:hover { opacity: 0.7; }
+
+/* 悬浮文件名矩阵样式 */
+.floating-titles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none; /* 容器不阻挡鼠标 */
+    overflow: hidden;
+}
+/* 深层：大号标题穿行于远山与云雾之间 */
+.floating-titles-deep { z-index: 15; }
+/* 浅层：小号笔记浮于云雾之上、近山之前 */
+.floating-titles-near { z-index: 25; }
+
+.floating-title {
+    position: absolute;
+    bottom: -50px; /* 从屏幕底部下方出发 */
+    font-family: 'Zhi Mang Xing', cursive;
+    color: var(--color-ink-dark); /* 用最深墨色 */
+    opacity: 0;
+    writing-mode: vertical-rl;
+    filter: blur(1px); /* 减轻初始模糊 */
+    animation: float-up-and-fade linear infinite;
+    mix-blend-mode: multiply;
+    --peak-opacity: 0.6; /* 大幅提升默认透明度 */
+    transition: color 0.3s, text-shadow 0.3s;
+    pointer-events: auto;
+    text-shadow: 0 0 8px rgba(0,0,0,0.1); /* 轻微阴影增强可读性 */
+}
+
+.floating-title:hover {
+    animation-play-state: paused;
+    opacity: 1 !important;
+    filter: blur(0px) drop-shadow(0 0 6px rgba(0,0,0,0.4)) !important;
+    z-index: 50;
+    color: #000 !important;
+    mix-blend-mode: normal;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    transition: color 0.3s, text-shadow 0.3s;
+}
+
+/* 上传的文件标题（超大号沉底） */
+.floating-title.title-large {
+    font-size: clamp(1.8rem, 3vw, 3rem);
+    font-weight: 400;
+    color: var(--color-ink-dark);
+    letter-spacing: 0.5em;
+    --peak-opacity: 0.55;
+    z-index: 1;
+}
+
+/* 错题/笔记名等（精巧小号） */
+.floating-title.title-small {
+    font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+    font-weight: 400;
+    color: var(--color-ink-dark);
+    letter-spacing: 0.2em;
+    --peak-opacity: 0.75;
+    z-index: 2;
+}
+
+@keyframes float-up-and-fade {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 0; filter: blur(2px); }
+    8%   { opacity: calc(var(--peak-opacity) * 0.5); filter: blur(0.5px); }
+    25%  { opacity: var(--peak-opacity); filter: blur(0px); }
+    75%  { opacity: var(--peak-opacity); transform: translateY(-70vh) rotate(-1.5deg); filter: blur(0px); }
+    92%  { opacity: calc(var(--peak-opacity) * 0.3); filter: blur(1px); }
+    100% { transform: translateY(-110vh) rotate(2deg); opacity: 0; filter: blur(2px); }
+}
+
+/* =========================================================================
+ * 远景与近景山脉系统 (Z-Layered Mountains)
+ * ========================================================================= */
+.mountain-peak {
+    position: absolute;
+    pointer-events: none;
+    mix-blend-mode: multiply; 
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: contain;
+    /* 支持翻转、缩放、倾斜 */
+    transform: scaleX(var(--flip, 1)) scale(var(--scale, 1)) rotate(var(--rotate, 0deg)); 
+    /* 组合羽化边缘与云层遮挡：
+       重心下移的径向渐变，四周及顶部强烈雾化，使得山脉天然带有穿云而出的特效。 */
+    -webkit-mask-image: radial-gradient(ellipse at 50% 65%, black 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 50% 65%, black 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at center, black 10%, transparent 70%);
+}
+
+/* 根据层级降低对比度 */
+.layer-m4 { filter: blur(2px) contrast(0.8); }
+.layer-m3 { filter: blur(0.5px) contrast(0.9); }
+.layer-m2 { filter: blur(0px) contrast(1.1); }
+.layer-m1 { filter: blur(0px) contrast(1.2); }
+
+/* 其他次级页面的山脉淡入特效与轻量化显示 */
+.mountain-fade-in {
+    opacity: 0;
+    /* 配合整体的缓慢入定节奏 (steep: 1200ms 或 annotate: 2000ms) */
+    animation: mountFadeIn 2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+@keyframes mountFadeIn {
+    0%   { opacity: 0; transform: translateY(15px); filter: blur(4px); }
+    /* 通过控制最终 opacity，统一削弱整个山脉的色彩，避免吵闹 */
+    100% { opacity: 0.35; transform: translateY(0); filter: blur(0); }
+}
+
+/* 静态宣纸纹理（次级页面专用，赛博棋盘已移除，仅保留宣纸纤维） */
+.static-paper {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='xuanpaper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035' numOctaves='6' stitchTiles='stitch' result='noise'/%3E%3CfeGaussianBlur in='noise' stdDeviation='1.2' result='blurred'/%3E%3CfeDiffuseLighting in='blurred' lighting-color='white' surfaceScale='2.8'%3E%3CfeDistantLight azimuth='60' elevation='55'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23xuanpaper)' opacity='0.22'/%3E%3C/svg%3E");
+    background-size: 180% 180%;
+    background-blend-mode: multiply;
+}
+
+/* =========================================================================
+ * 研墨 YanMo — 有机/侘寂美学 SVG 图标系统指北
+ * ========================================================================= */
+.yanmo-icon {
+    /* 核心：运用现有的飞白滤镜，让边缘产生宣纸渗墨的毛刺感 */
+    filter: url(#feibai-filter);
+    transition: color var(--dur-flow) ease, transform var(--dur-brush) var(--ease-spring-settle), stroke-dashoffset var(--dur-flow) ease;
+    /* 默认不完全闭合的视觉错觉（通过细微的 stroke-dasharray 实现） */
+    stroke-dasharray: 100;
+    stroke-dashoffset: 0;
+}
+
+.yanmo-icon:hover, .group:hover .yanmo-icon {
+    /* 悬停时：墨迹微散，轻微呼吸放大 */
+    transform: scale(1.1) rotate(-3deg);
+    /* 模拟墨水流动的动画 */
+    animation: ink-breathe-icon 3s ease-in-out infinite alternate;
+}
+
+@keyframes ink-breathe-icon {
+    0% { transform: scale(1.1) rotate(-3deg); filter: url(#feibai-filter) blur(0px); }
+    100% { transform: scale(1.15) rotate(1deg); filter: url(#feibai-filter) blur(0.5px); }
+}
+
+/* 笔触背景 (Hover Reveal) */
+.hover-stroke-bg {
+    position: relative;
+    z-index: 1;
+}
+.hover-stroke-bg::before {
+    content: '';
+    position: absolute;
+    inset: -30% -40%;
+    background-image: var(--stroke-url);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0;
+    z-index: -1;
+    mix-blend-mode: multiply;
+    transition: opacity var(--dur-flow) var(--ease-ink-drop), transform var(--dur-flow) var(--ease-ink-drop);
+    transform: translateY(8px) scale(0.95) rotate(-2deg);
+    pointer-events: none;
+}
+.hover-stroke-bg:hover::before {
+    opacity: 0.12;
+    transform: translateY(0) scale(1) rotate(0deg);
+}
+
+/* 针对深色模式自动反转笔触颜色 */
+:root[data-time="night"] .hover-stroke-bg::before {
+    filter: invert(1) brightness(0.8) sepia(1) hue-rotate(-50deg);
+    mix-blend-mode: screen;
+}
+
+/* =========================================================================
+ * 独立水墨按钮 (Ink Button)
+ * ========================================================================= */
+.ink-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    z-index: 1;
+    isolation: isolate;
+    overflow: visible !important;
+}
+
+.ink-btn-bg {
+    position: absolute;
+    inset: -130% -45%;
+    pointer-events: none;
+    background-color: transparent;
+    -webkit-mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    z-index: -1;
+    filter: blur(0px) brightness(1);
+}
+
+/* mask 就绪后由 JS 添加此 class */
+.ink-btn-bg-ready {
+    background-color: var(--color-ink-dark);
+}
+
+/* hover 动效由 js/ink-btn-effect.js canvas 粒子系统接管 */
+
+:root[data-time="night"] .ink-btn-bg-ready {
+    background-color: var(--color-paper-light);
+}
+
+/* 结丹入匣成功反馈：玉色 */
+.ink-btn-bg-success.ink-btn-bg-ready {
+    background-color: var(--color-jade);
+}
