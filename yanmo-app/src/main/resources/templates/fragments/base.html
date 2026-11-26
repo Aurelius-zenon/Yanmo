@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<!--
+  共享片段库（对应 ui/templates/_macros.html 的 page_base / nav_bar）。
+
+  用法：
+    <head th:replace="~{fragments/base :: head('书案')}"></head>
+    <div  th:replace="~{fragments/base :: audioShell}"></div>
+    <header th:replace="~{fragments/base :: nav('home')}"></header>
+
+  与旧站的两点差异（都有原因）：
+  1. 不启用 htmx 的 hx-boost 全站换页：Java 侧走标准多页跳转，
+     省掉“swap 后重新初始化笔触/音频”的一整类问题；
+  2. body 必须带 page-ready —— style.css 里 body 默认 opacity:0，
+     旧站靠 page-transition.js 加类，Java 不加载那个脚本（否则整页白屏）。
+-->
+<body>
+
+<th:block th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' - 研墨'">研墨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script th:src="@{/static/ink-strokes.js}"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/static/style.css}">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
+                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
+                        seal: { DEFAULT: '#8C2220', light: '#A83B39' },
+                        jade: { DEFAULT: '#5D7A6A', light: '#7B9A89' }
+                    },
+                    fontFamily: {
+                        serif: ['"Noto Serif SC"', 'serif'],
+                        sans: ['"Noto Sans SC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</th:block>
+
+<!-- 持久化音频外壳：全站共用 -->
+<th:block th:fragment="audioShell">
+    <div class="fixed bottom-4 right-4 z-[200] flex items-end gap-2" style="pointer-events: auto;">
+        <button id="yanmo-audio-shell-show" type="button" onclick="window.toggleYanMoAudioShell(false)"
+                class="hidden rounded-full border border-ink-pale/30 bg-paper/88 px-3 py-2 font-serif text-sm text-ink-dark backdrop-blur-sm transition-colors hover:border-seal hover:text-seal"
+                aria-controls="yanmo-audio-shell" aria-label="展开迷你播放器">乐</button>
+        <div id="yanmo-audio-shell" data-shell-state="expanded"
+             class="flex items-center gap-3 rounded-full border border-ink-pale/20 bg-paper/88 px-4 py-2 shadow-sm backdrop-blur-sm transition-transform transition-opacity duration-300">
+            <button id="shell-play-btn" type="button" onclick="if(window.audioEngine) window.audioEngine.togglePlay()"
+                    class="font-serif text-lg font-black text-ink-dark transition-colors hover:text-seal">奏</button>
+            <span id="shell-track-name" class="max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap font-serif text-xs text-ink-light">待奏</span>
+            <button type="button" onclick="if(window.audioEngine) window.audioEngine.playNext(true)"
+                    class="font-serif text-sm text-ink-base transition-colors hover:text-ink-dark">转</button>
+            <button id="yanmo-audio-shell-toggle" type="button" onclick="window.toggleYanMoAudioShell(true)"
+                    class="rounded-full border border-transparent px-2 py-1 font-serif text-xs text-ink-light transition-colors hover:border-ink-pale/30 hover:text-ink-dark"
+                    aria-controls="yanmo-audio-shell" aria-label="隐藏迷你播放器">隐</button>
+        </div>
+    </div>
+    <script th:src="@{/static/playlist.js}"></script>
+    <script th:src="@{/static/audio-engine.js}"></script>
+    <script>
+        window.initYanMoAudioEngine();
+        window.toggleYanMoAudioShell = function (hidden) {
+            var shell = document.getElementById('yanmo-audio-shell');
+            var showBtn = document.getElementById('yanmo-audio-shell-show');
+            if (!shell || !showBtn) return;
+            if (hidden) {
+                shell.dataset.shellState = 'hidden';
+                shell.classList.add('hidden');
+                showBtn.classList.remove('hidden');
+                localStorage.setItem('yanmo_audio_shell_hidden', '1');
+                return;
+            }
+            shell.dataset.shellState = 'expanded';
+            shell.classList.remove('hidden');
+            showBtn.classList.add('hidden');
+            localStorage.removeItem('yanmo_audio_shell_hidden');
+        };
+        (function () {
+            if (localStorage.getItem('yanmo_audio_shell_hidden') === '1') {
+                window.toggleYanMoAudioShell(true);
+            }
+            if (typeof YanMoAudioEngine === 'undefined') return;
+            var origUpdate = YanMoAudioEngine.prototype.updatePlayBtnState;
+            YanMoAudioEngine.prototype.updatePlayBtnState = function (isPlaying) {
+                origUpdate.call(this, isPlaying);
+                var shellBtn = document.getElementById('shell-play-btn');
+                if (shellBtn) shellBtn.innerText = isPlaying ? '息' : '奏';
+            };
+            var origTrack = YanMoAudioEngine.prototype.playNext;
+            YanMoAudioEngine.prototype.playNext = function (userTriggered) {
+                origTrack.call(this, userTriggered);
+                var engine = this;
+                setTimeout(function () {
+                    var track = engine.getCurrentTrack();
+                    var shellName = document.getElementById('shell-track-name');
+                    if (shellName && track) shellName.innerText = track.name || '未知曲目';
+                }, 100);
+            };
+        })();
+    </script>
+</th:block>
+
+<!-- 通用导航：书案 / 温顾 / 典藏（Java 侧当前只有这三页） -->
+<th:block th:fragment="nav(active)">
+    <header class="absolute top-0 left-0 right-0 h-16 px-8 flex items-center justify-between z-20">
+        <div class="flex items-baseline gap-4">
+            <a href="/" class="font-serif text-xl font-black text-ink-dark tracking-widest opacity-80 hover:opacity-100 transition-opacity no-underline">研墨</a>
+        </div>
+        <nav class="flex items-center gap-5 text-xs font-sans">
+            <a href="/" class="nav-link" th:classappend="${active == 'home'} ? 'nav-active'">书案</a>
+            <a href="/review" class="nav-link" th:classappend="${active == 'review'} ? 'nav-active'">温顾</a>
+            <a href="/import" class="nav-link" th:classappend="${active == 'import'} ? 'nav-active'">典藏</a>
+            <button type="button" onclick="logout()" class="nav-link">掩卷</button>
+        </nav>
+        <script>
+            function logout() {
+                sessionStorage.removeItem('yanmo_token');
+                window.location.href = '/login';
+            }
+        </script>
+    </header>
+</th:block>
+
+</body>
+</html>

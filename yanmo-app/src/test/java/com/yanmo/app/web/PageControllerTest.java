@@ -72,7 +72,10 @@ class PageControllerTest {
 
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("资料库")));
+                // 书案（旧站水墨首页）的三个稳定锚点：破冰起子、书库抽屉、取数脚本
+                .andExpect(content().string(containsString("每日心流起子")))
+                .andExpect(content().string(containsString("library-grid")))
+                .andExpect(content().string(containsString("/static/home-page.js")));
 
         // Thymeleaf 把 sourceId 注入 body 的 data-source-id
         mvc.perform(get("/reader/7"))

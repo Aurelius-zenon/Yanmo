@@ -1,100 +1,79 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登录 · 研墨</title>
-    <!--
-      登录页自包含样式（不依赖 Tailwind），色板与 dynamic-ui 可视化保持一致，
-      支持宿主深浅色：:root[data-widget-theme] 由外层注入；这里额外用 prefers-color-scheme 兜底。
-    -->
-    <style>
-        :root {
-            --surface: #ffffff; --surface-muted: #f5f7f9; --border: #e3e7eb;
-            --text: #1b1f24; --text-muted: #6b7280; --brand: #16a34a; --brand-on: #ffffff;
-            --danger: #dc2626;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root { --surface:#14161a; --surface-muted:#1d2026; --border:#2b3037;
-                    --text:#e6e8eb; --text-muted:#98a1ad; --brand:#22c55e; }
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0; min-height: 100vh; display: grid; place-items: center;
-            background: var(--surface); color: var(--text);
-            font-family: "Segoe UI", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-        }
-        .card {
-            width: 340px; padding: 32px 28px; background: var(--surface-muted);
-            border: 1px solid var(--border); border-radius: 14px;
-        }
-        h1 { font-size: 20px; margin: 0 0 4px; }
-        p.sub { margin: 0 0 24px; font-size: 13px; color: var(--text-muted); }
-        label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
-        input {
-            width: 100%; padding: 10px 12px; font-size: 14px;
-            background: var(--surface); color: var(--text);
-            border: 1px solid var(--border); border-radius: 8px; outline: none;
-        }
-        input:focus { border-color: var(--brand); }
-        button {
-            width: 100%; margin-top: 16px; padding: 10px; font-size: 14px; font-weight: 600;
-            background: var(--brand); color: var(--brand-on); border: none; border-radius: 8px;
-            cursor: pointer;
-        }
-        button:disabled { opacity: .6; cursor: not-allowed; }
-        .err { margin-top: 12px; font-size: 12px; color: var(--danger); min-height: 16px; }
-        .tip { margin-top: 18px; font-size: 11px; color: var(--text-muted); line-height: 1.6; }
-        code { background: var(--surface); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-    </style>
-</head>
-<body>
-<form class="card" id="login-form" autocomplete="off">
-    <h1>研墨 · 登录</h1>
-    <p class="sub">Java 主服务签发 JWT，存浏览器 sessionStorage</p>
+<head th:replace="~{fragments/base :: head('登录')}"></head>
+<body class="bg-paper text-ink-base font-sans antialiased page-ready min-h-screen relative overflow-hidden flex items-center justify-center">
 
-    <label for="password">访问口令</label>
-    <input id="password" name="password" type="password" placeholder="请输入 APP_PASSWORD" autofocus>
-    <button type="submit" id="login-btn">登录</button>
-    <div class="err" id="login-err"></div>
+<div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none texture-paper"></div>
 
-    <div class="tip">
-        登录后 <code>sessionStorage.yanmo_token</code> 会被写入，后续所有
-        <code>/api/**</code> 请求都自动带上 <code>Authorization: Bearer</code>。
-        关闭标签页即失效。
+<!-- 一角远山，避免登录页太空 -->
+<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true"
+     style="mask-image: linear-gradient(to top, transparent 10%, black 55%); -webkit-mask-image: linear-gradient(to top, transparent 10%, black 55%);">
+    <div class="mountain-peak layer-m3" style="background-image:url('/static/images/mountains/m3_peak_3.png'); left:8%; bottom:6vh; width:46vw; height:46vh; opacity:.18;"></div>
+    <div class="mountain-peak layer-m2" style="background-image:url('/static/images/mountains/m2_close.png'); right:-12%; bottom:-6vh; width:70vw; height:40vh; --flip:-1; opacity:.22;"></div>
+</div>
+
+<main class="relative z-10 w-full max-w-sm px-6">
+    <div class="text-center mb-10">
+        <div class="inline-flex items-center justify-center w-12 h-12 border border-seal/40 text-seal font-serif font-black text-xl mb-6" style="transform: rotate(-3deg);">研</div>
+        <h1 class="font-serif text-3xl font-black text-ink-dark tracking-[0.3em]">研墨</h1>
+        <p class="font-sans text-xs text-ink-light tracking-widest mt-3 uppercase">A quiet room for deep learning</p>
     </div>
-</form>
 
+    <form id="login-form" autocomplete="off" class="bg-paper-light/80 border border-paper-border backdrop-blur-sm px-8 py-9 shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
+        <label for="password" class="block font-sans text-xs text-ink-light tracking-widest mb-3">访问口令</label>
+        <input id="password" name="password" type="password" placeholder="APP_PASSWORD" autofocus
+               class="w-full bg-transparent border-b border-ink-pale py-2 font-serif text-lg text-ink-dark tracking-widest focus:outline-none focus:border-seal transition-colors placeholder:text-ink-pale placeholder:text-sm placeholder:tracking-normal">
+
+        <button type="submit" id="login-btn" class="ink-btn ink-btn-seal w-full mt-8 px-6 py-3 relative overflow-hidden font-serif text-sm tracking-[0.25em] text-paper transition-colors">
+            <span class="ink-btn-bg" data-stroke="1"></span>
+            <span class="ink-btn-text relative z-10 font-bold">入 定</span>
+        </button>
+
+        <div class="err mt-4 font-sans text-xs text-seal min-h-[1rem]" id="login-err"></div>
+    </form>
+
+    <p class="mt-8 text-center font-sans text-[11px] text-ink-light leading-relaxed">
+        口令来自环境变量 <code class="font-mono text-ink-base">APP_PASSWORD</code>；
+        登录后凭证只存在本标签页，关闭即失效。
+    </p>
+</main>
+
+<script th:src="@{/static/ink-btn-effect.js}"></script>
 <script>
-    // 已登录就直接进首页，不再重复输口令
-    if (sessionStorage.getItem('yanmo_token')) { location.href = '/'; }
+    (function () {
+        if (sessionStorage.getItem('yanmo_token')) { location.href = '/'; }
 
-    document.getElementById('login-form').addEventListener('submit', function (e) {
-        e.preventDefault();
+        var form = document.getElementById('login-form');
         var btn = document.getElementById('login-btn');
         var err = document.getElementById('login-err');
-        err.textContent = '';
-        btn.disabled = true;
-        btn.textContent = '登录中…';
+        var label = btn.querySelector('.ink-btn-text');
 
-        fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: document.getElementById('password').value })
-        }).then(function (r) { return r.json(); }).then(function (j) {
-            // 统一信封：成功 {ok:true,data:{token,expiresIn}}，失败 {ok:false,error:{message}}
-            if (j && j.ok && j.data && j.data.token) {
-                sessionStorage.setItem('yanmo_token', j.data.token);
-                location.href = '/';
-            } else {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            err.textContent = '';
+            btn.disabled = true;
+            label.textContent = '研墨中…';
+
+            fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: document.getElementById('password').value })
+            }).then(function (r) { return r.json(); }).then(function (j) {
+                if (j && j.ok && j.data && j.data.token) {
+                    sessionStorage.setItem('yanmo_token', j.data.token);
+                    location.href = '/';
+                    return;
+                }
                 err.textContent = (j && j.error && j.error.message) || '登录失败';
-                btn.disabled = false; btn.textContent = '登录';
-            }
-        }).catch(function () {
-            err.textContent = '网络异常，请稍后重试';
-            btn.disabled = false; btn.textContent = '登录';
+                btn.disabled = false;
+                label.textContent = '入 定';
+            }).catch(function () {
+                err.textContent = '网络异常，请稍后重试';
+                btn.disabled = false;
+                label.textContent = '入 定';
+            });
         });
-    });
+    })();
 </script>
 </body>
 </html>
