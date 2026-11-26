@@ -4,11 +4,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.sqlite.SQLiteDataSource;
 
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * 数据源配置：直连现网 app.db（SQLite 文件）。
@@ -40,11 +47,58 @@ public class DataSourceConfig {
             log.info("app.db 就绪: {}", dbFile);
         } else {
             // 不阻断启动：健康检查会显示 db=down，便于用户先看到“服务起来了但库没准备好”
-            log.warn("app.db 不存在: {}（请先在 Yanmo-main 运行 core.db.migrate()）", dbFile);
+            log.warn("app.db 不存在: {}（首次启动会自动建表；已有库请用 core.db.migrate() 升级）", dbFile);
         }
 
         SQLiteDataSource ds = new SQLiteDataSource();
         ds.setUrl("jdbc:sqlite:" + dbFile + "?busy_timeout=5000&foreign_keys=on");
+        bootstrapSchemaIfEmpty(ds, dbFile);
         return ds;
+    }
+
+    /**
+     * 空库自举：容器里的 {@code /data} 是空卷，没有任何表时所有查询都会 500，
+     * {@code /healthz} 会一直是 {@code db=down}——compose 起来也不可用。
+     *
+     * <p>这里只做“从零建库”，不做迁移：</p>
+     * <ul>
+     *   <li>表结构唯一来源仍是 Python 侧 {@code core/db.py} 的 {@code migrate()}，
+     *       {@code db/migration/V1__baseline.sql} 是它的镜像；</li>
+     *   <li>只要库里已有 {@code sources} 表就完全不动，避免 Java 与 Python 各自改结构打架；</li>
+     *   <li>脚本全部是 {@code IF NOT EXISTS}，即使并发/重复执行也幂等。</li>
+     * </ul>
+     */
+    static void bootstrapSchemaIfEmpty(DataSource ds, Path dbFile) {
+        try {
+            if (dbFile.getParent() != null) {
+                Files.createDirectories(dbFile.getParent());
+            }
+        } catch (IOException e) {
+            log.error("无法创建数据库目录 {}: {}", dbFile.getParent(), e.getMessage());
+        }
+
+        if (hasTable(ds, "sources")) {
+            return;
+        }
+        try (Connection conn = ds.getConnection()) {
+            ScriptUtils.executeSqlScript(conn, new ClassPathResource("db/migration/V1__baseline.sql"));
+            log.warn("检测到空库，已按 V1 基线建表: {}", dbFile);
+        } catch (SQLException e) {
+            // 建表失败不阻断启动：沿用原有“先起服务、healthz 报 db=down”的降级语义
+            log.error("空库自举失败（/healthz 将显示 db=down）: {}", e.getMessage());
+        }
+    }
+
+    private static boolean hasTable(DataSource ds, String table) {
+        String sql = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
+        try (Connection conn = ds.getConnection();
+             var ps = conn.prepareStatement(sql)) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            return false;
+        }
     }
 }
