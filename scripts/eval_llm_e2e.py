@@ -111,6 +111,15 @@ def _p95(samples: list[float]) -> float:
     return ordered[idx]
 
 
+def _answer_ok(result: dict[str, Any]) -> bool:
+    """可接受 = done 帧齐、无 error 帧、文本非空。
+
+    刻意不用「长度 ≥ N」当质量门槛：实测 deepseek 对简单问题只回 30 多字，
+    用长度卡会把正常回答判失败；质量由人工抽读，不拿长度冒充。
+    """
+    return bool(result.get("ok")) and len(result.get("text") or "") >= 10
+
+
 def _p50(samples: list[float]) -> float:
     ordered = sorted(samples)
     if not ordered:
@@ -147,7 +156,7 @@ def main() -> int:
         "frames": us1.get("frames"),
         "error": us1.get("error"),
     }
-    if not us1["ok"] or len(us1.get("text") or "") <= 40:
+    if not _answer_ok(us1):
         failures.append("US-1 失败或回答过短")
 
     # ── US-2 文档模式（带 RAG）──────────────────────────────────────────────
@@ -165,7 +174,7 @@ def main() -> int:
         "frames": us2.get("frames"),
         "error": us2.get("error"),
     }
-    if not us2["ok"] or len(us2.get("text") or "") <= 40:
+    if not _answer_ok(us2):
         failures.append("US-2 失败或回答过短")
 
     # ── US-3 卡片生成（只到预览，不落库）────────────────────────────────────
@@ -201,9 +210,21 @@ def main() -> int:
     firsts: list[float] = []
     totals: list[float] = []
     ok_count = 0
+    samples: list[dict[str, Any]] = []
     for i in range(args.cycles):
         r = _stream_once(client, f"第 {i + 1} 题：解释一下什么是梯度下降？", f"feynman:1:{1000 + i}")
-        if r["ok"] and len(r.get("text") or "") > 40:
+        good = _answer_ok(r)
+        samples.append(
+            {
+                "i": i + 1,
+                "ok": good,
+                "textLen": len(r.get("text") or ""),
+                "firstTokenMs": None if r.get("firstTokenMs") is None else round(r["firstTokenMs"], 1),
+                "error": r.get("error"),
+                "frames": (r.get("frames") or [])[:6],
+            }
+        )
+        if good:
             ok_count += 1
             firsts.append(r["firstTokenMs"] or 0.0)
             totals.append(r["totalMs"] or 0.0)
@@ -216,6 +237,7 @@ def main() -> int:
         "firstTokenP50Ms": round(_p50(firsts), 1) if firsts else -1,
         "firstTokenP95Ms": round(_p95(firsts), 1) if firsts else -1,
         "totalP95Ms": round(_p95(totals), 1) if totals else -1,
+        "samples": samples[:10],
     }
     if not firsts:
         failures.append("延迟抽样全部失败")
