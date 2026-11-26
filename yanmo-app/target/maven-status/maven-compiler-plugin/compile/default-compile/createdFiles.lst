@@ -17,6 +17,7 @@ com\yanmo\app\api\dto\ImportResult.class
 com\yanmo\app\domain\CreateCardResult.class
 com\yanmo\app\domain\ReviewResult.class
 com\yanmo\app\security\RestAuthenticationEntryPoint.class
+com\yanmo\app\domain\FocusRepository.class
 com\yanmo\app\db\ChineseTokenizer.class
 com\yanmo\app\db\SampleDataSeeder.class
 com\yanmo\app\security\SecurityConfig.class
@@ -29,6 +30,7 @@ com\yanmo\app\schedule\FsrsState.class
 com\yanmo\app\api\InternalController.class
 com\yanmo\app\config\WebConfig.class
 com\yanmo\app\common\ErrorEnvelope$Error.class
+com\yanmo\app\api\FocusController.class
 com\yanmo\app\config\DataSourceConfig.class
 com\yanmo\app\domain\CardRow.class
 com\yanmo\app\security\JwtService.class
@@ -42,6 +44,7 @@ com\yanmo\app\domain\DocumentTextService$Element.class
 com\yanmo\app\schedule\Rating.class
 com\yanmo\app\api\dto\LoginResponse.class
 com\yanmo\app\api\dto\CreateCardRequest.class
+com\yanmo\app\api\FocusController$FocusStats.class
 com\yanmo\app\api\dto\DocumentView.class
 com\yanmo\app\integration\SimpleCircuitBreaker.class
 com\yanmo\app\domain\CardService.class

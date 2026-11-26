@@ -12,6 +12,7 @@ D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\dto\ReviewRequest.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\dto\SaveCardRequest.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\dto\SourceOption.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\FeynmanController.java
+D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\FocusController.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\HealthController.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\ImportController.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\api\InternalController.java
@@ -38,6 +39,7 @@ D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\CreateCardResult.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\DocumentText.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\DocumentTextService.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\DueCard.java
+D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\FocusRepository.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\ImportService.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\LatestReview.java
 D:\Yanmo-main\yanmo-app\src\main\java\com\yanmo\app\domain\ReviewRepository.java

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.yanmo.app.api.ApiIntegrationTest" time="4.699" tests="21" errors="0" skipped="0" failures="0" flakes="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="com.yanmo.app.api.ApiIntegrationTest" time="5.136" tests="21" errors="0" skipped="0" failures="0" flakes="0">
   <properties>
     <property name="java.specification.version" value="17"/>
     <property name="sun.cpu.isalist" value="amd64"/>
@@ -17,7 +17,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="CN"/>
     <property name="sun.boot.library.path" value="D:\JAVA\jdk-17\bin"/>
-    <property name="sun.java.command" value="C:\Users\31235\AppData\Local\Temp\surefire16920555414529834549\surefirebooter-20261126174623370_3.jar C:\Users\31235\AppData\Local\Temp\surefire16920555414529834549 2026-11-26T17-46-23_248-jvmRun1 surefire-20261126174623370_1tmp surefire_0-20261126174623370_2tmp"/>
+    <property name="sun.java.command" value="C:\Users\31235\AppData\Local\Temp\surefire6958243715171839432\surefirebooter-20261126183011720_3.jar C:\Users\31235\AppData\Local\Temp\surefire6958243715171839432 2026-11-26T18-30-11_369-jvmRun1 surefire-20261126183011720_1tmp surefire_0-20261126183011720_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="D:\Yanmo-main\yanmo-app\target\test-classes;D:\Yanmo-main\yanmo-app\target\classes;D:\maven-repo\org\springframework\boot\spring-boot-starter-web\3.5.14\spring-boot-starter-web-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter\3.5.14\spring-boot-starter-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot\3.5.14\spring-boot-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot-autoconfigure\3.5.14\spring-boot-autoconfigure-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-logging\3.5.14\spring-boot-starter-logging-3.5.14.jar;D:\maven-repo\ch\qos\logback\logback-classic\1.5.32\logback-classic-1.5.32.jar;D:\maven-repo\ch\qos\logback\logback-core\1.5.32\logback-core-1.5.32.jar;D:\maven-repo\org\apache\logging\log4j\log4j-to-slf4j\2.24.3\log4j-to-slf4j-2.24.3.jar;D:\maven-repo\org\apache\logging\log4j\log4j-api\2.24.3\log4j-api-2.24.3.jar;D:\maven-repo\org\slf4j\jul-to-slf4j\2.0.17\jul-to-slf4j-2.0.17.jar;D:\maven-repo\jakarta\annotation\jakarta.annotation-api\2.1.1\jakarta.annotation-api-2.1.1.jar;D:\maven-repo\org\yaml\snakeyaml\2.4\snakeyaml-2.4.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-json\3.5.14\spring-boot-starter-json-3.5.14.jar;D:\maven-repo\com\fasterxml\jackson\datatype\jackson-datatype-jdk8\2.21.2\jackson-datatype-jdk8-2.21.2.jar;D:\maven-repo\com\fasterxml\jackson\datatype\jackson-datatype-jsr310\2.21.2\jackson-datatype-jsr310-2.21.2.jar;D:\maven-repo\com\fasterxml\jackson\module\jackson-module-parameter-names\2.21.2\jackson-module-parameter-names-2.21.2.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-tomcat\3.5.14\spring-boot-starter-tomcat-3.5.14.jar;D:\maven-repo\org\apache\tomcat\embed\tomcat-embed-core\10.1.54\tomcat-embed-core-10.1.54.jar;D:\maven-repo\org\apache\tomcat\embed\tomcat-embed-websocket\10.1.54\tomcat-embed-websocket-10.1.54.jar;D:\maven-repo\org\springframework\spring-web\6.2.18\spring-web-6.2.18.jar;D:\maven-repo\org\springframework\spring-beans\6.2.18\spring-beans-6.2.18.jar;D:\maven-repo\io\micrometer\micrometer-observation\1.15.11\micrometer-observation-1.15.11.jar;D:\maven-repo\io\micrometer\micrometer-commons\1.15.11\micrometer-commons-1.15.11.jar;D:\maven-repo\org\springframework\spring-webmvc\6.2.18\spring-webmvc-6.2.18.jar;D:\maven-repo\org\springframework\spring-context\6.2.18\spring-context-6.2.18.jar;D:\maven-repo\org\springframework\spring-expression\6.2.18\spring-expression-6.2.18.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-thymeleaf\3.5.14\spring-boot-starter-thymeleaf-3.5.14.jar;D:\maven-repo\org\thymeleaf\thymeleaf-spring6\3.1.5.RELEASE\thymeleaf-spring6-3.1.5.RELEASE.jar;D:\maven-repo\org\thymeleaf\thymeleaf\3.1.5.RELEASE\thymeleaf-3.1.5.RELEASE.jar;D:\maven-repo\org\attoparser\attoparser\2.0.7.RELEASE\attoparser-2.0.7.RELEASE.jar;D:\maven-repo\org\unbescape\unbescape\1.1.6.RELEASE\unbescape-1.1.6.RELEASE.jar;D:\maven-repo\org\slf4j\slf4j-api\2.0.17\slf4j-api-2.0.17.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-validation\3.5.14\spring-boot-starter-validation-3.5.14.jar;D:\maven-repo\org\apache\tomcat\embed\tomcat-embed-el\10.1.54\tomcat-embed-el-10.1.54.jar;D:\maven-repo\org\hibernate\validator\hibernate-validator\8.0.3.Final\hibernate-validator-8.0.3.Final.jar;D:\maven-repo\jakarta\validation\jakarta.validation-api\3.0.2\jakarta.validation-api-3.0.2.jar;D:\maven-repo\org\jboss\logging\jboss-logging\3.6.3.Final\jboss-logging-3.6.3.Final.jar;D:\maven-repo\com\fasterxml\classmate\1.7.3\classmate-1.7.3.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-security\3.5.14\spring-boot-starter-security-3.5.14.jar;D:\maven-repo\org\springframework\spring-aop\6.2.18\spring-aop-6.2.18.jar;D:\maven-repo\org\springframework\security\spring-security-config\6.5.10\spring-security-config-6.5.10.jar;D:\maven-repo\org\springframework\security\spring-security-web\6.5.10\spring-security-web-6.5.10.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-jdbc\3.5.14\spring-boot-starter-jdbc-3.5.14.jar;D:\maven-repo\com\zaxxer\HikariCP\6.3.3\HikariCP-6.3.3.jar;D:\maven-repo\org\springframework\spring-jdbc\6.2.18\spring-jdbc-6.2.18.jar;D:\maven-repo\org\springframework\spring-tx\6.2.18\spring-tx-6.2.18.jar;D:\maven-repo\org\xerial\sqlite-jdbc\3.46.1.3\sqlite-jdbc-3.46.1.3.jar;D:\maven-repo\io\jsonwebtoken\jjwt-api\0.12.6\jjwt-api-0.12.6.jar;D:\maven-repo\io\jsonwebtoken\jjwt-impl\0.12.6\jjwt-impl-0.12.6.jar;D:\maven-repo\io\jsonwebtoken\jjwt-jackson\0.12.6\jjwt-jackson-0.12.6.jar;D:\maven-repo\com\fasterxml\jackson\core\jackson-databind\2.21.2\jackson-databind-2.21.2.jar;D:\maven-repo\com\fasterxml\jackson\core\jackson-annotations\2.21\jackson-annotations-2.21.jar;D:\maven-repo\com\fasterxml\jackson\core\jackson-core\2.21.2\jackson-core-2.21.2.jar;D:\maven-repo\org\springframework\boot\spring-boot-starter-test\3.5.14\spring-boot-starter-test-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot-test\3.5.14\spring-boot-test-3.5.14.jar;D:\maven-repo\org\springframework\boot\spring-boot-test-autoconfigure\3.5.14\spring-boot-test-autoconfigure-3.5.14.jar;D:\maven-repo\com\jayway\jsonpath\json-path\2.9.0\json-path-2.9.0.jar;D:\maven-repo\jakarta\xml\bind\jakarta.xml.bind-api\4.0.4\jakarta.xml.bind-api-4.0.4.jar;D:\maven-repo\jakarta\activation\jakarta.activation-api\2.1.4\jakarta.activation-api-2.1.4.jar;D:\maven-repo\net\minidev\json-smart\2.5.2\json-smart-2.5.2.jar;D:\maven-repo\net\minidev\accessors-smart\2.5.2\accessors-smart-2.5.2.jar;D:\maven-repo\org\ow2\asm\asm\9.7.1\asm-9.7.1.jar;D:\maven-repo\org\assertj\assertj-core\3.27.7\assertj-core-3.27.7.jar;D:\maven-repo\net\bytebuddy\byte-buddy\1.17.8\byte-buddy-1.17.8.jar;D:\maven-repo\org\awaitility\awaitility\4.2.2\awaitility-4.2.2.jar;D:\maven-repo\org\hamcrest\hamcrest\3.0\hamcrest-3.0.jar;D:\maven-repo\org\junit\jupiter\junit-jupiter\5.12.2\junit-jupiter-5.12.2.jar;D:\maven-repo\org\junit\jupiter\junit-jupiter-api\5.12.2\junit-jupiter-api-5.12.2.jar;D:\maven-repo\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;D:\maven-repo\org\junit\platform\junit-platform-commons\1.12.2\junit-platform-commons-1.12.2.jar;D:\maven-repo\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;D:\maven-repo\org\junit\jupiter\junit-jupiter-params\5.12.2\junit-jupiter-params-5.12.2.jar;D:\maven-repo\org\junit\jupiter\junit-jupiter-engine\5.12.2\junit-jupiter-engine-5.12.2.jar;D:\maven-repo\org\junit\platform\junit-platform-engine\1.12.2\junit-platform-engine-1.12.2.jar;D:\maven-repo\org\mockito\mockito-core\5.17.0\mockito-core-5.17.0.jar;D:\maven-repo\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar;D:\maven-repo\org\objenesis\objenesis\3.3\objenesis-3.3.jar;D:\maven-repo\org\mockito\mockito-junit-jupiter\5.17.0\mockito-junit-jupiter-5.17.0.jar;D:\maven-repo\org\skyscreamer\jsonassert\1.5.3\jsonassert-1.5.3.jar;D:\maven-repo\com\vaadin\external\google\android-json\0.0.20131108.vaadin1\android-json-0.0.20131108.vaadin1.jar;D:\maven-repo\org\springframework\spring-core\6.2.18\spring-core-6.2.18.jar;D:\maven-repo\org\springframework\spring-jcl\6.2.18\spring-jcl-6.2.18.jar;D:\maven-repo\org\springframework\spring-test\6.2.18\spring-test-6.2.18.jar;D:\maven-repo\org\xmlunit\xmlunit-core\2.10.4\xmlunit-core-2.10.4.jar;D:\maven-repo\org\springframework\security\spring-security-test\6.5.10\spring-security-test-6.5.10.jar;D:\maven-repo\org\springframework\security\spring-security-core\6.5.10\spring-security-core-6.5.10.jar;D:\maven-repo\org\springframework\security\spring-security-crypto\6.5.10\spring-security-crypto-6.5.10.jar;"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -34,7 +34,7 @@
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="FILE_LOG_CHARSET" value="GBK"/>
     <property name="java.awt.headless" value="true"/>
-    <property name="surefire.real.class.path" value="C:\Users\31235\AppData\Local\Temp\surefire16920555414529834549\surefirebooter-20261126174623370_3.jar"/>
+    <property name="surefire.real.class.path" value="C:\Users\31235\AppData\Local\Temp\surefire6958243715171839432\surefirebooter-20261126183011720_3.jar"/>
     <property name="user.script" value=""/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="17.0.12+8-LTS-286"/>
@@ -51,7 +51,7 @@
     <property name="user.dir" value="D:\Yanmo-main\yanmo-app"/>
     <property name="os.arch" value="amd64"/>
     <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
-    <property name="PID" value="16204"/>
+    <property name="PID" value="28008"/>
     <property name="sun.os.patch.level" value=""/>
     <property name="CONSOLE_LOG_CHARSET" value="GBK"/>
     <property name="native.encoding" value="GBK"/>
@@ -64,9 +64,9 @@
     <property name="CONSOLE_LOG_PATTERN" value="%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{36} - %msg%n"/>
     <property name="LOGGED_APPLICATION_NAME" value="[yanmo-app] "/>
   </properties>
-  <testcase name="cards_due_joins_subject_and_source_title" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.865">
-    <system-out><![CDATA[17:46:24.298 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.yanmo.app.api.ApiIntegrationTest]: ApiIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-17:46:24.433 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.yanmo.app.YanmoAppApplication for test class com.yanmo.app.api.ApiIntegrationTest
+  <testcase name="cards_due_joins_subject_and_source_title" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.96">
+    <system-out><![CDATA[18:30:13.304 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.yanmo.app.api.ApiIntegrationTest]: ApiIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+18:30:13.476 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.yanmo.app.YanmoAppApplication for test class com.yanmo.app.api.ApiIntegrationTest
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -77,69 +77,69 @@
 
  :: Spring Boot ::               (v3.5.14)
 
-17:46:25.240 INFO  [] c.yanmo.app.api.ApiIntegrationTest - Starting ApiIntegrationTest using Java 17.0.12 with PID 16204 (started by 31235 in D:\Yanmo-main\yanmo-app)
-17:46:25.241 INFO  [] c.yanmo.app.api.ApiIntegrationTest - No active profile set, falling back to 1 default profile: "default"
-17:46:26.141 INFO  [] com.yanmo.app.security.JwtService - JWT 有效期: 43200 秒（重启后旧 token 是否仍有效取决于密钥来源）
-17:46:26.153 INFO  [] c.yanmo.app.config.DataSourceConfig - app.db 就绪: C:\Users\31235\AppData\Local\Temp\yanmo-app-test-4420426341915813428\study.db
-17:46:26.282 INFO  [] c.yanmo.app.schedule.ScheduleConfig - FSRS 参数已加载: contracts/fsrs-params.json (retention=0.9, learningSteps=2)
-17:46:26.483 INFO  [] com.yanmo.app.integration.AiClient - AiClient baseUrl=http://127.0.0.1:1 tokenConfigured=true
-17:46:27.205 INFO  [] o.s.b.t.m.w.SpringBootMockServletContext - Initializing Spring TestDispatcherServlet ''
-17:46:27.205 INFO  [] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
-17:46:27.207 INFO  [] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 2 ms
-17:46:27.230 INFO  [] c.yanmo.app.api.ApiIntegrationTest - Started ApiIntegrationTest in 2.291 seconds (process running for 3.719)
-17:46:27.256 INFO  [] com.yanmo.app.db.SampleDataSeeder - 已播种示例资料：C:\Users\31235\AppData\Local\Temp\yanmo-app-test-4420426341915813428\sample\feynman-demo.md
-17:46:27.297 INFO  [] com.yanmo.app.db.SampleDataSeeder - 已播种 3 张示例复习卡（sourceId=1）
+18:30:14.216 INFO  [] c.yanmo.app.api.ApiIntegrationTest - Starting ApiIntegrationTest using Java 17.0.12 with PID 28008 (started by 31235 in D:\Yanmo-main\yanmo-app)
+18:30:14.217 INFO  [] c.yanmo.app.api.ApiIntegrationTest - No active profile set, falling back to 1 default profile: "default"
+18:30:15.208 INFO  [] com.yanmo.app.security.JwtService - JWT 有效期: 43200 秒（重启后旧 token 是否仍有效取决于密钥来源）
+18:30:15.220 INFO  [] c.yanmo.app.config.DataSourceConfig - app.db 就绪: C:\Users\31235\AppData\Local\Temp\yanmo-app-test-9940791217793719378\study.db
+18:30:15.385 INFO  [] c.yanmo.app.schedule.ScheduleConfig - FSRS 参数已加载: contracts/fsrs-params.json (retention=0.9, learningSteps=2)
+18:30:15.589 INFO  [] com.yanmo.app.integration.AiClient - AiClient baseUrl=http://127.0.0.1:1 tokenConfigured=true
+18:30:16.532 INFO  [] o.s.b.t.m.w.SpringBootMockServletContext - Initializing Spring TestDispatcherServlet ''
+18:30:16.532 INFO  [] o.s.t.w.s.TestDispatcherServlet - Initializing Servlet ''
+18:30:16.533 INFO  [] o.s.t.w.s.TestDispatcherServlet - Completed initialization in 1 ms
+18:30:16.581 INFO  [] c.yanmo.app.api.ApiIntegrationTest - Started ApiIntegrationTest in 2.638 seconds (process running for 4.633)
+18:30:16.620 INFO  [] com.yanmo.app.db.SampleDataSeeder - 已播种示例资料：C:\Users\31235\AppData\Local\Temp\yanmo-app-test-9940791217793719378\sample\feynman-demo.md
+18:30:16.662 INFO  [] com.yanmo.app.db.SampleDataSeeder - 已播种 3 张示例复习卡（sourceId=1）
 ]]></system-out>
   </testcase>
-  <testcase name="review_with_invalid_rating_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.043"/>
-  <testcase name="login_returns_jwt" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.024"/>
-  <testcase name="import_pdf_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.025">
-    <system-out><![CDATA[17:46:28.270 WARN  [5250f8a1ce774685] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=只支持 Markdown / 纯文本文件（.md / .markdown / .txt），PDF 请在 Python 端导入
+  <testcase name="review_with_invalid_rating_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.048"/>
+  <testcase name="login_returns_jwt" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.027"/>
+  <testcase name="import_pdf_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.029">
+    <system-out><![CDATA[18:30:17.741 WARN  [516ea7d587f34d4d] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=只支持 Markdown / 纯文本文件（.md / .markdown / .txt），PDF 请在 Python 端导入
 ]]></system-out>
   </testcase>
-  <testcase name="create_card_is_idempotent" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.043"/>
-  <testcase name="healthz_reports_db_ok_and_ai_down" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.083"/>
-  <testcase name="api_with_broken_token_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.021"/>
-  <testcase name="reused_idempotency_key_with_different_content_is_409" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.03">
-    <system-out><![CDATA[17:46:28.452 WARN  [7c070554d6ed4590] c.y.a.common.GlobalExceptionHandler - api_error code=CONFLICT message=幂等键已被不同的卡片内容使用
+  <testcase name="create_card_is_idempotent" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.044"/>
+  <testcase name="healthz_reports_db_ok_and_ai_down" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.073"/>
+  <testcase name="api_with_broken_token_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.022"/>
+  <testcase name="reused_idempotency_key_with_different_content_is_409" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.031">
+    <system-out><![CDATA[18:30:17.915 WARN  [857df61bd31c4631] c.y.a.common.GlobalExceptionHandler - api_error code=CONFLICT message=幂等键已被不同的卡片内容使用
 ]]></system-out>
   </testcase>
-  <testcase name="api_without_token_is_401_with_www_authenticate" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.023"/>
-  <testcase name="internal_sources_and_document_pages" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.045"/>
-  <testcase name="document_mode_without_sources_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.037">
-    <system-out><![CDATA[17:46:28.560 WARN  [54e6f27470f14396] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=文档模式至少选择一份资料
+  <testcase name="api_without_token_is_401_with_www_authenticate" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.024"/>
+  <testcase name="internal_sources_and_document_pages" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.032"/>
+  <testcase name="document_mode_without_sources_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.028">
+    <system-out><![CDATA[18:30:18.001 WARN  [455ec46feb194a42] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=文档模式至少选择一份资料
 ]]></system-out>
   </testcase>
-  <testcase name="unknown_document_is_404" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.023">
-    <system-out><![CDATA[17:46:28.584 WARN  [bb520ee0e05a4008] c.y.a.common.GlobalExceptionHandler - api_error code=NOT_FOUND message=资料不存在：999
+  <testcase name="unknown_document_is_404" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.028">
+    <system-out><![CDATA[18:30:18.030 WARN  [7f3ff2f07d9241d4] c.y.a.common.GlobalExceptionHandler - api_error code=NOT_FOUND message=资料不存在：999
 ]]></system-out>
   </testcase>
-  <testcase name="login_with_wrong_password_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.024">
-    <system-out><![CDATA[17:46:28.605 WARN  [e1f2e350b03a431a] com.yanmo.app.api.AuthController - 登录失败：口令不匹配
-17:46:28.610 WARN  [e1f2e350b03a431a] c.y.a.common.GlobalExceptionHandler - api_error code=UNAUTHORIZED message=口令不正确
+  <testcase name="login_with_wrong_password_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.017">
+    <system-out><![CDATA[18:30:18.050 WARN  [0dff6771cf4f4a90] com.yanmo.app.api.AuthController - 登录失败：口令不匹配
+18:30:18.050 WARN  [0dff6771cf4f4a90] c.y.a.common.GlobalExceptionHandler - api_error code=UNAUTHORIZED message=口令不正确
 ]]></system-out>
   </testcase>
-  <testcase name="internal_api_requires_internal_token" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.017">
-    <system-out><![CDATA[17:46:28.628 WARN  [0b9af9860ebd48ad] c.y.app.security.InternalTokenFilter - 内部令牌校验失败 path=/internal/v1/sources traceId=0b9af9860ebd48ad
+  <testcase name="internal_api_requires_internal_token" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.019">
+    <system-out><![CDATA[18:30:18.070 WARN  [7b7d35d140244c8b] c.y.app.security.InternalTokenFilter - 内部令牌校验失败 path=/internal/v1/sources traceId=7b7d35d140244c8b
 ]]></system-out>
   </testcase>
-  <testcase name="import_without_token_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.018"/>
-  <testcase name="feynman_bad_thread_id_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.018">
-    <system-out><![CDATA[17:46:28.666 WARN  [0558be77cd044376] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=threadId 格式应为 feynman:{sourceId}:{page}
+  <testcase name="import_without_token_is_401" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.017"/>
+  <testcase name="feynman_bad_thread_id_is_422" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.017">
+    <system-out><![CDATA[18:30:18.105 WARN  [2c45fabee27e474e] c.y.a.common.GlobalExceptionHandler - api_error code=VALIDATION_FAILED message=threadId 格式应为 feynman:{sourceId}:{page}
 ]]></system-out>
   </testcase>
-  <testcase name="review_flow_clears_due_and_schedules_next" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.049"/>
-  <testcase name="search_finds_chinese_card" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.035"/>
+  <testcase name="review_flow_clears_due_and_schedules_next" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.046"/>
+  <testcase name="search_finds_chinese_card" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.037"/>
   <testcase name="documents_list_and_text" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.035"/>
-  <testcase name="import_markdown_succeeds_even_when_ai_down" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.035">
-    <system-out><![CDATA[17:46:28.810 INFO  [2e4c19da3bb74030] com.yanmo.app.domain.ImportService - 资料已入库 sourceId=3 path=imports/my-notes-1795686388805.md traceId=2e4c19da3bb74030
-17:46:28.815 WARN  [2e4c19da3bb74030] com.yanmo.app.integration.AiClient - AI 调用失败 path=/internal/v1/rag/index type=ConnectException detail=null
-17:46:28.815 WARN  [2e4c19da3bb74030] com.yanmo.app.domain.ImportService - 索引触发失败（资料仍可用）sourceId=3 code=AI_UNAVAILABLE traceId=2e4c19da3bb74030
+  <testcase name="import_markdown_succeeds_even_when_ai_down" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.032">
+    <system-out><![CDATA[18:30:18.250 INFO  [553a39f6d3e04416] com.yanmo.app.domain.ImportService - 资料已入库 sourceId=3 path=imports/my-notes-1795689018244.md traceId=553a39f6d3e04416
+18:30:18.253 WARN  [553a39f6d3e04416] com.yanmo.app.integration.AiClient - AI 调用失败 path=/internal/v1/rag/index type=ConnectException detail=null
+18:30:18.253 WARN  [553a39f6d3e04416] com.yanmo.app.domain.ImportService - 索引触发失败（资料仍可用）sourceId=3 code=AI_UNAVAILABLE traceId=553a39f6d3e04416
 ]]></system-out>
   </testcase>
-  <testcase name="feynman_chat_with_ai_down_is_503_envelope" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.02">
-    <system-out><![CDATA[17:46:28.841 WARN  [c39bc5f720184beb] com.yanmo.app.integration.AiClient - AI 调用失败 path=/internal/v1/feynman/chat type=ConnectException detail=null
-17:46:28.841 WARN  [c39bc5f720184beb] c.y.a.common.GlobalExceptionHandler - api_error code=AI_UNAVAILABLE message=学习助手暂时不可用，请稍后重试
+  <testcase name="feynman_chat_with_ai_down_is_503_envelope" classname="com.yanmo.app.api.ApiIntegrationTest" time="0.022">
+    <system-out><![CDATA[18:30:18.281 WARN  [9ce0c7ba9a864cfe] com.yanmo.app.integration.AiClient - AI 调用失败 path=/internal/v1/feynman/chat type=ConnectException detail=null
+18:30:18.282 WARN  [9ce0c7ba9a864cfe] c.y.a.common.GlobalExceptionHandler - api_error code=AI_UNAVAILABLE message=学习助手暂时不可用，请稍后重试
 ]]></system-out>
   </testcase>
 </testsuite>
