@@ -1,68 +1,142 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>导入 · 研墨</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: { extend: { colors: {
-                paper: { DEFAULT: '#fafaf7', dark: '#f0eee8', light: '#fdfcfb', border: '#e6e2d8', 'border-dark': '#d9d4c8' },
-                ink:   { dark: '#2a2723', base: '#3d3933', light: '#6f6a62', pale: '#a8a29a' },
-                seal:  { DEFAULT: '#b91c1c', dark: '#991b1b' },
-                jade:  { DEFAULT: '#0f766e', dark: '#115e59' }
-            }, fontFamily: {
-                serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', 'SimSun', 'serif'],
-                sans:  ['"Noto Sans SC"', '"Source Han Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
-            } } }
-        };
-    </script>
-    <link rel="stylesheet" href="/static/style.css">
-    <style>
-        .import-card { background: theme('colors.paper.light'); border: 1px solid theme('colors.paper.border');
-                       border-radius: 12px; padding: 32px; max-width: 520px; width: 100%; }
-    </style>
-</head>
+<head th:replace="~{fragments/base :: head('典藏')}"></head>
+
 <!-- page-ready 必须加：/static/style.css 的 body 默认 opacity:0，见 review.html 同名注释 -->
-<body class="bg-paper text-ink-base font-sans min-h-screen flex flex-col page-ready">
+<body class="bg-paper text-ink-base font-sans h-screen overflow-hidden relative flex flex-col page-ready">
 
-<header class="flex items-center justify-between px-8 py-4 border-b border-paper-border">
-    <div class="flex items-center gap-6 text-sm">
-        <a href="/" class="text-ink-light hover:text-ink-dark">资料库</a>
-        <a href="/review" class="text-ink-light hover:text-ink-dark">复习</a>
-        <a href="/import" class="text-ink-dark font-medium">导入</a>
+<!-- 次级页面背景山势（轻量化、淡入） -->
+<div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+
+        <!-- M5 极远小山连绵（右侧留白，左侧群峰隐没于云端） -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+
+        <!-- M4 远山连绵 -->
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+
+        <!-- M3 远景峰 -->
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
     </div>
-    <button id="import-logout" class="text-ink-light hover:text-ink-dark text-sm border border-paper-border rounded px-3 py-1">退出</button>
-</header>
 
-<main class="flex-1 flex flex-col items-center px-6 py-10">
-    <section class="import-card">
-        <h1 class="font-serif text-xl text-ink-dark">导入新资料</h1>
-        <p class="text-xs text-ink-pale mt-1 mb-6">支持 Markdown / 纯文本（.md .markdown .txt）。PDF 依赖 PyMuPDF，暂在 Python 端导入。</p>
+    <!-- 中场飘带云雾 -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+         style="mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%);
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 40%, black 60%, transparent 95%);
+                mix-blend-mode: screen; opacity: 0.65;">
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.8) 0%, transparent 70%);
+                    left: 10vw; bottom: 22vh; width: 80vw; height: 12vh;
+                    filter: blur(12px) opacity(0.85); transform: rotate(-2deg) scaleY(0.6);"></div>
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(253, 252, 249, 0.6) 0%, transparent 70%);
+                    left: 35vw; bottom: 26vh; width: 65vw; height: 15vh;
+                    filter: blur(15px) opacity(0.7); transform: rotate(3deg) scaleY(0.5);"></div>
+    </div>
 
-        <label class="block text-xs text-ink-light mb-1">文件</label>
-        <input id="import-file" type="file" accept=".md,.markdown,.txt"
-               class="w-full text-sm text-ink-base bg-paper border border-paper-border rounded-lg px-3 py-2 file:mr-3 file:border-0 file:bg-paper-dark file:text-ink-dark file:rounded file:px-3 file:py-1 file:text-xs">
+    <!-- 流动云雾 -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;"></div>
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;"></div>
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;"></div>
+    </div>
 
-        <label class="block text-xs text-ink-light mb-1 mt-4">科目（可选）</label>
-        <input id="import-subject" type="text" placeholder="如：操作系统 / 高数 / 学习方法"
-               class="w-full text-sm bg-paper border border-paper-border rounded-lg px-3 py-2 placeholder:text-ink-pale focus:outline-none focus:border-jade">
+    <style>
+        @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+        @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+        @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    </style>
 
-        <button id="import-btn"
-                class="mt-6 w-full bg-jade text-paper text-sm font-medium rounded-lg py-2.5 hover:bg-jade-dark transition-colors disabled:opacity-50">
-            导入
-        </button>
+    <!-- 近景山 -->
+    <div class="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+</div>
 
-        <div id="import-status" class="text-sm text-ink-pale mt-3 h-5"></div>
+<header th:replace="~{fragments/base :: nav('import')}"></header>
 
-        <div id="import-result"
-             class="mt-4 p-4 border border-paper-border rounded-lg bg-paper" style="display:none">
-            <!-- 导入结果由 import-panel.js 渲染 -->
+<main class="flex-1 overflow-y-auto p-10 pt-24 relative z-10 custom-scrollbar flex justify-center">
+    <div class="w-full max-w-2xl flex flex-col gap-8">
+
+        <h1 class="font-serif text-2xl font-black text-ink-dark tracking-widest text-center">典藏 (纳书入库)</h1>
+
+        <!-- 拖拽上传区：铺陈画轴 -->
+        <section id="drop-zone"
+                 class="zen-card h-64 border-2 border-dashed border-ink-pale hover:border-seal transition-colors flex flex-col items-center justify-center text-center cursor-pointer group bg-paper-light relative"
+                 onclick="document.getElementById('import-file').click()">
+            <input id="import-file" type="file" accept=".md,.markdown,.txt" class="hidden">
+            <svg id="drop-icon" class="w-12 h-12 text-ink-pale group-hover:text-seal transition-colors mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <h3 id="drop-text" class="font-serif text-xl font-bold text-ink-dark mb-2">铺陈画轴 (拖入典籍)</h3>
+            <p id="drop-hint" class="font-sans text-sm text-ink-light">支持 Markdown 笔记（.md / .markdown / .txt）。上传后自动建全文索引与向量索引。</p>
+        </section>
+
+        <!-- 科目（可选） -->
+        <div class="-mt-2">
+            <label for="import-subject" class="block font-sans text-xs text-ink-light mb-1">科目（可选）</label>
+            <input id="import-subject" type="text" placeholder="如：操作系统 / 高数 / 学习方法"
+                   class="w-full font-sans text-sm bg-paper-light border border-ink-pale/40 rounded px-3 py-2 text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-jade transition-colors">
         </div>
-    </section>
+
+        <!-- 研磨进度 -->
+        <div id="progress-container" class="zen-card p-6 border-l-4 border-l-ink-dark bg-paper-light" style="display:none">
+            <div class="flex justify-between items-center mb-4">
+                <h4 class="font-serif text-sm font-bold text-ink-dark flex items-center gap-2">
+                    <span id="progress-spinner" class="animate-pulse w-2 h-2 bg-ink-dark rounded-full"></span>
+                    <span id="progress-title">正在研磨解析中...</span>
+                </h4>
+                <span id="progress-pct" class="font-sans text-xs text-ink-base font-bold">0%</span>
+            </div>
+            <div class="w-full h-1 bg-ink-pale/50 flex mb-2 overflow-hidden">
+                <div id="progress-bar" class="bg-ink-dark h-full transition-all duration-300 w-0"></div>
+            </div>
+            <div class="flex justify-between items-center">
+                <p id="progress-status" class="font-sans text-xs text-ink-light italic">准备解析...</p>
+                <a href="#" id="read-btn" class="font-sans text-xs text-seal border border-seal/30 bg-seal/5 px-3 py-1 hover:bg-seal hover:text-paper transition-colors hidden tracking-widest">展卷开读 →</a>
+            </div>
+            <div id="import-status" class="font-sans text-xs text-ink-pale mt-3 h-4"></div>
+        </div>
+
+        <!-- 导入结果 -->
+        <div id="import-result" class="zen-card p-6 bg-paper-light" style="display:none"></div>
+
+        <!-- 藏阁记录 -->
+        <section class="mt-2">
+            <h3 class="font-serif text-sm font-bold text-ink-dark mb-4 border-b border-paper-border pb-2">藏阁记录</h3>
+            <ul id="library-list" class="space-y-3"></ul>
+            <p id="library-empty" class="font-sans text-sm text-ink-light italic py-4 text-center" style="display:none">尚无典籍入库。请上传 Markdown 文档。</p>
+        </section>
+    </div>
 </main>
 
-<script src="/static/import-panel.js"></script>
+<div th:replace="~{fragments/base :: audioShell}"></div>
+
+<script th:src="@{/static/import-panel.js}"></script>
 </body>
 </html>

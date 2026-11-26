@@ -1,97 +1,140 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>复习 · 研墨</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: { extend: { colors: {
-                paper: { DEFAULT: '#fafaf7', dark: '#f0eee8', light: '#fdfcfb', border: '#e6e2d8', 'border-dark': '#d9d4c8' },
-                ink:   { dark: '#2a2723', base: '#3d3933', light: '#6f6a62', pale: '#a8a29a' },
-                seal:  { DEFAULT: '#b91c1c', dark: '#991b1b' },
-                jade:  { DEFAULT: '#0f766e', dark: '#115e59' }
-            }, fontFamily: {
-                serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', 'SimSun', 'serif'],
-                sans:  ['"Noto Sans SC"', '"Source Han Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
-            } } }
-        };
-    </script>
-    <link rel="stylesheet" href="/static/style.css">
-    <style>
-        .review-wrap { min-height: 100vh; display: flex; flex-direction: column; }
-        .review-card { background: theme('colors.paper.light'); border: 1px solid theme('colors.paper.border');
-                       border-radius: 12px; padding: 40px; max-width: 560px; width: 100%; }
-        .rating-btn { display: flex; flex-direction: column; align-items: center; gap: 2px;
-                      border: 1px solid theme('colors.paper.border'); background: theme('colors.paper');
-                      border-radius: 8px; padding: 10px 0; cursor: pointer; transition: all .15s; }
-        .rating-btn:hover { border-color: theme('colors.seal'); color: theme('colors.seal'); transform: translateY(-1px); }
-        .rating-btn strong { font-size: 14px; }
-        .rating-btn span { font-size: 11px; color: theme('colors.ink.pale'); }
-    </style>
-</head>
-<!-- page-ready 必须加：/static/style.css 里 body 是 opacity:0，
-     只有 body.page-ready 才恢复可见（Python 旧站由 page-transition.js 加这个类，
-     Java 页面不加载那个脚本，所以要在模板里直接写死，否则整页白屏）。 -->
-<body class="bg-paper text-ink-base font-sans review-wrap page-ready">
+<head th:replace="~{fragments/base :: head('温顾')}"></head>
+<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative page-ready">
 
-<header class="flex items-center justify-between px-8 py-4 border-b border-paper-border">
-    <div class="flex items-center gap-6 text-sm">
-        <a href="/" class="text-ink-light hover:text-ink-dark">资料库</a>
-        <a href="/review" class="text-ink-dark font-medium">复习</a>
-        <a href="/import" class="text-ink-light hover:text-ink-dark">导入</a>
+<div th:replace="~{fragments/base :: audioShell}"></div>
+
+<!-- 远山：与书案同一套层叠，复习时不喧宾夺主 -->
+<div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
     </div>
-    <div class="flex items-center gap-4">
-        <span id="review-progress" class="text-xs text-ink-pale"></span>
-        <button id="review-logout" class="text-ink-light hover:text-ink-dark text-sm border border-paper-border rounded px-3 py-1">退出</button>
+
+    <!-- 山腰云雾：两条缓慢漂移的带子 -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%); -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        <div class="absolute" style="background: radial-gradient(ellipse at center, rgba(255,255,255,.45) 0%, rgba(255,255,255,.1) 40%, transparent 70%); left: 0; bottom: 20vh; width: 120vw; height: 18vh; filter: blur(8px); transform: rotate(-1.5deg) scaleY(.7); animation: driftCloud1 60s linear infinite alternate;"></div>
+        <div class="absolute" style="background: radial-gradient(ellipse at center, rgba(255,255,255,.55) 0%, rgba(255,255,255,.15) 30%, transparent 70%); left: -10vw; bottom: 25vh; width: 110vw; height: 12vh; filter: blur(6px); transform: rotate(2deg) scaleY(.5); animation: driftCloud2 80s linear infinite alternate-reverse;"></div>
+    </div>
+
+    <div class="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
+</div>
+
+<style>
+    @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(.75); } }
+    @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(.55); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+
+<header class="h-16 px-10 flex items-center justify-between relative z-10 border-b border-ink-pale/30">
+    <div class="flex items-center gap-6">
+        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm">← 退卷 (归案)</a>
+        <div class="w-px h-4 bg-ink-pale"></div>
+        <span class="font-serif text-ink-dark font-bold">FSRS 间隔复习</span>
+    </div>
+    <div class="flex items-center gap-6">
+        <div class="text-xs font-sans text-ink-light tracking-widest hidden md:block" data-tip="今日复习总专注用时">
+            总用时 <span id="session-timer" class="text-ink-dark font-serif text-sm px-1">00:00</span>
+        </div>
+        <div class="w-px h-4 bg-ink-pale hidden md:block"></div>
+        <div class="text-xs font-sans text-ink-light tracking-widest">
+            今日进度: <span class="text-ink-dark font-bold relative z-10" id="progress-text">1</span> / <span id="total-text">0</span>
+        </div>
     </div>
 </header>
 
-<main class="flex-1 flex flex-col items-center justify-center px-6 py-10">
-    <div id="review-status" class="text-ink-pale text-sm mb-4 h-5"></div>
+<main class="flex-1 flex items-start justify-center p-10 relative z-10 overflow-y-auto custom-scrollbar">
+    <div id="review-content" class="w-full max-w-6xl flex gap-12 transition-all duration-500">
+        <div class="flex-1 relative min-w-0">
+            <div class="absolute -top-7 left-0 right-0 h-0.5 bg-ink-pale/30">
+                <div id="progress-bar" class="h-0.5 bg-seal w-0 transition-all duration-500"></div>
+            </div>
 
-    <!-- 当前卡片 -->
-    <section id="review-card" class="review-card">
-        <div id="review-tag" class="text-xs text-jade mb-4 font-medium"></div>
+            <div class="zen-card p-12 min-h-[500px] flex flex-col transition-all duration-300" id="card-element">
+                <div class="mb-10 flex-1">
+                    <div class="flex justify-between items-start mb-6 border-b border-ink-pale pb-4">
+                        <div class="flex items-center gap-3">
+                            <span id="card-subject" class="text-xs font-serif text-seal px-2 py-0.5 border border-seal rounded-sm">—</span>
+                        </div>
+                        <span id="card-chapter" class="text-xs text-ink-light font-sans"></span>
+                    </div>
 
-        <div id="review-front">
-            <div class="text-xs text-ink-pale mb-2">问题</div>
-            <div id="review-front-text" class="font-serif text-xl text-ink-dark leading-relaxed"></div>
+                    <h3 id="card-front" class="font-serif text-xl text-ink-dark leading-relaxed font-bold mb-6"></h3>
+
+                    <div id="card-note" class="bg-paper-dark p-4 font-sans text-xs text-ink-base border-l-2 border-ink-light italic"></div>
+                </div>
+
+                <div id="action-area" class="text-center mt-auto pt-8">
+                    <button id="flip-btn" type="button" class="ink-btn font-serif text-sm text-paper px-10 py-3 transition-colors relative">
+                        <div class="ink-btn-bg" data-stroke="3"></div>
+                        <span class="relative z-10 font-bold tracking-widest">翻阅解析 (Space)</span>
+                    </button>
+                </div>
+
+                <!-- 用 style.display 控制显隐：Tailwind 的 hidden 与 flex 同时存在时会被后者的 display:flex 覆盖 -->
+                <div id="answer-area" class="flex-col" style="display:none">
+                    <div class="border-t border-ink-pale/50 pt-8 mb-10 text-sm" id="card-answer"></div>
+
+                    <div id="rating-area" class="mt-auto pt-4 flex flex-col items-center gap-3">
+                        <div class="flex items-center gap-3">
+                            <button type="button" data-rating="1" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">忘了</button>
+                            <button type="button" data-rating="2" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">模糊</button>
+                            <button type="button" data-rating="3" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">记得</button>
+                            <button type="button" data-rating="4" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">通透</button>
+                        </div>
+                        <p class="font-sans text-[10px] text-ink-light">按用时自动折算也可：<button type="button" id="auto-rate" class="underline decoration-dotted hover:text-ink-dark">论道无误，下一卷 →</button></p>
+                        <a id="back-to-source" href="#" class="font-sans text-[10px] text-ink-light hover:text-seal transition-colors hidden">回到原文 →</a>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div id="review-back" style="display:none">
-            <div class="text-xs text-ink-pale mb-2">答案</div>
-            <div id="review-back-text" class="font-serif text-lg text-ink-base leading-relaxed whitespace-pre-wrap"></div>
-        </div>
+        <aside class="w-80 flex flex-col gap-8 sticky top-0 h-[fit-content]">
+            <div class="zen-card p-8 flex flex-col items-center">
+                <h4 class="font-serif text-sm text-ink-light mb-4">燃香计时</h4>
+                <div id="card-timer" class="font-sans text-5xl font-light text-ink-dark tabular-nums tracking-widest my-2 transition-colors duration-300">00:00</div>
+                <div class="mt-4 text-xs font-sans text-ink-light flex flex-col items-center gap-1 w-full pt-4 border-t border-ink-pale/30">
+                    <span>上次解题用时</span>
+                    <span id="prev-time" class="text-ink-base font-bold text-sm">--:--</span>
+                </div>
+            </div>
 
-        <p id="review-context" class="text-xs text-ink-pale mt-6 pt-4 border-t border-paper-border" style="display:none"></p>
+            <div class="zen-card flex-1 flex flex-col">
+                <div class="p-6 border-b border-ink-pale/30 flex items-center justify-between">
+                    <h4 class="font-serif text-sm text-ink-dark font-bold">温故知新</h4>
+                    <span class="text-[10px] font-sans text-ink-light border border-ink-pale/50 px-1.5 py-0.5">随手记</span>
+                </div>
+                <textarea id="insight-input" class="w-full h-32 bg-transparent p-6 pb-2 text-sm font-sans focus:outline-none resize-none leading-relaxed placeholder-ink-pale text-ink-base custom-scrollbar transition-all" placeholder="这次复习有什么新的解题灵感？如果没想出这道题，卡在哪一步了？"></textarea>
+                <div id="insight-feedback" class="h-6 flex items-center justify-end px-6 pb-4 opacity-0 transition-opacity">
+                    <span class="text-[10px] text-jade font-sans">笔记只存在本页，暂不入库</span>
+                </div>
+            </div>
+        </aside>
+    </div>
 
-        <div class="mt-8 flex items-center justify-between">
-            <span id="review-elapsed" class="text-xs text-ink-pale"></span>
-            <button id="review-flip-btn" class="bg-seal text-paper text-sm font-medium rounded px-5 py-2 hover:bg-seal-dark transition-colors">显示答案</button>
-        </div>
-
-        <div id="review-rating-row" class="mt-6 gap-3" style="display:none">
-            <!-- 4 个评分按钮由 review-panel.js 动态生成 -->
-        </div>
-
-        <!--
-          卡片 → 原文（双向链接的反方向）：href 由 review-panel.js 按 card.sourceId 填充。
-          写成 <a> 而不是按钮，是为了保住"新标签页打开 / 复制链接"这类浏览器原生能力。
-        -->
-        <a id="review-source-link" href="/" style="display:none"
-           class="inline-block mt-6 text-xs text-jade hover:underline">回到原文 →</a>
-    </section>
-
-    <!-- 完成页 -->
-    <section id="review-finish" class="text-center" style="display:none">
-        <div class="text-6xl mb-4">📚</div>
-        <p id="review-finish-msg" class="font-serif text-xl text-ink-dark"></p>
-        <a href="/" class="inline-block mt-6 text-sm text-jade hover:underline">回资料库</a>
-    </section>
+    <div id="finish-area" class="hidden w-full h-full flex-col items-center justify-center text-center pb-20">
+        <svg class="w-16 h-16 text-jade opacity-60 mb-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M5 13l4 4L19 7"/>
+        </svg>
+        <h2 class="font-serif text-3xl font-bold text-ink-dark mb-4">今日温故已毕。</h2>
+        <p class="font-sans text-sm text-ink-base mb-8 italic">宜修身敛神，或展新卷。</p>
+        <a href="/" class="ink-btn font-serif text-sm text-paper px-10 py-3 transition-colors relative">
+            <div class="ink-btn-bg" data-stroke="1"></div>
+            <span class="relative z-10 font-bold tracking-widest">归案 (返回主页)</span>
+        </a>
+    </div>
 </main>
 
-<script src="/static/review-panel.js"></script>
+<script th:src="@{/static/review-page.js}"></script>
 </body>
 </html>

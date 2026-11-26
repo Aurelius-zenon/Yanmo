@@ -84,9 +84,11 @@ class PageControllerTest {
                 .andExpect(content().string(containsString("/static/reader-panel.js")));
 
         // J4-4：复习页与导入页同样走 SSR 壳（开放链，无需登录）
+        // 复习页已换成旧站水墨版：脚本是 review-page.js，卡片由 /api/cards/due 取
         mvc.perform(get("/review"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/static/review-panel.js")));
+                .andExpect(content().string(containsString("/static/review-page.js")))
+                .andExpect(content().string(containsString("FSRS 间隔复习")));
 
         mvc.perform(get("/import"))
                 .andExpect(status().isOk())

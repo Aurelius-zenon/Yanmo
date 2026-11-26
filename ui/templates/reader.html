@@ -240,9 +240,9 @@
             </div>
             <!-- 方法[费曼探讨]罗盘 -->
             <div class="flex bg-paper-dark border border-paper-border p-1 rounded-sm gap-1">
-                <button onclick="setMethod('normal', this)" class="method-tab px-2 py-1 text-[10px] font-sans transition-colors bg-paper shadow-sm text-ink-dark border border-paper-border">静思</button>
-                <button onclick="setMethod('feynman', this)" class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">辩析</button>
-                <button onclick="setMethod('polya', this)" class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">剥茧</button>
+                <button onclick="setMethod('normal', this)" data-method="normal" class="method-tab px-2 py-1 text-[10px] font-sans transition-colors bg-paper shadow-sm text-ink-dark border border-paper-border">静思</button>
+                <button onclick="setMethod('feynman', this)" data-method="feynman" class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">辩析</button>
+                <button onclick="setMethod('polya', this)" data-method="polya" class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">剥茧</button>
             </div>
         </div>
 
@@ -321,7 +321,7 @@
                     - System Prompt 约束：AI 只许反问/装傻/质疑，禁止直接给出答案或公式
                     - 最终聊天记录将作为 FSRS 卡片的 Back 面，由"结丹入匣"按钮触发写入
                 -->
-                <div id="feynman-chat-container" data-chat-endpoint="/api/feynman/chat" data-save-endpoint="/api/feynman/save-card" class="hidden flex-1 flex flex-col min-h-[300px]">
+                <div id="feynman-chat-container" data-chat-endpoint="/api/feynman/chat" data-save-endpoint="/api/feynman/save-card" class="hidden">
                     <div id="feynman-chat-history" class="flex-1 overflow-y-auto bg-seal/5 border border-seal/20 p-4 font-sans text-sm space-y-4 mb-2 custom-scrollbar">
                         <div class="flex gap-2 feynman-ai-in">
                            <div class="w-6 h-6 rounded bg-seal text-paper flex items-center justify-center font-serif flex-shrink-0">师</div>
@@ -331,7 +331,7 @@
                            </div>
                         </div>
                     </div>
-                    <div class="relative flex-shrink-0">
+                    <div class="ff-input-row relative flex-shrink-0">
                         <textarea id="feynman-reply" class="w-full bg-paper-light border border-seal/50 p-3 pr-16 text-sm font-sans focus:outline-none focus:border-seal resize-none h-20 shadow-inner" placeholder="向虚拟导师解释你的理解 (Shift+Enter 换行，Enter 发送)..."></textarea>
                         <button id="feynman-send-btn" type="button" class="absolute right-2 bottom-2 bg-seal text-paper text-xs px-3 py-1.5 hover:bg-seal-light transition-colors">回复 (Enter)</button>
                     </div>
@@ -355,6 +355,8 @@
 
     <script src="/static/feynman-stream.js"></script>
     <script src="/static/reader-panel.js"></script>
+    <!-- 浮窗化：把 feynman-chat-container 提升为右下角可拖动浮窗 + 唤起按钮 -->
+    <script src="/static/feynman-float.js"></script>
     <script src="/static/reader.js"></script>
 
 {% endcall %}

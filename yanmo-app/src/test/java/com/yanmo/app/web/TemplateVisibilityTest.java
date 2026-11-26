@@ -28,7 +28,11 @@ class TemplateVisibilityTest {
     void pagesThatLoadSharedStyleCssMustBeMarkedPageReady() throws Exception {
         for (String page : new String[]{"review.html", "import.html", "reader.html"}) {
             String html = read(page);
-            assertThat(html).as("%s 应引用共享样式", page).contains("/static/style.css");
+            // 要么直接引 style.css，要么（新派页面）通过 fragments/base 的 head 片段间接引入
+            assertThat(html).as("%s 应引用共享样式", page)
+                    .satisfiesAnyOf(
+                            h -> assertThat(h).contains("/static/style.css"),
+                            h -> assertThat(h).contains("fragments/base :: head"));
             String bodyTag = html.substring(html.indexOf("<body"), html.indexOf('>', html.indexOf("<body")) + 1);
             assertThat(bodyTag).as("%s 的 body 必须含 page-ready，否则整页 opacity:0", page)
                     .contains("page-ready");
@@ -38,7 +42,7 @@ class TemplateVisibilityTest {
     @Test
     void pagesWithSelfContainedStylesDoNotUseSharedStyleCss() throws Exception {
         for (String page : new String[]{"home.html", "login.html"}) {
-            assertThat(read(page)).as("%s 不应依赖 style.css（自带样式，避免 opacity:0 隐患）", page)
+            assertThat(read(page)).as("%s 不应直接引 style.css（统一走 base 片段，避免 opacity:0 隐患）", page)
                     .doesNotContain("/static/style.css");
         }
     }

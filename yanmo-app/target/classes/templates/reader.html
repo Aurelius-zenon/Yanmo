@@ -1,131 +1,241 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>阅读 · 研墨</title>
+<head th:replace="~{fragments/base :: head('阅读')}"></head>
 
-    <!--
-      视觉复用：Tailwind Play CDN + 与 Python 端完全相同的 paper/ink/seal 色板 + /static/style.css。
-      这样 reader-panel.js 动态生成的气泡（bg-seal/5、border-l-seal 等）渲染效果与原站一致，
-      同时 style.css（Java 经 WebConfig 从 ui/static 复用）提供纸张质感与字体。
-    -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: '#fafaf7', dark: '#f0eee8', light: '#fdfcfb', border: '#e6e2d8', 'border-dark': '#d9d4c8' },
-                        ink:   { dark: '#2a2723', base: '#3d3933', light: '#6f6a62', pale: '#a8a29a' },
-                        seal:  { DEFAULT: '#b91c1c', dark: '#991b1b' },
-                        jade:  { DEFAULT: '#0f766e', dark: '#115e59' }
-                    },
-                    fontFamily: {
-                        serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', 'SimSun', 'serif'],
-                        sans:  ['"Noto Sans SC"', '"Source Han Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
-                    }
-                }
-            }
-        };
-    </script>
-    <link rel="stylesheet" href="/static/style.css">
-    <style>
-        /* 保证右侧面板占据固定宽度且内部可滚动，不被正文撑开 */
-        .reader-layout { display: flex; height: 100vh; }
-        .doc-main { flex: 1 1 auto; overflow-y: auto; padding: 40px 48px; }
-        .doc-main .prose { max-width: 42rem; margin: 0 auto; white-space: pre-wrap; line-height: 1.9; }
-        .feynman-panel { width: 400px; flex: 0 0 400px; border-left: 1px solid theme('colors.paper.border');
-                          display: flex; flex-direction: column; background: theme('colors.paper.light'); }
-        #feynman-chat-history { flex: 1 1 auto; overflow-y: auto; }
-        #feynman-reply { resize: none; }
-    </style>
-</head>
 <!--
   body 上的 data-source-id / data-page 是 reader-panel.js 与后端的契约：
   JS 从这里取 sourceId 拼 threadId、构造请求体。Thymeleaf 把模型里的 sourceId 注入进来。
+  page-ready 必须加：/static/style.css 的 body 默认 opacity:0。
 -->
-<!-- page-ready 必须加：/static/style.css 的 body 默认 opacity:0，见 review.html 同名注释 -->
-<body class="bg-paper text-ink-base font-sans page-ready" th:attr="data-source-id=${sourceId}" data-page="1">
+<body class="bg-paper text-ink-base font-sans h-screen overflow-hidden flex page-ready"
+      th:attr="data-source-id=${sourceId}" data-page="1">
 
-<div class="reader-layout">
-    <main class="doc-main">
-        <div style="max-width:42rem;margin:0 auto 24px;display:flex;justify-content:space-between;align-items:center">
-            <a href="/" class="text-ink-light hover:text-ink-dark text-sm">← 资料库</a>
-            <button id="reader-logout" class="text-ink-light hover:text-ink-dark text-sm border border-paper-border rounded px-3 py-1">退出</button>
-        </div>
-        <!-- 正文由前端拉 /api/documents/{id}/text；401 时回登录页 -->
-        <article id="doc-text" class="prose text-ink-base">加载中…</article>
-    </main>
+<style>
+    .collapsed-left { margin-left: -18rem; opacity: 0; pointer-events: none; }
+    .collapsed-right { margin-right: -24rem; opacity: 0; pointer-events: none; }
+    .sidebar-transition { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
+    @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
+    @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+</style>
 
-    <aside class="feynman-panel">
-        <div class="px-4 py-3 border-b border-paper-border">
-            <h2 class="font-serif text-lg text-ink-dark">费曼对话</h2>
-            <p class="text-xs text-ink-pale mt-0.5">像给 12 岁孩子讲一样，把概念说清楚</p>
-        </div>
+<!-- 次级页面背景山势（轻量化、淡入） -->
+<div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
+    </div>
 
-        <!--
-          以下 DOM 的 id 是 reader-panel.js（S4 交付物）的硬契约，缺一不可：
-          feynman-chat-container / feynman-chat-history / feynman-reply / feynman-send-btn / save-card-btn
-          data-chat-endpoint / data-save-endpoint 缺省值本就是 /api/feynman/chat 与 save-card，
-          这里显式写出，方便读代码时一眼看到浏览器到底在打哪个 Java 接口。
-        -->
-        <div id="feynman-chat-container"
-             class="flex-1 flex flex-col"
-             data-chat-endpoint="/api/feynman/chat"
-             data-save-endpoint="/api/feynman/save-card">
-            <div id="feynman-chat-history" class="p-4 space-y-3"></div>
-            <div id="feynman-input-row" class="border-t border-paper-border p-3">
-                <textarea id="feynman-reply" rows="3"
-                          class="w-full bg-paper border border-paper-border rounded-lg p-2 text-sm text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-seal"
-                          placeholder="用你自己的话解释这个概念……（Enter 发送，Shift+Enter 换行）"></textarea>
-                <div class="flex items-center justify-between mt-2">
-                    <button id="save-card-btn"
-                            class="text-xs text-ink-light hover:text-seal border border-paper-border rounded px-2.5 py-1 transition-colors">
-                        <span>结丹入匣</span>
-                    </button>
-                    <button id="feynman-send-btn"
-                            class="bg-seal text-paper text-sm font-medium rounded px-4 py-1.5 hover:bg-seal-dark transition-colors">
-                        回复
-                    </button>
-                </div>
-            </div>
-        </div>
-    </aside>
+    <!-- 流动云雾 -->
+    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);
+                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
+                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
+                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
+                    animation: driftCloud1 60s linear infinite alternate;"></div>
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
+                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
+                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
+                    animation: driftCloud2 80s linear infinite alternate-reverse;"></div>
+        <div class="absolute"
+             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
+                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
+                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
+                    animation: driftCloud3 45s ease-in-out infinite alternate;"></div>
+    </div>
+
+    <div class="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
+    </div>
 </div>
 
-<script>
-    // 拉正文：与 feynman 面板共用同一个 JWT（sessionStorage.yanmo_token）
-    (function () {
-        var token = sessionStorage.getItem('yanmo_token');
-        if (!token) { location.href = '/login'; return; }
-        var id = document.body.dataset.sourceId;
-        fetch('/api/documents/' + id + '/text', { headers: { 'Authorization': 'Bearer ' + token } })
-            .then(function (r) {
-                if (r.status === 401 || r.status === 403) {
-                    sessionStorage.removeItem('yanmo_token');
-                    location.href = '/login';
-                    throw 0;
-                }
-                return r.json();
-            })
-            .then(function (j) {
-                var el = document.getElementById('doc-text');
-                el.textContent = (j && j.ok && j.data && j.data.text) ? j.data.text : '（该资料暂无文本内容）';
-            })
-            .catch(function (e) {
-                if (e !== 0) { document.getElementById('doc-text').textContent = '正文加载失败'; }
-            });
-    })();
+<!-- =================左侧：骨架与检索================= -->
+<aside id="sidebar-left"
+       class="w-72 bg-paper-dark border-r border-paper-border flex flex-col relative z-20 sidebar-transition flex-shrink-0 shadow-[10px_0_30px_-15px_rgba(0,0,0,0.05)]">
+    <div class="p-6 border-b border-paper-border/50">
+        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm mb-6 no-underline">
+            ← 悬卷 (归案)
+        </a>
+        <h2 id="doc-title" class="font-serif text-lg font-bold text-ink-dark truncate">展卷中…</h2>
+        <p id="doc-progress" class="text-xs text-ink-light mt-1 font-sans">第 1 页</p>
+    </div>
 
-    document.getElementById('reader-logout').addEventListener('click', function () {
-        sessionStorage.removeItem('yanmo_token');
-        location.href = '/login';
-    });
-</script>
+    <!-- 卷内寻章（前端在已加载全文中检索，不走假数据） -->
+    <div class="p-4 border-b border-paper-border/30 bg-paper-dark z-10 shrink-0">
+        <div class="relative group flex items-center">
+            <input type="text" id="text-search-input" placeholder="卷内寻章 回车检索..."
+                   class="w-full bg-transparent border-b border-ink-pale py-2 pl-2 pr-8 text-sm focus:outline-none focus:border-ink-dark transition-colors font-sans text-ink-dark placeholder-ink-pale">
+            <svg id="search-icon" class="absolute right-2 w-4 h-4 text-ink-pale group-focus-within:text-ink-dark pointer-events-none transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <button id="clear-search-btn" type="button"
+                    class="absolute right-2 w-5 h-5 text-seal hover:bg-seal/10 rounded hidden items-center justify-center font-bold transition-colors">×</button>
+        </div>
+    </div>
+
+    <!-- 检索结果区（初始隐藏） -->
+    <div id="search-results-container" class="flex-1 overflow-y-auto custom-scrollbar p-0 bg-paper-light hidden z-0">
+        <div id="search-results-content"></div>
+    </div>
+
+    <!-- 导览：从正文标题行自动生成 -->
+    <div id="toc-container" class="flex-1 overflow-y-auto custom-scrollbar p-0 z-0 bg-paper-dark">
+        <div class="px-6 py-3 font-serif text-xs font-bold tracking-widest text-ink-light border-b border-paper-border/50 sticky top-0 bg-paper-dark/95 backdrop-blur-sm z-10 shadow-sm flex justify-between items-center">
+            <span>【 骨 架 导 图 】</span>
+            <span class="text-[9px] text-ink-pale font-sans font-normal border border-ink-pale/30 px-1 rounded-sm">正文标题</span>
+        </div>
+        <ul id="toc-list" class="space-y-0 font-sans text-sm py-2 pb-10">
+            <li class="px-6 py-4 text-xs text-ink-pale tracking-widest">展卷后生成…</li>
+        </ul>
+    </div>
+
+    <button type="button" onclick="toggleLeft()"
+            class="absolute -right-3 top-1/2 transform -translate-y-1/2 w-6 h-12 bg-paper border border-paper-border rounded-r-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-30 cursor-pointer shadow-sm group">
+        <svg class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+        </svg>
+    </button>
+</aside>
+<button id="restore-left" type="button" onclick="toggleLeft()"
+        class="fixed left-0 top-1/2 transform -translate-y-1/2 w-8 h-16 bg-paper border-y border-r border-paper-border rounded-r-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none translate-x-[-100%] transition-all shadow-md">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+    </svg>
+</button>
+
+<!-- =================中间：吞噬区================= -->
+<main class="flex-1 flex flex-col relative z-40 overflow-hidden bg-ink-dark/5">
+    <div class="h-12 border-b border-paper-border flex justify-center items-center gap-6 text-sm text-ink-light font-sans bg-paper shadow-sm z-10 shrink-0 relative">
+        <span class="font-serif tracking-widest text-ink-dark" id="doc-title-bar">展卷</span>
+        <span class="text-xs text-ink-pale" id="page-indicator">第 1 页</span>
+        <div class="absolute right-6 flex items-center gap-4 text-xs font-serif opacity-70">
+            <span class="text-jade">选中正文可摘录批注 →</span>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto flex justify-center p-8 custom-scrollbar relative" id="pdf-scroll-container">
+        <div id="page-container"
+             class="relative w-full max-w-[850px] shadow-xl bg-paper-light border border-paper-dark px-12 py-14">
+            <article id="doc-text" class="font-serif text-[15px] leading-[2.1] text-ink-base whitespace-pre-wrap break-words">正文加载中…</article>
+        </div>
+    </div>
+</main>
+
+<!-- =================右侧：炼化区================= -->
+<button id="restore-right" type="button" onclick="toggleRight()"
+        class="fixed right-0 top-1/2 transform -translate-y-1/2 w-8 h-16 bg-paper border-y border-l border-paper-border rounded-l-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none translate-x-[100%] transition-all shadow-md">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+    </svg>
+</button>
+
+<aside id="sidebar-right"
+       class="w-96 bg-paper-light border-l border-paper-border flex flex-col relative z-20 sidebar-transition flex-shrink-0 shadow-[-10px_0_30px_-15px_rgba(0,0,0,0.05)] transition-all duration-300">
+    <button type="button" onclick="toggleRight()"
+            class="absolute -left-3 top-1/2 transform -translate-y-1/2 w-6 h-12 bg-paper border border-paper-border rounded-l-md flex items-center justify-center text-ink-pale hover:text-ink-dark transition-all shadow-sm z-30 group">
+        <svg class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+        </svg>
+    </button>
+
+    <div class="p-6 border-b border-paper-border/80 flex justify-between items-center bg-paper">
+        <div>
+            <h2 class="font-serif text-lg font-bold text-ink-dark tracking-widest">炼化工坊</h2>
+            <p class="font-sans text-[10px] text-ink-light mt-1">费曼探讨 · 知识重塑引擎</p>
+        </div>
+        <!-- 方法罗盘 -->
+        <div class="flex bg-paper-dark border border-paper-border p-1 rounded-sm gap-1">
+            <button type="button" onclick="setMethod('normal', this)" data-method="normal"
+                    class="method-tab px-2 py-1 text-[10px] font-sans transition-colors bg-paper shadow-sm text-ink-dark border border-paper-border">静思</button>
+            <button type="button" onclick="setMethod('feynman', this)" data-method="feynman"
+                    class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">辩析</button>
+            <button type="button" onclick="setMethod('polya', this)" data-method="polya"
+                    class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">剥茧</button>
+        </div>
+    </div>
+
+    <div class="p-6 flex-1 flex flex-col justify-start space-y-6 overflow-y-auto custom-scrollbar">
+        <!-- 案文摘录：在正文里选中文字即可摘录 -->
+        <div class="space-y-3">
+            <label class="font-serif text-xs text-seal font-bold tracking-widest flex items-center gap-2">
+                <span class="w-1 h-1 bg-seal rounded-full"></span> 案文 (选中摘录)
+            </label>
+            <div id="selected-text-area" class="space-y-3" style="display:none">
+                <div id="selected-text-content"
+                     class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] shadow-inner whitespace-pre-wrap break-words"></div>
+            </div>
+            <div id="extraction-box"
+                 class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] italic shadow-inner transition-colors duration-300">
+                <span class="text-ink-pale text-xs not-italic tracking-widest">在中间正文里选中一段文字，摘录会显现在此。</span>
+            </div>
+        </div>
+
+        <!-- 制卡思考区 -->
+        <div class="space-y-3 flex-1 flex flex-col pt-4 border-t border-paper-border/50 transition-all duration-300" id="method-container">
+            <div class="flex justify-between items-end">
+                <label id="method-title" class="font-serif text-sm text-ink-dark font-bold tracking-widest flex items-center gap-2">
+                    静思 (Normal Note)
+                </label>
+                <span id="method-tip" class="font-sans text-[10px] text-ink-light bg-paper border border-paper-border px-2 py-0.5">基础记忆录帖</span>
+            </div>
+
+            <textarea id="method-input"
+                      class="flex-1 w-full bg-transparent border border-paper-border p-4 text-sm font-sans focus:outline-none focus:border-ink-dark focus:bg-paper transition-all resize-none shadow-inner leading-[2] placeholder-ink-pale"
+                      placeholder="记录简单的灵感、笔记或答案...&#10;适合零碎的名词解释与常规笔记录入。"></textarea>
+
+            <!-- 费曼对话窗；reader-panel.js 的硬契约 id 缺一不可 -->
+            <div id="feynman-chat-container" data-chat-endpoint="/api/feynman/chat" data-save-endpoint="/api/feynman/save-card" class="hidden">
+                <div id="feynman-chat-history"
+                     class="flex-1 overflow-y-auto bg-seal/5 border border-seal/20 p-4 font-sans text-sm space-y-4 mb-2 custom-scrollbar">
+                    <div class="flex gap-2">
+                        <div class="w-6 h-6 rounded bg-seal text-paper flex items-center justify-center font-serif flex-shrink-0">师</div>
+                        <div class="bg-seal/5 border border-seal/20 p-3 shadow-sm rounded-br-lg rounded-bl-sm rounded-tr-lg border-l-2 border-l-seal max-w-[85%]">
+                            <p class="text-ink-dark font-bold text-xs mb-1 opacity-60">论道设局：</p>
+                            <p class="text-ink-dark">把你在这页读到的概念，用你自己的话讲给我听。我会一路追问，直到你讲得连外行都听懂为止。</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="ff-input-row relative flex-shrink-0">
+                    <textarea id="feynman-reply"
+                              class="w-full bg-paper-light border border-seal/50 p-3 pr-16 text-sm font-sans focus:outline-none focus:border-seal resize-none h-20 shadow-inner"
+                              placeholder="向虚拟导师解释你的理解 (Shift+Enter 换行，Enter 发送)..."></textarea>
+                    <button id="feynman-send-btn" type="button"
+                            class="absolute right-2 bottom-2 bg-seal text-paper text-xs px-3 py-1.5 hover:bg-seal-light transition-colors">回复 (Enter)</button>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center">
+                <span class="text-[10px] font-sans text-ink-pale">将汇入 FSRS 重复列车</span>
+            </div>
+        </div>
+
+        <button id="save-card-btn" type="button"
+                class="ink-btn font-serif text-base text-paper px-6 py-4 transition-all w-full tracking-[0.2em] relative overflow-hidden group bg-seal hover:bg-seal-light">
+            <span class="relative z-10 font-bold drop-shadow-sm">结丹入匣</span>
+        </button>
+    </div>
+</aside>
 
 <!-- 顺序不能反：reader-panel.js 依赖全局 FeynmanStream（由 feynman-stream.js 暴露） -->
-<script src="/static/feynman-stream.js"></script>
-<script src="/static/reader-panel.js"></script>
+<script th:src="@{/static/feynman-stream.js}"></script>
+<script th:src="@{/static/reader-doc.js}"></script>
+<script th:src="@{/static/reader-panel.js}"></script>
+<!-- 浮窗化：把 feynman-chat-container 提升为右下角可拖动浮窗 + 唤起按钮 -->
+<script th:src="@{/static/feynman-float.js}"></script>
 </body>
 </html>
