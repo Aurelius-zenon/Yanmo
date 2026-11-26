@@ -3,8 +3,8 @@
   {% for r in results %}
   <div class="zen-card p-4">
     <div class="font-sans text-xs text-ink-light mb-1">{{ r.chapter }}</div>
-    <div class="font-serif text-sm text-ink-dark mb-1">{{ r.front_snippet | safe }}</div>
-    <div class="font-sans text-xs text-ink-light mb-3">{{ r.back_snippet | safe }}</div>
+    <div class="font-serif text-sm text-ink-dark mb-1">{{ r.front_snippet | only_mark_safe }}</div>
+    <div class="font-sans text-xs text-ink-light mb-3">{{ r.back_snippet | only_mark_safe }}</div>
     <div class="flex gap-2">
       {% if r.page_number and r.source_id %}
       <a href="/reader/{{ r.source_id }}?page={{ r.page_number }}" class="font-sans text-xs text-seal hover:text-seal-light no-underline">查看原文 →</a>

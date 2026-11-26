@@ -1,0 +1,106 @@
+package com.yanmo.app.domain;
+
+import com.yanmo.app.db.DatabaseGuard;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 资料仓储（{@code sources} 表）。
+ *
+ * <p>为什么用 JdbcTemplate 而不是 JPA？
+ * app.db 的表结构由 Python 侧定义（snake_case、部分字段是“历史遗留”），
+ * JPA 的实体映射要额外维护一套“注解版 schema”，一旦两侧不一致就会在运行期炸。
+ * 手写 SQL 虽然啰嗦，但和数据库真实结构是一一对应的——对学习项目反而更透明。</p>
+ *
+ * <p>读多写少：{@code list}/{@code find}/{@code exists} 给页面与 AI 索引用；
+ * 唯一的写入口 {@link #create} 留给 Java 导入流程——契约规定 app.db 的唯一写者是 Java，
+ * 所以“新增一份资料”必须经过这里，AI 不能直连写库。</p>
+ */
+@Repository
+public class SourceRepository {
+
+    private static final String COLUMNS = "id, path, title, subject, page_count, imported_at";
+
+    private static final RowMapper<SourceRow> MAPPER = (rs, rowNum) -> new SourceRow(
+            rs.getLong("id"),
+            rs.getString("path"),
+            rs.getString("title"),
+            rs.getString("subject"),
+            rs.getInt("page_count"),
+            rs.getString("imported_at")
+    );
+
+    private final JdbcTemplate jdbc;
+    private final DatabaseGuard guard;
+
+    public SourceRepository(JdbcTemplate jdbc, DatabaseGuard guard) {
+        this.jdbc = jdbc;
+        this.guard = guard;
+    }
+
+    /** 资料列表；subject 为空表示不过滤。 */
+    public List<SourceRow> list(String subject) {
+        guard.requireReady();
+        if (subject == null || subject.isBlank()) {
+            return jdbc.query("SELECT " + COLUMNS + " FROM sources ORDER BY imported_at DESC", MAPPER);
+        }
+        return jdbc.query("SELECT " + COLUMNS + " FROM sources WHERE subject=? ORDER BY imported_at DESC",
+                MAPPER, subject);
+    }
+
+    public Optional<SourceRow> find(long id) {
+        guard.requireReady();
+        return jdbc.query("SELECT " + COLUMNS + " FROM sources WHERE id=?", MAPPER, id)
+                .stream().findFirst();
+    }
+
+    public boolean exists(long id) {
+        guard.requireReady();
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM sources WHERE id=?", Integer.class, id);
+        return count != null && count > 0;
+    }
+
+    /**
+     * 插入一份资料，返回数据库生成的自增 id。
+     *
+     * <p>path 存的是“相对 data 目录”的相对路径（如 {@code imports/xxx.md}），
+     * 与 {@code DocumentTextService} 的 {@code dataDir.resolve(path)} 解析规则对齐；
+     * 这样同一份资料既能被阅读页读到，也能被 AI 建索引时回调取到全文。</p>
+     *
+     * @param path       相对 data 目录的文件路径
+     * @param title      资料标题
+     * @param subject    科目
+     * @param pageCount  页数（markdown 恒为 1）
+     * @param importedAt 导入时间（本地 ISO）
+     * @return 新资料的自增 id
+     */
+    public long create(String path, String title, String subject, int pageCount, String importedAt) {
+        guard.requireReady();
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(con -> {
+            PreparedStatement ps = con.prepareStatement("""
+                    INSERT INTO sources (path, title, subject, page_count, space_id, imported_at)
+                    VALUES (?, ?, ?, ?, 'default', ?)
+                    """, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, path);
+            ps.setString(2, title);
+            ps.setString(3, subject);
+            ps.setInt(4, pageCount);
+            ps.setString(5, importedAt);
+            return ps;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("插入资料后未拿到自增 id");
+        }
+        return key.longValue();
+    }
+}

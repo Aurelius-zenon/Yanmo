@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研墨 · 资料库</title>
+    <style>
+        :root { --surface:#fff; --surface-muted:#f5f7f9; --border:#e3e7eb;
+                --text:#1b1f24; --text-muted:#6b7280; --brand:#16a34a; }
+        @media (prefers-color-scheme: dark) {
+            :root { --surface:#14161a; --surface-muted:#1d2026; --border:#2b3037;
+                    --text:#e6e8eb; --text-muted:#98a1ad; --brand:#22c55e; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--surface); color: var(--text);
+               font-family: "Segoe UI", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+        .bar { display:flex; justify-content:space-between; align-items:center;
+               padding: 16px 28px; border-bottom: 1px solid var(--border); background: var(--surface-muted); }
+        .bar .nav { display:flex; align-items:center; gap: 20px; }
+        .bar .nav a { font-size: 13px; color: var(--text-muted); text-decoration: none; }
+        .bar .nav a.on { color: var(--text); font-weight: 600; }
+        .bar h1 { font-size: 18px; margin: 0; }
+        .bar button { background: none; border: 1px solid var(--border); color: var(--text-muted);
+                      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+        .list { max-width: 720px; margin: 32px auto; padding: 0 20px; }
+        .item { display:block; padding: 16px 20px; margin-bottom: 12px;
+                background: var(--surface-muted); border: 1px solid var(--border); border-radius: 12px;
+                text-decoration: none; color: inherit; transition: border-color .15s; }
+        .item:hover { border-color: var(--brand); }
+        .item .t { font-weight: 600; font-size: 15px; }
+        .item .m { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+        .empty { text-align:center; color: var(--text-muted); padding: 60px 0; font-size: 14px; }
+    </style>
+</head>
+<body>
+<div class="bar">
+    <div class="nav">
+        <a href="/" class="on">资料库</a>
+        <a href="/review">复习</a>
+        <a href="/import">导入</a>
+    </div>
+    <button id="logout">退出登录</button>
+</div>
+<div class="list" id="doc-list">
+    <div class="empty">加载中…</div>
+</div>
+
+<script>
+    var token = sessionStorage.getItem('yanmo_token');
+    if (!token) { location.href = '/login'; }
+
+    document.getElementById('logout').addEventListener('click', function () {
+        sessionStorage.removeItem('yanmo_token');
+        location.href = '/login';
+    });
+
+    // 列表数据走 /api/documents（JWT 守卫）；401 说明 token 过期，清掉回登录页
+    fetch('/api/documents', { headers: { 'Authorization': 'Bearer ' + token } })
+        .then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+                sessionStorage.removeItem('yanmo_token');
+                location.href = '/login';
+                throw 0;
+            }
+            return r.json();
+        })
+        .then(function (j) {
+            var list = document.getElementById('doc-list');
+            var docs = (j && j.ok && j.data) ? j.data : [];
+            if (!docs.length) {
+                list.innerHTML = '<div class="empty">暂无资料</div>';
+                return;
+            }
+            list.innerHTML = docs.map(function (d) {
+                return '<a class="item" href="/reader/' + d.id + '">' +
+                    '<div class="t"></div>' +
+                    '<div class="m"></div></a>';
+            }).join('');
+            // 一律 textContent，避免标题里带 <script> 造成 XSS
+            docs.forEach(function (d, i) {
+                var item = list.children[i];
+                item.querySelector('.t').textContent = d.title;
+                item.querySelector('.m').textContent =
+                    (d.subject || '') + ' · ' + (d.pageCount || 1) + ' 页 · 导入于 ' + (d.importedAt || '');
+            });
+        })
+        .catch(function (e) {
+            if (e !== 0) {
+                document.getElementById('doc-list').innerHTML =
+                    '<div class="empty">加载失败，请刷新重试</div>';
+            }
+        });
+</script>
+</body>
+</html>

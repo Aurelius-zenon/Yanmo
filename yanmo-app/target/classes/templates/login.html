@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 研墨</title>
+    <!--
+      登录页自包含样式（不依赖 Tailwind），色板与 dynamic-ui 可视化保持一致，
+      支持宿主深浅色：:root[data-widget-theme] 由外层注入；这里额外用 prefers-color-scheme 兜底。
+    -->
+    <style>
+        :root {
+            --surface: #ffffff; --surface-muted: #f5f7f9; --border: #e3e7eb;
+            --text: #1b1f24; --text-muted: #6b7280; --brand: #16a34a; --brand-on: #ffffff;
+            --danger: #dc2626;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --surface:#14161a; --surface-muted:#1d2026; --border:#2b3037;
+                    --text:#e6e8eb; --text-muted:#98a1ad; --brand:#22c55e; }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; display: grid; place-items: center;
+            background: var(--surface); color: var(--text);
+            font-family: "Segoe UI", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        }
+        .card {
+            width: 340px; padding: 32px 28px; background: var(--surface-muted);
+            border: 1px solid var(--border); border-radius: 14px;
+        }
+        h1 { font-size: 20px; margin: 0 0 4px; }
+        p.sub { margin: 0 0 24px; font-size: 13px; color: var(--text-muted); }
+        label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        input {
+            width: 100%; padding: 10px 12px; font-size: 14px;
+            background: var(--surface); color: var(--text);
+            border: 1px solid var(--border); border-radius: 8px; outline: none;
+        }
+        input:focus { border-color: var(--brand); }
+        button {
+            width: 100%; margin-top: 16px; padding: 10px; font-size: 14px; font-weight: 600;
+            background: var(--brand); color: var(--brand-on); border: none; border-radius: 8px;
+            cursor: pointer;
+        }
+        button:disabled { opacity: .6; cursor: not-allowed; }
+        .err { margin-top: 12px; font-size: 12px; color: var(--danger); min-height: 16px; }
+        .tip { margin-top: 18px; font-size: 11px; color: var(--text-muted); line-height: 1.6; }
+        code { background: var(--surface); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+    </style>
+</head>
+<body>
+<form class="card" id="login-form" autocomplete="off">
+    <h1>研墨 · 登录</h1>
+    <p class="sub">Java 主服务签发 JWT，存浏览器 sessionStorage</p>
+
+    <label for="password">访问口令</label>
+    <input id="password" name="password" type="password" placeholder="请输入 APP_PASSWORD" autofocus>
+    <button type="submit" id="login-btn">登录</button>
+    <div class="err" id="login-err"></div>
+
+    <div class="tip">
+        登录后 <code>sessionStorage.yanmo_token</code> 会被写入，后续所有
+        <code>/api/**</code> 请求都自动带上 <code>Authorization: Bearer</code>。
+        关闭标签页即失效。
+    </div>
+</form>
+
+<script>
+    // 已登录就直接进首页，不再重复输口令
+    if (sessionStorage.getItem('yanmo_token')) { location.href = '/'; }
+
+    document.getElementById('login-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('login-btn');
+        var err = document.getElementById('login-err');
+        err.textContent = '';
+        btn.disabled = true;
+        btn.textContent = '登录中…';
+
+        fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: document.getElementById('password').value })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            // 统一信封：成功 {ok:true,data:{token,expiresIn}}，失败 {ok:false,error:{message}}
+            if (j && j.ok && j.data && j.data.token) {
+                sessionStorage.setItem('yanmo_token', j.data.token);
+                location.href = '/';
+            } else {
+                err.textContent = (j && j.error && j.error.message) || '登录失败';
+                btn.disabled = false; btn.textContent = '登录';
+            }
+        }).catch(function () {
+            err.textContent = '网络异常，请稍后重试';
+            btn.disabled = false; btn.textContent = '登录';
+        });
+    });
+</script>
+</body>
+</html>

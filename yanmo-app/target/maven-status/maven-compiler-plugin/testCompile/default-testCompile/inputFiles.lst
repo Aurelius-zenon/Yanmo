@@ -1,0 +1,11 @@
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\api\ApiIntegrationTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\api\FeynmanProxyTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\api\RagIndexContractTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\db\ChineseTokenizerTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\db\SchemaBaselineTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\integration\SimpleCircuitBreakerTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\integration\StreamRelayTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\schedule\FsrsGoldenTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\security\JwtServiceTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\testsupport\TestDatabase.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\web\PageControllerTest.java

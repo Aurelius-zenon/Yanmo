@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导入 · 研墨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: {
+                paper: { DEFAULT: '#fafaf7', dark: '#f0eee8', light: '#fdfcfb', border: '#e6e2d8', 'border-dark': '#d9d4c8' },
+                ink:   { dark: '#2a2723', base: '#3d3933', light: '#6f6a62', pale: '#a8a29a' },
+                seal:  { DEFAULT: '#b91c1c', dark: '#991b1b' },
+                jade:  { DEFAULT: '#0f766e', dark: '#115e59' }
+            }, fontFamily: {
+                serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', 'SimSun', 'serif'],
+                sans:  ['"Noto Sans SC"', '"Source Han Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
+            } } }
+        };
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .import-card { background: theme('colors.paper.light'); border: 1px solid theme('colors.paper.border');
+                       border-radius: 12px; padding: 32px; max-width: 520px; width: 100%; }
+    </style>
+</head>
+<body class="bg-paper text-ink-base font-sans min-h-screen flex flex-col">
+
+<header class="flex items-center justify-between px-8 py-4 border-b border-paper-border">
+    <div class="flex items-center gap-6 text-sm">
+        <a href="/" class="text-ink-light hover:text-ink-dark">资料库</a>
+        <a href="/review" class="text-ink-light hover:text-ink-dark">复习</a>
+        <a href="/import" class="text-ink-dark font-medium">导入</a>
+    </div>
+    <button id="import-logout" class="text-ink-light hover:text-ink-dark text-sm border border-paper-border rounded px-3 py-1">退出</button>
+</header>
+
+<main class="flex-1 flex flex-col items-center px-6 py-10">
+    <section class="import-card">
+        <h1 class="font-serif text-xl text-ink-dark">导入新资料</h1>
+        <p class="text-xs text-ink-pale mt-1 mb-6">支持 Markdown / 纯文本（.md .markdown .txt）。PDF 依赖 PyMuPDF，暂在 Python 端导入。</p>
+
+        <label class="block text-xs text-ink-light mb-1">文件</label>
+        <input id="import-file" type="file" accept=".md,.markdown,.txt"
+               class="w-full text-sm text-ink-base bg-paper border border-paper-border rounded-lg px-3 py-2 file:mr-3 file:border-0 file:bg-paper-dark file:text-ink-dark file:rounded file:px-3 file:py-1 file:text-xs">
+
+        <label class="block text-xs text-ink-light mb-1 mt-4">科目（可选）</label>
+        <input id="import-subject" type="text" placeholder="如：操作系统 / 高数 / 学习方法"
+               class="w-full text-sm bg-paper border border-paper-border rounded-lg px-3 py-2 placeholder:text-ink-pale focus:outline-none focus:border-jade">
+
+        <button id="import-btn"
+                class="mt-6 w-full bg-jade text-paper text-sm font-medium rounded-lg py-2.5 hover:bg-jade-dark transition-colors disabled:opacity-50">
+            导入
+        </button>
+
+        <div id="import-status" class="text-sm text-ink-pale mt-3 h-5"></div>
+
+        <div id="import-result"
+             class="mt-4 p-4 border border-paper-border rounded-lg bg-paper" style="display:none">
+            <!-- 导入结果由 import-panel.js 渲染 -->
+        </div>
+    </section>
+</main>
+
+<script src="/static/import-panel.js"></script>
+</body>
+</html>

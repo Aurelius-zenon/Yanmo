@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>复习 · 研墨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: { colors: {
+                paper: { DEFAULT: '#fafaf7', dark: '#f0eee8', light: '#fdfcfb', border: '#e6e2d8', 'border-dark': '#d9d4c8' },
+                ink:   { dark: '#2a2723', base: '#3d3933', light: '#6f6a62', pale: '#a8a29a' },
+                seal:  { DEFAULT: '#b91c1c', dark: '#991b1b' },
+                jade:  { DEFAULT: '#0f766e', dark: '#115e59' }
+            }, fontFamily: {
+                serif: ['"Noto Serif SC"', '"Source Han Serif SC"', '"Songti SC"', 'SimSun', 'serif'],
+                sans:  ['"Noto Sans SC"', '"Source Han Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif']
+            } } }
+        };
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .review-wrap { min-height: 100vh; display: flex; flex-direction: column; }
+        .review-card { background: theme('colors.paper.light'); border: 1px solid theme('colors.paper.border');
+                       border-radius: 12px; padding: 40px; max-width: 560px; width: 100%; }
+        .rating-btn { display: flex; flex-direction: column; align-items: center; gap: 2px;
+                      border: 1px solid theme('colors.paper.border'); background: theme('colors.paper');
+                      border-radius: 8px; padding: 10px 0; cursor: pointer; transition: all .15s; }
+        .rating-btn:hover { border-color: theme('colors.seal'); color: theme('colors.seal'); transform: translateY(-1px); }
+        .rating-btn strong { font-size: 14px; }
+        .rating-btn span { font-size: 11px; color: theme('colors.ink.pale'); }
+    </style>
+</head>
+<body class="bg-paper text-ink-base font-sans review-wrap">
+
+<header class="flex items-center justify-between px-8 py-4 border-b border-paper-border">
+    <div class="flex items-center gap-6 text-sm">
+        <a href="/" class="text-ink-light hover:text-ink-dark">资料库</a>
+        <a href="/review" class="text-ink-dark font-medium">复习</a>
+        <a href="/import" class="text-ink-light hover:text-ink-dark">导入</a>
+    </div>
+    <div class="flex items-center gap-4">
+        <span id="review-progress" class="text-xs text-ink-pale"></span>
+        <button id="review-logout" class="text-ink-light hover:text-ink-dark text-sm border border-paper-border rounded px-3 py-1">退出</button>
+    </div>
+</header>
+
+<main class="flex-1 flex flex-col items-center justify-center px-6 py-10">
+    <div id="review-status" class="text-ink-pale text-sm mb-4 h-5"></div>
+
+    <!-- 当前卡片 -->
+    <section id="review-card" class="review-card">
+        <div id="review-tag" class="text-xs text-jade mb-4 font-medium"></div>
+
+        <div id="review-front">
+            <div class="text-xs text-ink-pale mb-2">问题</div>
+            <div id="review-front-text" class="font-serif text-xl text-ink-dark leading-relaxed"></div>
+        </div>
+
+        <div id="review-back" style="display:none">
+            <div class="text-xs text-ink-pale mb-2">答案</div>
+            <div id="review-back-text" class="font-serif text-lg text-ink-base leading-relaxed whitespace-pre-wrap"></div>
+        </div>
+
+        <p id="review-context" class="text-xs text-ink-pale mt-6 pt-4 border-t border-paper-border" style="display:none"></p>
+
+        <div class="mt-8 flex items-center justify-between">
+            <span id="review-elapsed" class="text-xs text-ink-pale"></span>
+            <button id="review-flip-btn" class="bg-seal text-paper text-sm font-medium rounded px-5 py-2 hover:bg-seal-dark transition-colors">显示答案</button>
+        </div>
+
+        <div id="review-rating-row" class="mt-6 gap-3" style="display:none">
+            <!-- 4 个评分按钮由 review-panel.js 动态生成 -->
+        </div>
+    </section>
+
+    <!-- 完成页 -->
+    <section id="review-finish" class="text-center" style="display:none">
+        <div class="text-6xl mb-4">📚</div>
+        <p id="review-finish-msg" class="font-serif text-xl text-ink-dark"></p>
+        <a href="/" class="inline-block mt-6 text-sm text-jade hover:underline">回资料库</a>
+    </section>
+</main>
+
+<script src="/static/review-panel.js"></script>
+</body>
+</html>

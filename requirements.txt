@@ -1,8 +1,10 @@
 # Core
-fastapi==0.115.0
+fastapi==0.116.1
 uvicorn==0.30.6
-python-multipart==0.0.9
-jinja2==3.1.4
+# starlette 由 fastapi 约束；显式锁到已修复多数公告的版本（0.116 支持 <0.48）
+starlette==0.47.2
+python-multipart==0.0.31
+jinja2==3.1.6
 httpx==0.28.1
 
 # PDF
@@ -13,7 +15,7 @@ opendataloader-pdf>=0.1.0
 
 # OCR (lightweight fallback)
 pytesseract==0.3.13
-Pillow==10.4.0
+Pillow==13.0.0
 
 # Search / DB
 # sqlite3 is stdlib
@@ -26,3 +28,21 @@ fsrs>=6.3.0
 
 # Config
 # tomllib is stdlib in 3.11+
+
+# AI / Agent（S0 起）
+langchain>=1.0,<2
+langchain-openai>=1.0,<2
+langgraph>=1.0,<2
+pydantic-settings>=2.4,<3
+PyJWT>=2.8,<3
+
+# 观测（S3 启用）
+sentry-sdk[fastapi]>=2.0,<3
+
+# RAG（S6 启用）
+# fastembed 首次运行会下载 ONNX 模型；国内可设 HF_ENDPOINT=https://hf-mirror.com
+fastembed>=0.4
+# 向量检索优先走 sqlite-vec 扩展；加载失败自动退到 numpy 全量余弦
+sqlite-vec>=0.1
+numpy>=1.26
+

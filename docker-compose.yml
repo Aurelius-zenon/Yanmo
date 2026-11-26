@@ -1,0 +1,93 @@
+# docker-compose.yml —— 双服务一键起（J5-2）
+#
+# 编排模型：
+#   app (Java BFF, 8080)  ←浏览器唯一入口
+#     └── ai (FastAPI, 8090)  ←只在内网，宿主机访问不到
+#
+# 两条硬约束（来自 REQ-F-14 / REQ-NF-08）：
+#   1. ai 只用 expose，不用 ports —— 宿主机 curl 不到它，只有 app 能访问；
+#   2. app 对 ai 是“可失败依赖” —— AI 挂了服务仍要启动，
+#      只是 /healthz 的 ai 字段变红、费曼/索引功能降级（见 depends_on 注释）。
+#
+# 启动：cp .env.example .env && 填好口令/令牌，然后 `docker compose up -d --build`
+
+services:
+  app:
+    build:
+      # 上下文必须是仓库根：Dockerfile 要同时拿 yanmo-app/ 与 ui/static/
+      context: .
+      dockerfile: yanmo-app/Dockerfile
+    image: yanmo-app:local
+    container_name: yanmo-app
+    ports:
+      # 唯一对宿主机暴露的端口
+      - "8080:8080"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?请在 .env 里设置 APP_PASSWORD（登录口令）}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 里设置 JWT_SECRET（重启后登录态才不失效）}
+      # 两端必须一致：app 用它调 ai，ai 用它校验 X-Internal-Token
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?请在 .env 里设置 INTERNAL_TOKEN}
+      AI_INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      AI_BASE_URL: http://ai:8090
+      YANMO_SEED_SAMPLE: ${YANMO_SEED_SAMPLE:-true}
+      # 未配置 Key 时走演示模式（不报错，只是不产出真实回答）
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    volumes:
+      # app.db / imports / sample 全在这一个卷里；备份=备份这个卷里的 study.db
+      - yanmo-data:/data
+    depends_on:
+      ai:
+        # service_started 而非 service_healthy：
+        # 故意不因 AI 不健康而卡住主站启动——这是可用性要求，不是疏忽
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+  ai:
+    build:
+      context: .
+      dockerfile: Dockerfile.ai
+    image: yanmo-ai:local
+    container_name: yanmo-ai
+    # 关键：只 expose 不 ports（内网可达、宿主机不可达）
+    expose:
+      - "8090"
+    environment:
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?请在 .env 里设置 INTERNAL_TOKEN}
+      # AI 回调 Java 取文档正文走这个地址（容器名解析，不能用 127.0.0.1）
+      APP_BASE_URL: http://app:8080
+      APP_TIMEOUT_SECONDS: ${APP_TIMEOUT_SECONDS:-10}
+      VEC_DB_PATH: /data/vec.db
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-auto}
+      EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-small-zh-v1.5}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    volumes:
+      # vec.db 与 app.db 同卷不同文件：可随时删掉重建索引，不影响业务数据
+      - yanmo-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/internal/v1/health', timeout=2).status==200 else 1)"
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 6
+
+volumes:
+  yanmo-data:
+    # 命名卷：`docker compose down` 不删数据，`down -v` 才删
+    name: yanmo-data

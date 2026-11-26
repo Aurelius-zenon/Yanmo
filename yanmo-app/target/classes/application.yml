@@ -1,0 +1,53 @@
+server:
+  port: 8080
+  # 优雅停机：流式请求不会被“一刀切”，容器会先停止接新连接
+  shutdown: graceful
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+    multipart:
+      # 导入 markdown 的上限：默认 1MB 对长笔记偏小，统一放到 10MB
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+spring:
+  application:
+    name: yanmo-app
+  mvc:
+    async:
+      # StreamingResponseBody 在异步线程里写流；这里给足时间（AI 生成可能很久）
+      request-timeout: 300s
+  sql:
+    init:
+      # 不用 Spring 的 schema.sql 自动执行：现网 app.db 由 Python 侧 migrate() 创建，
+      # Java 只做“结构体检 + 补齐自己专属的表”，见 db/DatabaseGuard.java
+      mode: never
+  jackson:
+    time-zone: Asia/Shanghai
+
+yanmo:
+  # 相对路径以 yanmo-app 目录为工作目录 → 指向仓库根下的 data/study.db
+  db-path: ${YANMO_DB_PATH:../data/study.db}
+  cache-dir: ${YANMO_CACHE_DIR:../data/cache}
+  app-password: ${APP_PASSWORD:}
+  jwt-secret: ${JWT_SECRET:}
+  jwt-expire-minutes: ${JWT_EXPIRE_MINUTES:720}
+  internal-token: ${INTERNAL_TOKEN:}
+  # 前端静态资源目录：复用 Python ui/static（S4 的 JS 单一来源）；目录不存在则回退 classpath:/static/
+  static-dir: ${YANMO_STATIC_DIR:../ui/static}
+  # 首次启动库为空时播种一份示例资料，便于直接体验；已有资料时自动跳过
+  seed-sample: ${YANMO_SEED_SAMPLE:true}
+  ai:
+    base-url: ${AI_BASE_URL:http://127.0.0.1:8090}
+    token: ${AI_INTERNAL_TOKEN:}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 60000
+    stream-idle-timeout-ms: 60000
+
+logging:
+  pattern:
+    # %X{traceId} 来自 MDC：同一请求的每一行日志都能和前端/告警对上号
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    com.yanmo.app: INFO

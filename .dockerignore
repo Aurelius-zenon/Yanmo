@@ -1,0 +1,19 @@
+# 构建上下文排除清单（Docker 专用，和 .gitignore 独立）
+#
+# 为什么要单独一份：docker build 默认会把整个目录打包发给 daemon，
+# 本仓库里 .venv / target / data 动辄几百 MB，不排除会让“构建 20 秒、传输 3 分钟”。
+# 注意：ui/static/audio 与 ui/static/images 是前端资源，不在这里排除，
+# 而是在 Dockerfile 里用更精确的 COPY 只取 .js/.css（Java 页面用不到音频）。
+
+.git
+.gitignore
+.venv
+venv
+data
+**/target
+**/__pycache__
+**/*.py[cod]
+node_modules
+.trae
+*.log
+*.db
