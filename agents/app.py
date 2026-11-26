@@ -16,9 +16,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from agents.config import get_settings
@@ -35,6 +39,12 @@ from agents.routes.feynman import router as feynman_router
 from agents.routes.rag import router as rag_router
 
 VERSION = "0.1.0"
+
+# Swagger UI 的前端资源随包发布（agents/static/swagger）：
+# FastAPI 默认从 cdn.jsdelivr.net 取，而国内网络经常被 reset，
+# 结果是 /docs 打不开、控制台报 "SwaggerUIBundle is not defined"。
+# 本地优先的项目不该把“看接口文档”这件小事绑在公网 CDN 上。
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 def _init_sentry() -> bool:
@@ -89,7 +99,22 @@ def create_app() -> FastAPI:
         version=VERSION,
         description="费曼学习智能体（内部服务；/internal/v1/** 需 X-Internal-Token，/healthz 开放）",
         lifespan=lifespan,
+        # 关掉内置文档：它把前端资源写死在 jsdelivr，见下方 /docs 的自托管实现
+        docs_url=None,
+        redoc_url=None,
     )
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/docs", include_in_schema=False)
+    def swagger_ui() -> HTMLResponse:
+        """自托管 Swagger UI：JS/CSS 都走 /static/swagger/，断网也能看接口。"""
+        return get_swagger_ui_html(
+            openapi_url=app.openapi_url,
+            title="yanmo-ai · API 文档",
+            swagger_js_url="/static/swagger/swagger-ui-bundle.js",
+            swagger_css_url="/static/swagger/swagger-ui.css",
+        )
 
     app.add_middleware(TraceMiddleware)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
