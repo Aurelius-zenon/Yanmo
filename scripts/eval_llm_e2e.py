@@ -169,13 +169,18 @@ def main() -> int:
         failures.append("US-2 失败或回答过短")
 
     # ── US-3 卡片生成（只到预览，不落库）────────────────────────────────────
+    # roundIndices 是 1-based 的轮次编号，从 history 里取实际值，
+    # 写死 0 会拿不到对应轮次 → preview 直接是 null。
+    hist = client.get("/internal/v1/feynman/history", params={"threadId": "feynman:1:1"})
+    rounds = ((hist.json() or {}).get("data") or {}).get("rounds") or []
+    indices = [rounds[-1]["index"]] if rounds else []
     preview = client.post(
         "/internal/v1/feynman/save-card",
         json={
             "threadId": "feynman:1:1",
             "sourceId": args.source_id,
             "page": 1,
-            "roundIndices": [0],
+            "roundIndices": indices,
             "confirm": False,
         },
     )
