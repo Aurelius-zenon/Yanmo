@@ -106,6 +106,22 @@
         el('review-context').textContent = card.contextSnippet || '';
         el('review-context').style.display = card.contextSnippet ? 'block' : 'none';
 
+        // 卡片 → 原文：sourceId 由 Java CardView 带出，缺省（0/空）时隐藏链接，
+        // 避免跳到 /reader/0 这种必然 404 的地址。
+        var srcLink = el('review-source-link');
+        if (srcLink) {
+            var sid = Number(card.sourceId);
+            if (sid > 0) {
+                srcLink.href = '/reader/' + sid;
+                srcLink.textContent = card.pageNumber
+                    ? '回到原文 · 第 ' + card.pageNumber + ' 页 →'
+                    : '回到原文 →';
+                srcLink.style.display = 'inline-block';
+            } else {
+                srcLink.style.display = 'none';
+            }
+        }
+
         // 重置为“只看正面”状态
         el('review-front').style.display = 'block';
         el('review-back').style.display = 'none';

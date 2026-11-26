@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 
 READER = Path("ui/templates/reader.html")
 PANEL = Path("ui/static/reader-panel.js")
+REVIEW = Path("yanmo-app/src/main/resources/templates/review.html")
+REVIEW_PANEL = Path("ui/static/review-panel.js")
 
 
 def test_stream_client_loads_before_panel():
@@ -55,6 +57,21 @@ def test_model_output_is_rendered_with_textcontent():
     assert "FeynmanStream.createChatStream" in chat_section
     assert "body.textContent += text" in chat_section
     assert ".innerHTML =" not in chat_section
+
+
+def test_review_card_links_back_to_source():
+    """S5 双向链接的"卡片 → 原文"方向。
+
+    Java 的 CardView 带 sourceId/pageNumber，复习页据此拼 /reader/{id}。
+    锚点在 HTML 里、赋值在 JS 里，两边任一改动都会让这条测试变红。
+    """
+    html = REVIEW.read_text(encoding="utf-8")
+    panel = REVIEW_PANEL.read_text(encoding="utf-8")
+
+    assert 'id="review-source-link"' in html
+    assert "'/reader/' + sid" in panel
+    # sourceId 缺省时必须隐藏，不能把用户送到 /reader/0
+    assert "sid > 0" in panel
 
 
 def test_static_asset_is_served():

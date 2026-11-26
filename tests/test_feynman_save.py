@@ -113,10 +113,16 @@ def test_confirm_resume_persists_once_with_idempotency_key(monkeypatch):
     assert len(calls) == 1
     path, payload, headers = calls[0]
     assert path == "/internal/v1/cards"
+    # 字段名与 contracts/openapi-app.yaml · CreateCardRequest 一致。
+    # 回归背景：曾用 pageNumber/type + 请求头幂等键，Java 400 被笼统转成 503。
+    assert set(payload) == {
+        "front", "back", "chapter", "sourceId", "page", "cardType", "idempotencyKey"
+    }
     assert payload["sourceId"] == 12
-    assert payload["pageNumber"] == 42
-    assert payload["type"] == "feynman"
-    assert headers["Idempotency-Key"] == out["idempotency_key"]
+    assert payload["page"] == 42
+    assert payload["cardType"] == "feynman"
+    assert payload["idempotencyKey"] == out["idempotency_key"]
+    assert headers is None, "幂等键走请求体，不再额外加请求头"
 
 
 def test_cancel_does_not_persist(monkeypatch):

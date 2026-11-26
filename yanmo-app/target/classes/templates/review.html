@@ -72,6 +72,13 @@
         <div id="review-rating-row" class="mt-6 gap-3" style="display:none">
             <!-- 4 个评分按钮由 review-panel.js 动态生成 -->
         </div>
+
+        <!--
+          卡片 → 原文（双向链接的反方向）：href 由 review-panel.js 按 card.sourceId 填充。
+          写成 <a> 而不是按钮，是为了保住"新标签页打开 / 复制链接"这类浏览器原生能力。
+        -->
+        <a id="review-source-link" href="/" style="display:none"
+           class="inline-block mt-6 text-xs text-jade hover:underline">回到原文 →</a>
     </section>
 
     <!-- 完成页 -->

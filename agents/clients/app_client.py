@@ -69,8 +69,9 @@ def get_json(path: str, params: dict | None = None) -> dict:
 def post_json(path: str, payload: dict, extra_headers: dict | None = None) -> dict:
     """POST 内部接口并返回 JSON（失败抛 AppClientError）。
 
-    extra_headers 用于幂等键（Idempotency-Key）这类**逐请求**的头，
-    与 _headers() 里的固定头合并；冲突时以固定头为准（内部令牌不可被覆盖）。
+    extra_headers 用于逐请求的附加头（如覆盖 traceId）；
+    与 _headers() 里的固定头合并，冲突时以固定头为准（内部令牌不可被覆盖）。
+    注意：幂等键按契约放在请求体（idempotencyKey），不是请求头。
     """
     s = get_settings()
     url = f"{s.app_base_url}{path}"

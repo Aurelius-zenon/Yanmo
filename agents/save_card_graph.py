@@ -111,25 +111,29 @@ def persist_node(state: SaveState) -> dict:
         return {"error": "CANCELLED"}
 
     draft = state.get("draft") or {}
+    # 字段名必须与 contracts/openapi-app.yaml · CreateCardRequest 逐字对齐：
+    # Java DTO 是 (front, back, chapter, sourceId, page, cardType, idempotencyKey)。
+    # 曾经把 page 写成 pageNumber、cardType 写成 type、幂等键放在请求头里，
+    # 结果 Java 校验 400 → 这里只看到笼统的 503，端到端联调才暴露。
     payload = {
         "front": draft.get("front", ""),
         "back": draft.get("back", ""),
         "chapter": draft.get("chapter", ""),
         "sourceId": state.get("source_id", 0),
-        "pageNumber": state.get("page", 1),
-        "type": "feynman",
+        "page": state.get("page", 1),
+        "cardType": "feynman",
     }
     key = state.get("idempotency_key", "")
+    if key:
+        payload["idempotencyKey"] = key
 
     try:
-        body = app_client.post_json(
-            "/internal/v1/cards", payload, extra_headers={"Idempotency-Key": key}
-        )
+        body = app_client.post_json("/internal/v1/cards", payload)
     except app_client.AppClientError:
         return {"error": "UPSTREAM_FAILED"}
 
     data = body.get("data") or {}
-    return {"card_id": data.get("id") or data.get("cardId")}
+    return {"card_id": data.get("cardId") or data.get("id")}
 
 
 def _route_after_confirm(state: SaveState) -> str:
