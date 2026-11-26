@@ -31,7 +31,10 @@
         .rating-btn span { font-size: 11px; color: theme('colors.ink.pale'); }
     </style>
 </head>
-<body class="bg-paper text-ink-base font-sans review-wrap">
+<!-- page-ready 必须加：/static/style.css 里 body 是 opacity:0，
+     只有 body.page-ready 才恢复可见（Python 旧站由 page-transition.js 加这个类，
+     Java 页面不加载那个脚本，所以要在模板里直接写死，否则整页白屏）。 -->
+<body class="bg-paper text-ink-base font-sans review-wrap page-ready">
 
 <header class="flex items-center justify-between px-8 py-4 border-b border-paper-border">
     <div class="flex items-center gap-6 text-sm">

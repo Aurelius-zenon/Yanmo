@@ -10,3 +10,4 @@ D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\schedule\FsrsGoldenTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\security\JwtServiceTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\testsupport\TestDatabase.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\web\PageControllerTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\web\TemplateVisibilityTest.java

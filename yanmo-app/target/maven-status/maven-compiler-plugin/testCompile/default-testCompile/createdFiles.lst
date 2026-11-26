@@ -1,6 +1,7 @@
 com\yanmo\app\schedule\FsrsGoldenTest.class
 com\yanmo\app\testsupport\TestDatabase$Fixture.class
 com\yanmo\app\testsupport\TestDatabase.class
+com\yanmo\app\web\TemplateVisibilityTest.class
 com\yanmo\app\api\ApiIntegrationTest.class
 com\yanmo\app\integration\SimpleCircuitBreakerTest.class
 com\yanmo\app\api\FeynmanProxyTest.class

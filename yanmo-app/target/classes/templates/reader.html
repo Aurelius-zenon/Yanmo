@@ -45,7 +45,8 @@
   body 上的 data-source-id / data-page 是 reader-panel.js 与后端的契约：
   JS 从这里取 sourceId 拼 threadId、构造请求体。Thymeleaf 把模型里的 sourceId 注入进来。
 -->
-<body class="bg-paper text-ink-base font-sans" th:attr="data-source-id=${sourceId}" data-page="1">
+<!-- page-ready 必须加：/static/style.css 的 body 默认 opacity:0，见 review.html 同名注释 -->
+<body class="bg-paper text-ink-base font-sans page-ready" th:attr="data-source-id=${sourceId}" data-page="1">
 
 <div class="reader-layout">
     <main class="doc-main">
