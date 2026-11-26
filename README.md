@@ -310,6 +310,7 @@ powershell -ExecutionPolicy Bypass -File scripts\backup-db.ps1
 | 检索结果为空 | 该资料没建索引；调 `POST /internal/v1/rag/index`，或检查 `EMBEDDING_BACKEND` 与 `HF_ENDPOINT` 是否可用 |
 | 首次用 fastembed 卡住 | 正在下模型；设 `HF_ENDPOINT=https://hf-mirror.com`，或先切 `EMBEDDING_BACKEND=hashing` |
 | 页面能开但整页空白 | 共享样式 `/static/style.css` 里 `body` 默认 `opacity:0`，需要 `body.page-ready` 才可见（Java 模板已内置）；若自己新增页面，记得加这个类，否则 DOM 有内容但截图全白 |
+| `/docs` 白屏、控制台 `SwaggerUIBundle is not defined` | Swagger UI 已改为自托管（`agents/static/swagger/`）；若仍白屏，确认 `GET /static/swagger/swagger-ui-bundle.js` 返回 200（旧镜像/旧进程需重启） |
 | 控制台提示 `cdn.tailwindcss.com should not be used in production` | 只是 warning：本项目用 Tailwind Play CDN 换取零构建；离线环境下样式会退化但不影响功能，生产可换 Tailwind CLI 产物 |
 
 ## 11. 开发约定
