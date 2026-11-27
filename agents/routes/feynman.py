@@ -23,11 +23,13 @@ from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command
 
+from datetime import date as _date
+
 from agents.cards import extract_rounds
 from agents.clients import app_client
 from agents.config import get_settings
 from agents.feynman_graph import get_compiled_graph
-from agents.llm import LLMNotConfigured
+from agents.llm import LLMNotConfigured, get_chat_model
 from agents.middleware import get_trace_id, log_event, require_internal_token
 from agents.save_card_graph import SaveState, get_save_graph
 from agents.schemas import ChatRequest, SaveCardRequest
@@ -200,6 +202,7 @@ async def chat(payload: ChatRequest, request: Request):
         source_ids=payload.source_ids,
         page=payload.page,
         thread_id=thread_id,
+        topic=payload.topic,
     )
 
     if not settings.llm_configured:
@@ -271,6 +274,7 @@ async def chat_sync(payload: ChatRequest):
         source_ids=payload.source_ids,
         page=payload.page,
         thread_id=thread_id,
+        topic=payload.topic,
     )
 
     try:
@@ -301,6 +305,60 @@ async def chat_sync(payload: ChatRequest):
         "data": {"reply": reply, "threadId": thread_id, "iterations": out.get("iterations", 0)},
         "traceId": get_trace_id(),
     }
+
+
+# ── 晨课引文：每天一句 ──────────────────────────────────────────────────
+
+
+_QUOTE_FALLBACKS: list[tuple[str, str]] = [
+    ("不积小流，无以成江海。", "今日引文 ·《劝学》"),
+    ("学而不思则罔，思而不学则殆。", "今日引文 ·《论语》"),
+    ("旧书不厌百回读，熟读深思子自知。", "今日引文 · 苏轼"),
+    ("纸上得来终觉浅，绝知此事要躬行。", "今日引文 · 陆游"),
+    ("问渠那得清如许，为有源头活水来。", "今日引文 · 朱熹"),
+    ("博学之，审问之，慎思之，明辨之，笃行之。", "今日引文 ·《中庸》"),
+]
+
+# 按天缓存：晨课一天只出现一次，但刷新会重发请求，不该每次都烧一次模型
+_QUOTE_CACHE: dict[str, dict] = {}
+
+_QUOTE_PROMPT = """你是「墨师」。请写一句适合读书人清晨自省的箴言：
+1. 14-26 个汉字，一句话；除常规标点外不要引号、书名号、换行；
+2. 只围绕一个角度：积累、追问、把知识讲出来、回到原文；
+3. 不解释、不署名，只输出这一句。
+今天是 {day}，请避开与前几日雷同的表达。"""
+
+
+@router.get("/quote")
+def daily_quote(day: str = Query(default="", max_length=10)):
+    """返回当天的一句引文。
+
+    模型可用时让墨师现写；未配置或调用失败时退回固定池。
+    两者都按 day 缓存，保证同一天多次刷新看到的是同一句。
+    """
+    key = day or _date.today().isoformat()
+    cached = _QUOTE_CACHE.get(key)
+    if cached is not None:
+        return {"ok": True, "data": cached, "traceId": get_trace_id()}
+
+    quote: dict | None = None
+    try:
+        model = get_chat_model()
+        message = model.invoke(_QUOTE_PROMPT.format(day=key))
+        text = message.content if isinstance(message.content, str) else ""
+        text = re.sub(r"[“”\"'「」『』]", "", text).strip().splitlines()[0].strip()
+        if 6 <= len(text) <= 40:
+            quote = {"text": text, "cite": "今日引文 · 墨师", "day": key}
+    except Exception:  # noqa: BLE001 — 引文是锦上添花，任何失败都退回固定池
+        quote = None
+
+    if quote is None:
+        idx = _date.today().toordinal() % len(_QUOTE_FALLBACKS)
+        text, cite = _QUOTE_FALLBACKS[idx]
+        quote = {"text": text, "cite": cite, "day": key}
+
+    _QUOTE_CACHE[key] = quote
+    return {"ok": True, "data": quote, "traceId": get_trace_id()}
 
 
 # ── S5：轮次查询 / 两段式保存 / 已存卡片 ───────────────────────────────────

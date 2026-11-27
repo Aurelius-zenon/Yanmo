@@ -548,58 +548,67 @@ body.page-ink-exit {
 
 .floating-title {
     position: absolute;
-    bottom: -50px; /* 从屏幕底部下方出发 */
+    bottom: -50px; /* 竖排文字自底部下方起航，向上飘出画面后重新起航 */
     font-family: 'Zhi Mang Xing', cursive;
     color: var(--color-ink-dark); /* 用最深墨色 */
     opacity: 0;
     writing-mode: vertical-rl;
-    filter: blur(1px); /* 减轻初始模糊 */
-    animation: float-up-and-fade linear infinite;
+    white-space: nowrap; /* 单列竖排，避免长书名折成一片 */
+    max-height: 74vh;
+    overflow: hidden;
+    filter: blur(1px);
+    /* 原版飘行：自下而上穿过庭院。悬停即停，点击展卷 */
+    animation: floating-rise var(--rise-dur, 25s) linear infinite;
     mix-blend-mode: multiply;
-    --peak-opacity: 0.6; /* 大幅提升默认透明度 */
-    transition: color 0.3s, text-shadow 0.3s;
+    --peak-opacity: 0.5;
+    transition: color .35s, opacity .35s, filter .35s, text-shadow .35s;
     pointer-events: auto;
-    text-shadow: 0 0 8px rgba(0,0,0,0.1); /* 轻微阴影增强可读性 */
+    cursor: pointer;
+    text-shadow: 0 0 8px rgba(0, 0, 0, .08);
 }
 
 .floating-title:hover {
     animation-play-state: paused;
     opacity: 1 !important;
-    filter: blur(0px) drop-shadow(0 0 6px rgba(0,0,0,0.4)) !important;
+    filter: blur(0px) drop-shadow(0 0 6px rgba(0, 0, 0, .28)) !important;
     z-index: 50;
-    color: #000 !important;
+    color: var(--color-seal) !important; /* 悬停即朱色：与墨按钮同一套回应 */
     mix-blend-mode: normal;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.3);
-    transition: color 0.3s, text-shadow 0.3s;
+    text-shadow: 0 1px 3px rgba(140, 34, 32, .18);
+}
+
+@keyframes floating-rise {
+    0%   { transform: translateY(0) rotate(0deg);        opacity: 0;                               filter: blur(2px); }
+    8%   {                                               opacity: calc(var(--peak-opacity) * .5);  filter: blur(.5px); }
+    25%  {                                               opacity: var(--peak-opacity);             filter: blur(0px); }
+    75%  { transform: translateY(-70vh) rotate(-1.5deg); opacity: var(--peak-opacity); }
+    92%  {                                               opacity: calc(var(--peak-opacity) * .3);  filter: blur(1px); }
+    100% { transform: translateY(-110vh) rotate(2deg);   opacity: 0;                               filter: blur(2px); }
+}
+
+/* 减弱动效：留在庭中不动，但入口始终可见可点 */
+@media (prefers-reduced-motion: reduce) {
+    .floating-title { animation: none; opacity: var(--peak-opacity); filter: none; bottom: 14%; }
 }
 
 /* 上传的文件标题（超大号沉底） */
 .floating-title.title-large {
-    font-size: clamp(1.8rem, 3vw, 3rem);
+    font-size: clamp(1.7rem, 2.7vw, 2.7rem);
     font-weight: 400;
     color: var(--color-ink-dark);
-    letter-spacing: 0.5em;
-    --peak-opacity: 0.55;
+    letter-spacing: 0.42em;
+    --peak-opacity: 0.5;
     z-index: 1;
 }
 
 /* 错题/笔记名等（精巧小号） */
 .floating-title.title-small {
-    font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+    font-size: clamp(1.05rem, 1.6vw, 1.4rem);
     font-weight: 400;
     color: var(--color-ink-dark);
-    letter-spacing: 0.2em;
-    --peak-opacity: 0.75;
+    letter-spacing: 0.18em;
+    --peak-opacity: 0.62;
     z-index: 2;
-}
-
-@keyframes float-up-and-fade {
-    0%   { transform: translateY(0) rotate(0deg); opacity: 0; filter: blur(2px); }
-    8%   { opacity: calc(var(--peak-opacity) * 0.5); filter: blur(0.5px); }
-    25%  { opacity: var(--peak-opacity); filter: blur(0px); }
-    75%  { opacity: var(--peak-opacity); transform: translateY(-70vh) rotate(-1.5deg); filter: blur(0px); }
-    92%  { opacity: calc(var(--peak-opacity) * 0.3); filter: blur(1px); }
-    100% { transform: translateY(-110vh) rotate(2deg); opacity: 0; filter: blur(2px); }
 }
 
 /* =========================================================================
@@ -744,4 +753,973 @@ body.page-ink-exit {
 /* 结丹入匣成功反馈：玉色 */
 .ink-btn-bg-success.ink-btn-bg-ready {
     background-color: var(--color-jade);
+}
+
+/* =========================================================================
+ * 听雨 · 一叶浮舟播放器（设计稿 → 主站）
+ * 长条：书案中央；迷你：全站右下。共用 audio-engine 的 yanmo:audio 事件。
+ * ========================================================================= */
+
+/* ── 书案中央长条 ─────────────────────────────────────────────── */
+/* 播放器要盖在置顶栏之上，按钮才收得到点击（顶栏 z-50） */
+#playerWrap {
+    z-index: 60;
+}
+
+.player-desk {
+    position: relative;
+    height: 150px;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+}
+
+/* 背景画卷独立一层：径向羽化，四边均匀淡出，融入纸色 */
+.player-desk::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: #FDFCF9 url("/static/images/tingyu/tingyu-bg-soft.jpg") center 74% / cover no-repeat;
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0, 0, 0, .55) 58%, transparent 80%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0, 0, 0, .55) 58%, transparent 80%);
+}
+
+/* 顶/底柔光：歌名与控件可读，边缘同步羽化 */
+.player-desk::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(245, 244, 240, .72), rgba(245, 244, 240, 0) 28%, rgba(245, 244, 240, 0) 60%, rgba(245, 244, 240, .5));
+    -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0, 0, 0, .55) 58%, transparent 80%);
+    mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 28%, rgba(0, 0, 0, .55) 58%, transparent 80%);
+}
+
+.pd-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 14px 30px 0;
+    pointer-events: none;
+}
+
+.pd-top > .pd-tools {
+    pointer-events: auto;
+}
+
+/* 歌名不在长条上显式展示（信息留在迷你版悬停与浏览器标签） */
+.pd-title {
+    display: none;
+}
+
+.pd-track {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 21px;
+    letter-spacing: .05em;
+    color: var(--color-ink-dark);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 320px;
+}
+
+/* 工具图标：全部符号化 */
+.pd-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pd-sep {
+    flex: 1 1 auto;
+    min-width: 10px;
+}
+
+.pd-time {
+    font-size: 10.5px;
+    color: var(--color-ink-light);
+    letter-spacing: .06em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    margin: 0 2px;
+}
+
+.pd-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink-light);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: color .2s, background .2s;
+    flex: 0 0 auto;
+}
+
+.pd-ic:hover {
+    color: var(--color-ink-dark);
+    background: rgba(93, 122, 106, .1);
+}
+
+.pd-ic:focus-visible {
+    outline: 2px solid rgba(140, 34, 32, .3);
+    outline-offset: 1px;
+}
+
+.pd-ic .ic {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+.pd-ic .ic-pause {
+    display: none;
+}
+
+.pd-ic.is-play .ic-play {
+    display: none;
+}
+
+.pd-ic.is-play .ic-pause {
+    display: block;
+}
+
+.pd-mode-btn .ic {
+    display: none;
+}
+
+.pd-mode-btn[data-mode="0"] .ic-shuffle {
+    display: block;
+}
+
+.pd-mode-btn[data-mode="1"] .ic-repeat {
+    display: block;
+}
+
+.pd-mode-btn[data-mode="2"] .ic-repeat1 {
+    display: block;
+}
+
+.boat-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 34%;
+    height: 72px;
+    margin: 0;
+    padding: 0 56px;
+    cursor: pointer;
+    outline: none;
+    z-index: 2;
+    box-sizing: border-box;
+    /* 书案层整体 pointer-events:none，这里单独接管点击，进度条才可拖动 */
+    pointer-events: auto;
+}
+
+.boat-track:focus-visible {
+    box-shadow: 0 0 0 2px rgba(140, 34, 32, .16);
+}
+
+/* 水面交给背景画卷，这里只留一条已航过的淡墨进度线 */
+.water {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.water-line {
+    display: none;
+}
+
+.water-passed {
+    position: absolute;
+    left: 0;
+    top: 40px;
+    height: 1.6px;
+    width: 0;
+    background: linear-gradient(90deg, rgba(93, 122, 106, .05), rgba(93, 122, 106, .6));
+}
+
+.boat {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 104px;
+    height: 46px;
+    transform: translateX(-50%);
+    transition: left .24s linear;
+    z-index: 2;
+}
+
+/* 船下白雾，让扁舟在山水倒影上也浮得起来 */
+.boat::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 92%;
+    width: 150px;
+    height: 23px;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(ellipse at 50% 50%, rgba(253, 252, 249, .9), rgba(253, 252, 249, 0) 72%);
+    border-radius: 50%;
+    z-index: -1;
+}
+
+.boat-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.boat .reflection {
+    display: none;
+}
+
+/* 涟漪：只在浮舟脚下，一圈一圈向外扩 */
+.rings {
+    position: absolute;
+    left: 50%;
+    top: 44px;
+    width: 0;
+    height: 0;
+}
+
+.rings i {
+    position: absolute;
+    left: -24px;
+    top: -4px;
+    width: 48px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1px solid rgba(30, 40, 36, .5);
+    opacity: 0;
+}
+
+.boat-playing .rings i {
+    animation: tingyuRing 3.6s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+
+.boat-playing .rings i:nth-child(2) {
+    animation-delay: .9s;
+}
+
+.boat-playing .rings i:nth-child(3) {
+    animation-delay: 1.8s;
+}
+
+.boat-playing .rings i:nth-child(4) {
+    animation-delay: 2.7s;
+}
+
+@keyframes tingyuRing {
+    0%   { opacity: 0; transform: scale(.3); }
+    14%  { opacity: .55; }
+    100% { opacity: 0; transform: scale(2.2); }
+}
+
+.boat-playing .boat {
+    animation: tingyuBob 5.4s ease-in-out infinite;
+}
+
+@keyframes tingyuBob {
+    0%, 100% { transform: translate(-50%, 0) rotate(-.6deg); }
+    50%      { transform: translate(-50%, -1.5px) rotate(.45deg); }
+}
+
+/* ── 全站右下迷你版 ───────────────────────────────────────────── */
+.player-mini {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-paper-border);
+    background: rgba(253, 252, 249, .94);
+    box-shadow: 0 14px 32px -26px rgba(42, 39, 35, .65);
+    backdrop-filter: blur(4px);
+}
+
+.player-mini .listen {
+    writing-mode: vertical-rl;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 12px;
+    color: var(--color-ink-light);
+    letter-spacing: .22em;
+}
+
+.mini-track {
+    position: relative;
+    width: 132px;
+    height: 22px;
+    cursor: pointer;
+    outline: none;
+}
+
+.mini-track:focus-visible {
+    box-shadow: 0 0 0 2px rgba(140, 34, 32, .16);
+}
+
+.mini-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 10px;
+    height: 1px;
+    background: rgba(58, 58, 58, .18);
+}
+
+.mini-done {
+    position: absolute;
+    left: 0;
+    top: 10px;
+    height: 1px;
+    background: rgba(93, 122, 106, .6);
+    width: 0;
+    transition: width .24s linear;
+}
+
+.mini-boat {
+    position: absolute;
+    top: -4px;
+    left: 0;
+    transform: translateX(-50%);
+    transition: left .24s linear;
+    line-height: 0;
+}
+
+.mini-boat svg {
+    width: 38px;
+    height: 22px;
+    display: block;
+}
+
+.mini-name {
+    font-size: 10px;
+    color: var(--color-ink-light);
+    letter-spacing: .06em;
+    max-width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity .25s;
+}
+
+.player-mini:hover .mini-name {
+    opacity: 1;
+}
+
+.link-btn {
+    border: 0;
+    background: none;
+    font-size: 11px;
+    color: var(--color-ink-light);
+    letter-spacing: .12em;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+
+.link-btn:hover {
+    color: var(--color-ink-dark);
+}
+
+@media (max-width: 768px) {
+    .pd-track {
+        font-size: 18px;
+        max-width: 180px;
+    }
+    .pd-top {
+        padding: 12px 18px 0;
+    }
+    .boat-track {
+        padding: 0 40px;
+    }
+}
+
+/* ==========================================================================
+   收匣 · 收藏与删除（设计稿 05）
+   —— 书封/卡片右上角两枚小印：藏落库、删进废纸篓；印章只在悬停或键盘聚焦时浮出。
+   ========================================================================== */
+
+.book-actions {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 3;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: .25s;
+}
+
+.book-card:hover .book-actions,
+.book-card:focus-within .book-actions,
+.rv-face:hover .book-actions,
+.rv-face:focus-within .book-actions {
+    opacity: 1;
+    transform: none;
+}
+
+.stamp-btn {
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(140, 34, 32, .5);
+    background: var(--color-paper-light);
+    color: var(--color-seal);
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 12px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    transition: .2s;
+    cursor: pointer;
+}
+
+.stamp-btn:hover {
+    background: var(--color-seal);
+    color: var(--color-paper-light);
+}
+
+.stamp-btn.dark {
+    border-color: rgba(58, 58, 58, .35);
+    color: var(--color-ink-base);
+}
+
+.stamp-btn.dark:hover {
+    background: var(--color-ink-base);
+    color: var(--color-paper-light);
+}
+
+.book-fav {
+    position: absolute;
+    top: 9px;
+    left: 9px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-seal);
+    opacity: 0;
+    transform: scale(.4);
+    transition: .3s cubic-bezier(.19, 1, .22, 1);
+    z-index: 3;
+}
+
+.book-card.faved .book-fav {
+    opacity: .9;
+    transform: scale(1);
+}
+
+.book-card.out {
+    opacity: 0;
+    transform: translateY(10px) scale(.96);
+    pointer-events: none;
+    transition: .4s cubic-bezier(.19, 1, .22, 1);
+}
+
+/* 确认纸面 */
+.confirm-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: rgba(17, 17, 17, .26);
+    backdrop-filter: blur(3px);
+    display: none;
+    place-items: center;
+    padding: 24px;
+}
+
+.confirm-veil.on {
+    display: grid;
+}
+
+.confirm-card {
+    width: 382px;
+    max-width: 100%;
+    background: var(--color-paper-light);
+    border: 1px solid var(--color-paper-border);
+    box-shadow: 0 28px 70px -34px rgba(42, 39, 35, .38);
+    padding: 26px 26px 20px;
+}
+
+.confirm-card h4 {
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 18px;
+    margin: 0 0 8px;
+    color: var(--color-ink-dark);
+    letter-spacing: .1em;
+}
+
+.confirm-card p {
+    font-size: 12px;
+    color: var(--color-ink-light);
+    margin: 0 0 20px;
+    line-height: 1.9;
+}
+
+.confirm-card .row {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.btn-ghost {
+    border: 1px solid var(--color-paper-border);
+    background: none;
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--color-ink-base);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.btn-ghost:hover {
+    border-color: var(--color-ink-light);
+    color: var(--color-ink-dark);
+}
+
+.btn-seal {
+    border: 1px solid var(--color-seal);
+    background: var(--color-seal);
+    padding: 8px 16px;
+    font-size: 12px;
+    color: var(--color-paper-light);
+    letter-spacing: .1em;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.btn-seal:hover {
+    background: var(--color-seal-light);
+    border-color: var(--color-seal-light);
+}
+
+/* 5 秒撤销 */
+.undo-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 34px;
+    transform: translate(-50%, 16px);
+    z-index: 310;
+    background: var(--color-ink-dark);
+    color: var(--color-paper);
+    font-size: 11.5px;
+    letter-spacing: .1em;
+    padding: 9px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: .35s cubic-bezier(.19, 1, .22, 1);
+}
+
+.undo-toast.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+}
+
+.undo-toast button {
+    border: 0;
+    background: none;
+    color: #E3A9A7;
+    font-family: inherit;
+    font-size: 11.5px;
+    letter-spacing: .1em;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    padding: 0;
+}
+
+/* 后台研磨完成提示（全站，由 ingest-notify.js 驱动） */
+.ingest-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 82px;
+    transform: translate(-50%, 16px);
+    z-index: 320;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: min(86vw, 560px);
+    padding: 10px 16px;
+    background: var(--color-paper-light);
+    color: var(--color-ink-dark);
+    border-left: 2px solid var(--color-jade);
+    box-shadow: 0 10px 30px rgba(26, 24, 21, .14);
+    font-size: 12px;
+    letter-spacing: .08em;
+    opacity: 0;
+    pointer-events: none;
+    transition: .35s cubic-bezier(.19, 1, .22, 1);
+}
+
+.ingest-toast.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+}
+
+.ingest-toast[data-kind="error"] {
+    border-left-color: var(--color-seal);
+}
+
+.ingest-toast .msg {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ingest-toast .act {
+    flex-shrink: 0;
+    color: var(--color-seal);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    letter-spacing: .1em;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.ingest-toast .close {
+    flex-shrink: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink-pale);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+}
+
+/* 后台研磨没有百分比可报：用呼吸感表示“仍在继续” */
+#progress-bar.is-background {
+    width: 100%;
+    animation: ingestBreath 2.4s ease-in-out infinite;
+}
+
+@keyframes ingestBreath {
+    0%, 100% { opacity: .22; }
+    50% { opacity: .6; }
+}
+
+/* 废纸篓抽屉 */
+.trash-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 280;
+    background: rgba(17, 17, 17, .18);
+    opacity: 0;
+    pointer-events: none;
+    transition: .3s;
+}
+
+.trash-mask.on {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.trash-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 300px;
+    background: var(--color-paper-light);
+    border-left: 1px solid var(--color-paper-border);
+    box-shadow: -18px 0 40px -30px rgba(42, 39, 35, .5);
+    transform: translateX(101%);
+    transition: transform .4s cubic-bezier(.19, 1, .22, 1);
+    z-index: 290;
+    display: flex;
+    flex-direction: column;
+}
+
+.trash-drawer.on {
+    transform: none;
+}
+
+.trash-drawer header {
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--color-paper-border);
+    font-size: 12px;
+    letter-spacing: .14em;
+    color: var(--color-ink-dark);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--color-paper);
+}
+
+.trash-drawer .body {
+    padding: 8px 18px 18px;
+    overflow: auto;
+    flex: 1;
+}
+
+.trash-drawer .grp {
+    font-size: 10px;
+    color: var(--color-ink-light);
+    letter-spacing: .18em;
+    margin: 16px 0 4px;
+}
+
+.trash-drawer .item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 0;
+    border-bottom: 1px dashed var(--color-paper-border);
+}
+
+.trash-drawer .item b {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--color-ink-base);
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trash-drawer .item span {
+    font-size: 10px;
+    color: var(--color-ink-light);
+}
+
+.trash-drawer .back {
+    border: 1px solid rgba(140, 34, 32, .45);
+    color: var(--color-seal);
+    background: none;
+    font-size: 11px;
+    padding: 3px 9px;
+    font-family: "Noto Serif SC", serif;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.trash-drawer .back:hover {
+    background: var(--color-seal);
+    color: var(--color-paper-light);
+}
+
+/* ==========================================================================
+   温顾 · 翻面卡（设计稿 04）
+   ========================================================================== */
+
+.rv-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.chip-btn {
+    border: 1px solid var(--color-paper-border);
+    background: transparent;
+    padding: 5px 11px;
+    font-size: 11px;
+    color: var(--color-ink-light);
+    transition: .2s;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.chip-btn:hover {
+    border-color: var(--color-ink-light);
+    color: var(--color-ink-dark);
+}
+
+.chip-btn.on {
+    border-color: rgba(140, 34, 32, .45);
+    color: var(--color-seal);
+    background: rgba(140, 34, 32, .04);
+}
+
+.rv-stage {
+    padding: 22px;
+    background: rgba(17, 17, 17, .02);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 418px;
+}
+
+.card-flip {
+    width: 100%;
+    max-width: 540px;
+    perspective: 1400px;
+    cursor: pointer;
+    outline: none;
+}
+
+.card-inner {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform .7s cubic-bezier(.19, 1, .22, 1);
+    min-height: 374px;
+}
+
+.card-flip.flipped .card-inner {
+    transform: rotateY(180deg);
+}
+
+.rv-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    background: var(--color-paper-light);
+    border: 1px solid var(--color-paper-border);
+    box-shadow: 0 22px 46px -28px rgba(42, 39, 35, .4);
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+}
+
+.rv-face.back {
+    transform: rotateY(180deg);
+    overflow: auto;
+}
+
+.rv-face-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(209, 205, 188, .55);
+    margin-bottom: 18px;
+}
+
+.rv-tag {
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 10px;
+    letter-spacing: .16em;
+    color: var(--color-seal);
+    border: 1px solid rgba(140, 34, 32, .4);
+    padding: 2px 7px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+.rv-tag.jade {
+    color: var(--color-jade);
+    border-color: rgba(93, 122, 106, .45);
+}
+
+.rv-sub {
+    font-size: 10px;
+    color: var(--color-ink-pale);
+    letter-spacing: .08em;
+    text-align: right;
+}
+
+.rv-front {
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 20px;
+    line-height: 1.9;
+    color: var(--color-ink-dark);
+    letter-spacing: .02em;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 6px 0;
+}
+
+.rv-flip-hint {
+    font-size: 10px;
+    color: var(--color-ink-pale);
+    letter-spacing: .18em;
+    text-align: center;
+    padding-top: 10px;
+}
+
+.rv-answer {
+    flex: 1;
+    font-family: "Noto Serif SC", "Songti SC", serif;
+    font-size: 13px;
+    line-height: 1.95;
+    color: var(--color-ink-base);
+    overflow: auto;
+    padding-right: 2px;
+}
+
+.rv-answer .row {
+    margin-bottom: 10px;
+    padding-left: 10px;
+    border-left: 2px solid rgba(209, 205, 188, .8);
+}
+
+.rv-answer .row.a {
+    border-left-color: rgba(140, 34, 32, .35);
+}
+
+.rv-answer .q {
+    color: var(--color-seal);
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.rv-answer .a {
+    color: var(--color-ink-base);
+}
+
+.rv-answer p {
+    margin: 0 0 .7rem;
+    line-height: 1.95;
+}
+
+.rv-answer strong {
+    color: var(--color-seal);
+    font-weight: 700;
+}
+
+.rv-answer code {
+    font-family: ui-monospace, monospace;
+    font-size: .85em;
+    background: var(--color-paper-dark);
+    padding: 0 .25em;
+}
+
+.rv-answer blockquote {
+    margin: 0 0 .7rem;
+    padding: .55rem .9rem;
+    border-left: 2px solid rgba(140, 34, 32, .45);
+    background: rgba(140, 34, 32, .04);
+}
+
+.rv-cite {
+    font-size: 10.5px;
+    color: var(--color-ink-light);
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--color-paper-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card-inner {
+        transition: none;
+    }
 }

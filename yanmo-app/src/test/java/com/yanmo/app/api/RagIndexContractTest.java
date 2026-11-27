@@ -125,6 +125,11 @@ class RagIndexContractTest {
 
         String responseBody = multipartImport(token, "契约验证.md", "# 标题\n正文");
         JsonNode data = mapper.readTree(responseBody).path("data");
+        String jobId = data.path("jobId").asText();
+        assertFalse(jobId.isBlank(), "上传必须立刻返回任务 id");
+
+        // 索引在后台跑：等任务结束再断言出站请求与映射结果
+        JsonNode job = waitForJob(token, jobId);
 
         // ── 1) Java 出站请求形状（对应 contracts/openapi-ai.yaml · IndexRequest）──
         assertEquals("POST", LAST_METHOD.get(), "必须是 POST");
@@ -137,10 +142,11 @@ class RagIndexContractTest {
         assertTrue(outbound.path("sourceId").isNumber(), "字段名必须是 sourceId（驼峰）");
         assertFalse(outbound.path("force").asBoolean(true), "导入默认 force=false");
 
-        // ── 2) AI 平铺响应 → ImportResult 的映射 ──
-        assertEquals(true, data.path("indexed").asBoolean(), "failed=0 时应标记已索引");
-        assertEquals(4, data.path("chunks").asInt(), "chunks 要透出来");
-        assertTrue(data.path("indexError").isNull(), "成功时不该有错误信息");
+        // ── 2) AI 平铺响应 → 任务视图的映射 ──
+        assertEquals("done", job.path("status").asText());
+        assertEquals(true, job.path("indexed").asBoolean(), "failed=0 时应标记已索引");
+        assertEquals(4, job.path("chunks").asInt(), "chunks 要透出来");
+        assertTrue(job.path("error").isNull(), "成功时不该有错误信息");
     }
 
     @Test
@@ -149,13 +155,36 @@ class RagIndexContractTest {
         String token = login();
 
         JsonNode data = mapper.readTree(multipartImport(token, "部分失败.md", "内容")).path("data");
+        JsonNode job = waitForJob(token, data.path("jobId").asText());
 
         // 资料仍然导入成功（资料已入库），但 indexed=false 且给出原因——这是“不掩盖失败”
-        assertEquals(false, data.path("indexed").asBoolean());
-        assertTrue(data.path("indexError").asText().contains("1"), "错误信息应说明失败数量");
+        assertEquals("failed", job.path("status").asText());
+        assertEquals(false, job.path("indexed").asBoolean());
+        assertTrue(job.path("error").asText().contains("1"), "错误信息应说明失败数量");
     }
 
     // ── 工具方法 ─────────────────────────────────────────────────────────────
+
+    /** 轮询后台研磨任务直到结束（导入接口改为立即返回）。 */
+    private JsonNode waitForJob(String token, String jobId) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline) {
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + port + "/api/documents/import-jobs"))
+                    .header("Authorization", "Bearer " + token)
+                    .GET()
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            for (JsonNode job : mapper.readTree(response.body()).path("data")) {
+                if (jobId.equals(job.path("jobId").asText())
+                        && !"running".equals(job.path("status").asText())) {
+                    return job;
+                }
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("后台研磨任务未在 5 秒内结束: " + jobId);
+    }
 
     private String login() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/auth/login"))

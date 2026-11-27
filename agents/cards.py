@@ -84,13 +84,51 @@ def build_draft(question: str, answer: str, model=None) -> CardDraft:
         try:
             structured = model.with_structured_output(CardDraft)
             prompt = (
-                "把下面一轮费曼对话整理成一张复习卡片。"
-                "front 是可自测的短问句，back 是要点式答案，chapter 是主题。\n"
+                "把下面一轮费曼对话整理成一张复习卡片，只需要 front 与 chapter。"
+                "front 是可自测的短问句（不超过 60 字），chapter 是主题。\n"
                 f"问：{question}\n答：{answer}"
             )
             draft = structured.invoke(prompt)
-            if isinstance(draft, CardDraft) and draft.front and draft.back:
+            if isinstance(draft, CardDraft) and draft.front:
                 return draft
         except Exception:  # noqa: BLE001 — 结构化失败一律降级
             pass
     return _fallback_draft(question, answer)
+
+
+def valid_front(front: str, first_question: str) -> str:
+    """校验模型给出的正面。
+
+    为什么需要这一步：
+        实测模型偶尔会输出 "1"、"—" 或空白，复习时等于一张废卡。
+        规则很朴素：去空白后不足 6 字，或全是数字/符号，就退回首问原文。
+    """
+    candidate = (front or "").strip()
+    if len(candidate) >= 6 and not re.fullmatch(r"[\d\W_]+", candidate):
+        return candidate[:60]
+    fallback = re.split(r"[。？！\n]", (first_question or "").strip())[0].strip()
+    return (fallback or "费曼对话")[:60]
+
+
+def build_dialogue_back(rounds: list[dict]) -> str:
+    """把选中的轮次拼成"问/答"对话记录。
+
+    不压成要点：用户明确要的是"存整段对话"，复习时能看到自己当时怎么答的。
+    格式与前端 markdown 渲染约定一致（**问 1** / **答 1**）。
+    """
+    parts: list[str] = []
+    for r in rounds:
+        idx = r.get("index")
+        parts.append(f"**问 {idx}**：{str(r.get('question', '')).strip()}")
+        parts.append(f"**答 {idx}**：{str(r.get('answer', '')).strip()}")
+    return "\n\n".join(parts)
+
+
+def build_dialogue_draft(rounds: list[dict], front: str, chapter: str = "") -> CardDraft:
+    """组装对话卡：正面用校验后的问句，背面是整段对话。"""
+    first_question = str(rounds[0].get("question", "")) if rounds else ""
+    return CardDraft(
+        front=valid_front(front, first_question),
+        back=build_dialogue_back(rounds),
+        chapter=chapter or "费曼对话",
+    )

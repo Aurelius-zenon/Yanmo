@@ -34,7 +34,7 @@ from langgraph.prebuilt import ToolNode
 
 from agents.config import get_settings
 from agents.llm import get_chat_model
-from agents.prompts import build_feynman_prompt, format_context
+from agents.prompts import build_feynman_prompt, format_context, resolve_topic_block
 from agents.retrieval import load_context
 from agents.state import FeynmanState
 from agents.tools import DEFAULT_TOOLS
@@ -76,6 +76,7 @@ def make_agent_node(model: BaseChatModel, tools: list):
         rendered = prompt.format_messages(
             profile_summary="",
             context=format_context(state.get("retrieved_chunks") or []),
+            topic_block=resolve_topic_block(state.get("topic")),
             messages=state.get("messages", []),
         )
         ai_message = bound.invoke(rendered)

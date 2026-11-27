@@ -90,6 +90,33 @@ public class DatabaseGuard {
                     created_at   TEXT NOT NULL
                 )
                 """);
+        // 收匣（收藏 / 软删除）：老库没有这两列，启动时幂等补齐
+        ensureColumn("sources", "favorite", "favorite INTEGER NOT NULL DEFAULT 0");
+        ensureColumn("sources", "deleted_at", "deleted_at TEXT");
+        ensureColumn("cards", "favorite", "favorite INTEGER NOT NULL DEFAULT 0");
+        ensureColumn("cards", "deleted_at", "deleted_at TEXT");
+        // 「我的书签」：用户自钉的自定义目录，按正文块下标锚定
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS bookmarks (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_id  INTEGER NOT NULL,
+                    anchor_idx INTEGER NOT NULL,
+                    quote      TEXT NOT NULL DEFAULT '',
+                    title      TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """);
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_bookmarks_source ON bookmarks(source_id, anchor_idx)");
+    }
+
+    /** 幂等补列：SQLite 的 ADD COLUMN 不支持 IF NOT EXISTS，先查 PRAGMA。 */
+    private void ensureColumn(String table, String column, String ddl) {
+        List<String> columns = jdbc.query("PRAGMA table_info(" + table + ")",
+                (rs, rowNum) -> rs.getString("name"));
+        if (!columns.contains(column)) {
+            jdbc.execute("ALTER TABLE " + table + " ADD COLUMN " + ddl);
+            log.info("补齐数据库列 {}.{}", table, column);
+        }
     }
 
     public boolean ready() {

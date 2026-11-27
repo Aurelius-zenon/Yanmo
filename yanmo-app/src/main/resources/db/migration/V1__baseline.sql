@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS sources (
     subject     TEXT NOT NULL,
     page_count  INTEGER NOT NULL,
     space_id    TEXT NOT NULL DEFAULT 'default',
-    imported_at TEXT NOT NULL
+    imported_at TEXT NOT NULL,
+    favorite    INTEGER NOT NULL DEFAULT 0,
+    deleted_at  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS cards (
@@ -40,7 +42,9 @@ CREATE TABLE IF NOT EXISTS cards (
     page_number      INTEGER NOT NULL DEFAULT 0,
     context_snippet  TEXT NOT NULL DEFAULT '',
     space_id         TEXT NOT NULL DEFAULT 'default',
-    created_at       TEXT NOT NULL
+    created_at       TEXT NOT NULL,
+    favorite         INTEGER NOT NULL DEFAULT 0,
+    deleted_at       TEXT
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -118,3 +122,15 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- 「我的书签」：用户自钉的自定义目录，按正文块下标锚定
+CREATE TABLE IF NOT EXISTS bookmarks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id  INTEGER NOT NULL REFERENCES sources(id),
+    anchor_idx INTEGER NOT NULL,
+    quote      TEXT NOT NULL DEFAULT '',
+    title      TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_bookmarks_source ON bookmarks(source_id, anchor_idx);

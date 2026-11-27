@@ -29,7 +29,7 @@ public class CardRepository {
      * 待复习时间取“最近一条未完成复习”的计划时间，语义与 Python 侧一致。
      */
     private static final String SELECT_CARD = """
-            SELECT c.id, c.source_id, c.chapter, c.card_type, c.front, c.back, c.page_number,
+            SELECT c.id, c.source_id, c.chapter, c.card_type, c.front, c.back, c.page_number, c.favorite,
                    (SELECT r.scheduled_at FROM reviews r
                      WHERE r.card_id = c.id AND r.reviewed_at IS NULL
                      ORDER BY r.scheduled_at LIMIT 1) AS due
@@ -44,7 +44,8 @@ public class CardRepository {
             rs.getString("front"),
             rs.getString("back"),
             rs.getInt("page_number"),
-            rs.getString("due")
+            rs.getString("due"),
+            rs.getBoolean("favorite")
     );
 
     private final JdbcTemplate jdbc;
@@ -113,10 +114,10 @@ public class CardRepository {
     public List<CardRow> listBySource(long sourceId, String cardType, int limit) {
         guard.requireReady();
         if (cardType == null || cardType.isBlank()) {
-            return jdbc.query(SELECT_CARD + " WHERE c.source_id=? ORDER BY c.chapter, c.id LIMIT ?",
+            return jdbc.query(SELECT_CARD + " WHERE c.source_id=? AND c.deleted_at IS NULL ORDER BY c.chapter, c.id LIMIT ?",
                     MAPPER, sourceId, limit);
         }
-        return jdbc.query(SELECT_CARD + " WHERE c.source_id=? AND c.card_type=? ORDER BY c.chapter, c.id LIMIT ?",
+        return jdbc.query(SELECT_CARD + " WHERE c.source_id=? AND c.card_type=? AND c.deleted_at IS NULL ORDER BY c.chapter, c.id LIMIT ?",
                 MAPPER, sourceId, cardType, limit);
     }
 
@@ -133,15 +134,45 @@ public class CardRepository {
             return List.of();
         }
         return jdbc.query("""
-                SELECT c.id, c.source_id, c.chapter, c.card_type, c.front, c.back, c.page_number,
+                SELECT c.id, c.source_id, c.chapter, c.card_type, c.front, c.back, c.page_number, c.favorite,
                        (SELECT r.scheduled_at FROM reviews r
                          WHERE r.card_id = c.id AND r.reviewed_at IS NULL
                          ORDER BY r.scheduled_at LIMIT 1) AS due
                   FROM cards_fts
                   JOIN cards c ON c.id = cards_fts.rowid
                  WHERE cards_fts MATCH ?
+                   AND c.deleted_at IS NULL
                  ORDER BY rank
                  LIMIT ?
                 """, MAPPER, match, limit);
+    }
+
+    // ── 收匣：收藏 / 软删除 / 恢复 / 废纸篓 ─────────────────────────
+
+    public void setFavorite(long id, boolean favorite) {
+        guard.requireReady();
+        jdbc.update("UPDATE cards SET favorite=? WHERE id=?", favorite ? 1 : 0, id);
+    }
+
+    public void softDelete(long id, String deletedAt) {
+        guard.requireReady();
+        jdbc.update("UPDATE cards SET deleted_at=? WHERE id=?", deletedAt, id);
+    }
+
+    public void restore(long id) {
+        guard.requireReady();
+        jdbc.update("UPDATE cards SET deleted_at=NULL WHERE id=?", id);
+    }
+
+    /** 废纸篓里的卡片；用正面文字当标题。 */
+    public List<TrashRow> listTrash() {
+        guard.requireReady();
+        return jdbc.query("""
+                SELECT id, front AS title, deleted_at
+                  FROM cards
+                 WHERE deleted_at IS NOT NULL
+                 ORDER BY deleted_at DESC
+                """, (rs, rowNum) -> new TrashRow(
+                rs.getLong("id"), rs.getString("title"), rs.getString("deleted_at")));
     }
 }

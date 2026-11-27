@@ -25,6 +25,9 @@ class ChatRequest(BaseModel):
     source_ids: Annotated[list[int], Field(alias="sourceIds", default_factory=list)]
     page: int = Field(default=1, ge=1, description="文档页码，从 1 开始")
     thread_id: Annotated[str | None, Field(alias="threadId")] = None
+    topic: Literal["concept", "problem"] = Field(
+        default="concept", description="议题类型：concept 概念探讨 / problem 解题推演"
+    )
 
 
 class SaveCardRequest(BaseModel):

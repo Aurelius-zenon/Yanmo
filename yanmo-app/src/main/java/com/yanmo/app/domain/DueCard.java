@@ -19,6 +19,7 @@ package com.yanmo.app.domain;
  * @param sourceTitle 资料标题
  * @param subject     资料科目（复习页的彩色标签来自这里）
  * @param contextSnippet 卡片出处上下文（cards.context_snippet，可为空）
+ * @param favorite   是否已收藏（收匣）
  */
 public record DueCard(
         long reviewId,
@@ -32,6 +33,7 @@ public record DueCard(
         int pageNumber,
         String sourceTitle,
         String subject,
-        String contextSnippet
+        String contextSnippet,
+        boolean favorite
 ) {
 }

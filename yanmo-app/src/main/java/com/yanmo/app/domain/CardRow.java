@@ -14,6 +14,7 @@ package com.yanmo.app.domain;
  * @param back      背面（答案）
  * @param pageNumber 出处页码（0 表示无）
  * @param due       下次到期时间；null 表示没有待复习排程
+ * @param favorite  是否已收藏（收匣）
  */
 public record CardRow(
         long id,
@@ -23,6 +24,7 @@ public record CardRow(
         String front,
         String back,
         int pageNumber,
-        String due
+        String due,
+        boolean favorite
 ) {
 }

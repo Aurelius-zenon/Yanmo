@@ -1,241 +1,400 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/base :: head('阅读')}"></head>
+<head th:replace="~{fragments/base :: head('展卷')}"></head>
 
 <!--
-  body 上的 data-source-id / data-page 是 reader-panel.js 与后端的契约：
-  JS 从这里取 sourceId 拼 threadId、构造请求体。Thymeleaf 把模型里的 sourceId 注入进来。
-  page-ready 必须加：/static/style.css 的 body 默认 opacity:0。
+  阅读页：一纸一页 + 单一 AI 入口（右侧炼化工坊）。
+  与旧版差异：
+    1. 正文按纸面高度自动分页，纸内 overflow:hidden，文字永不漏到背景；
+    2. 不再加载 feynman-float.js，右栏是唯一对话入口；
+    3. 静思=摘录原文（选中正文即摘），辩析=与墨师对话（议题：概念/解题）。
+  page-ready 必加：style.css 的 body 默认 opacity:0。
 -->
-<body class="bg-paper text-ink-base font-sans h-screen overflow-hidden flex page-ready"
+<body class="bg-paper text-ink-base font-sans antialiased h-screen overflow-hidden flex page-ready"
       th:attr="data-source-id=${sourceId}" data-page="1">
 
 <style>
-    .collapsed-left { margin-left: -18rem; opacity: 0; pointer-events: none; }
-    .collapsed-right { margin-right: -24rem; opacity: 0; pointer-events: none; }
-    .sidebar-transition { transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
-    @keyframes driftCloud1 { 0% { transform: translateX(-5vw) rotate(-1.5deg) scaleY(0.7); } 100% { transform: translateX(5vw) rotate(-1deg) scaleY(0.75); } }
-    @keyframes driftCloud2 { 0% { transform: translateX(5vw) rotate(2deg) scaleY(0.5); } 100% { transform: translateX(-5vw) rotate(1.5deg) scaleY(0.55); } }
-    @keyframes driftCloud3 { 0% { transform: translateX(-3vw) translateY(2vh) rotate(-3deg) scaleY(0.6); opacity: 0.6; } 100% { transform: translateX(6vw) translateY(-1vh) rotate(-2deg) scaleY(0.6); opacity: 1; } }
+    .reader-side-left { transition: margin .45s cubic-bezier(.25,.46,.45,.94), opacity .3s; }
+    .reader-side-left.collapsed { margin-left: -248px; opacity: 0; pointer-events: none; }
+    .paper-wrap { flex: 1; min-height: 0; overflow: hidden; display: flex; justify-content: center; align-items: stretch; padding: 16px 12px 20px; }
+    .paper-sheet {
+        position: relative;
+        width: min(820px, 100%);
+        min-height: 0;
+        background: #FDFCF9;
+        border: 1px solid #D1CDBC;
+        box-shadow: 0 24px 50px -30px rgba(42,39,35,.42);
+        padding: 26px 40px 18px;
+        display: flex;
+        flex-direction: column;
+    }
+    .paper-sheet::before {
+        content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 1px;
+        background: rgba(140,34,32,.14); pointer-events: none;
+    }
+    .paper-head {
+        flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center;
+        height: 22px; padding-bottom: 8px; border-bottom: 1px solid rgba(209,205,188,.5);
+        font-size: 9.5px; letter-spacing: .18em; color: #B4AFA4;
+    }
+    .paper-body {
+        flex: 1 1 auto; min-height: 0; overflow: hidden;
+        font-family: "Songti SC", "STSong", "Noto Serif SC", SimSun, serif;
+        font-size: 16px; line-height: 2.02; color: #3A3A3A;
+        padding-top: 10px;
+    }
+    .paper-body p { margin: 0 0 12px; text-indent: 2em; text-align: justify; }
+    .paper-body h2 { font-size: 21px; font-weight: 700; color: #111; letter-spacing: .06em; margin: 6px 0 14px; padding-left: 12px; position: relative; }
+    .paper-body h2::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 3px; background: rgba(140,34,32,.75); }
+    .paper-body h3 { font-size: 16px; font-weight: 700; color: #111; letter-spacing: .04em; margin: 18px 0 8px; }
+    .paper-body ul, .paper-body ol { margin: 0 0 12px; padding-left: 1.6em; }
+    .paper-body ul { list-style: disc; }
+    .paper-body ol { list-style: decimal; }
+    .paper-body li { margin-bottom: 2px; line-height: 1.95; }
+    .paper-body blockquote { margin: 10px 0 12px; padding: 8px 14px; border-left: 2px solid rgba(140,34,32,.5); background: rgba(140,34,32,.04); }
+    .paper-body strong { color: #111; }
+    .paper-body code { font-family: ui-monospace, monospace; font-size: .85em; background: #EAE8E0; padding: 0 .25em; border-radius: 2px; }
+    .paper-body h4 { font-size: 15px; font-weight: 700; color: #1a1a1a; letter-spacing: .03em; margin: 14px 0 6px; text-indent: 0; }
+
+    /* 代码块：一眼可辨的浅墨底 + 左侧墨线，长行在块内滚动 */
+    .paper-body pre.ink-code {
+        margin: 10px 0 14px; padding: 12px 14px; max-height: 46vh; overflow: auto;
+        background: #F4F2EC; border: 1px solid rgba(209,205,188,.8);
+        border-left: 3px solid rgba(140,34,32,.45); border-radius: 2px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px; line-height: 1.75; color: #2E2C28;
+        text-indent: 0; white-space: pre; tab-size: 4;
+    }
+    .paper-body pre.ink-code code { background: none; padding: 0; font-size: inherit; color: inherit; }
+    .paper-body pre.ink-code[data-lang]::before {
+        content: attr(data-lang); display: block; margin-bottom: 6px;
+        font-family: "Songti SC", serif; font-size: 10px; letter-spacing: .18em; color: #A8A296;
+    }
+
+    /* 公式块：居中、上下细线；不做 LaTeX 排版（离线无 KaTeX） */
+    .paper-body .ink-formula {
+        margin: 12px 0 14px; padding: 10px 6px; text-align: center; text-indent: 0;
+        font-family: "Songti SC", "Noto Serif SC", serif; font-size: 16.5px; color: #1a1a1a;
+        border-top: 1px solid rgba(209,205,188,.7); border-bottom: 1px solid rgba(209,205,188,.7);
+        overflow-x: auto; white-space: pre-wrap;
+    }
+
+    /* 图片：自适应纸宽，图注取 alt */
+    .paper-body figure.ink-figure { margin: 14px 0; text-align: center; text-indent: 0; }
+    .paper-body figure.ink-figure img { max-width: 100%; max-height: 42vh; width: auto; height: auto; border: 1px solid rgba(209,205,188,.8); background: #fff; }
+    .paper-body figure.ink-figure figcaption { margin-top: 6px; font-size: 11.5px; color: #9A958A; letter-spacing: .06em; }
+
+    /* 表格：表头淡墨底，窄屏横向滚动 */
+    .paper-body .ink-table-wrap { margin: 12px 0 14px; overflow-x: auto; }
+    .paper-body table.ink-table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.7; text-indent: 0; }
+    .paper-body table.ink-table th, .paper-body table.ink-table td { border: 1px solid rgba(209,205,188,.85); padding: 6px 10px; text-align: left; vertical-align: top; }
+    .paper-body table.ink-table th { background: rgba(93,122,106,.09); font-weight: 700; color: #1a1a1a; }
+
+    /* 目录树：按标题层级缩进，父节点可收展 */
+    #toc-list ul { margin: 0; padding: 0; list-style: none; }
+    #toc-list .toc-children { display: none; }
+    #toc-list .toc-node.expanded > .toc-children { display: block; }
+    #toc-list .toc-row { display: flex; align-items: flex-start; }
+    #toc-list .toc-caret {
+        flex: 0 0 16px; width: 16px; height: 22px; display: grid; place-items: center;
+        font-size: 10px; color: #B4AFA4; background: none; border: 0; cursor: pointer;
+        transition: transform .2s, color .2s;
+    }
+    #toc-list .toc-caret:hover { color: #8C2220; }
+    #toc-list .toc-node.expanded > .toc-row > .toc-caret { transform: rotate(90deg); }
+    #toc-list .toc-caret.is-leaf { visibility: hidden; }
+    #toc-list .toc-link {
+        flex: 1 1 auto; min-width: 0; text-align: left; padding: 4px 10px 4px 0;
+        border-left: 2px solid transparent; color: #6E6A62; line-height: 1.55;
+        background: none; cursor: pointer; transition: color .2s, background .2s, border-color .2s;
+    }
+    #toc-list .toc-link:hover { color: #1F1D1A; background: rgba(140,34,32,.05); }
+    #toc-list .toc-node.active > .toc-row > .toc-link { color: #8C2220; border-left-color: #8C2220; background: rgba(140,34,32,.045); }
+    #toc-list .toc-link.lv-1 { font-family: "Songti SC", serif; font-size: 13.5px; font-weight: 700; color: #2B2A26; }
+    #toc-list .toc-link.lv-2 { font-size: 13px; font-weight: 600; color: #3A3833; }
+    #toc-list .toc-link.lv-3 { font-size: 12.5px; }
+    #toc-list .toc-link.lv-4 { font-size: 12px; color: #8A857B; }
+    #toc-list .toc-node.active > .toc-row > .toc-link.lv-1,
+    #toc-list .toc-node.active > .toc-row > .toc-link.lv-2 { color: #8C2220; }
+
+    /* 我的书签：与「骨架导图」并列的自定义目录 */
+    #bookmark-panel { flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid rgba(209,205,188,.6); }
+    #bookmark-panel.collapsed #bookmark-body { display: none; }
+    .bm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 16px; background: rgba(232,228,218,.95); border-bottom: 1px solid rgba(209,205,188,.35); cursor: pointer; user-select: none; }
+    .bm-title { font-family: "Songti SC", serif; font-size: 10px; letter-spacing: .24em; color: #8A857B; }
+    .bm-tools { display: flex; align-items: center; gap: 8px; }
+    .bm-count { font-family: ui-monospace, monospace; font-size: 9.5px; color: #A8A296; }
+    .bm-add { width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid rgba(140,34,32,.35); color: #8C2220; font-size: 12px; line-height: 1; background: none; cursor: pointer; transition: background .2s; }
+    .bm-add:hover { background: rgba(140,34,32,.08); }
+    .bm-caret { font-size: 10px; color: #B4AFA4; transition: transform .2s; }
+    #bookmark-panel.collapsed .bm-caret { transform: rotate(-90deg); }
+    #bookmark-body { overflow-y: auto; max-height: 36vh; }
+    .bm-list { list-style: none; margin: 0; padding: 4px 0; }
+    .bm-item { display: flex; align-items: flex-start; gap: 4px; padding: 2px 10px 2px 14px; }
+    .bm-item:hover { background: rgba(140,34,32,.05); }
+    .bm-jump { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 7px; background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; color: #4A463F; font-size: 12.5px; line-height: 1.5; }
+    .bm-jump:hover { color: #8C2220; }
+    .bm-seal { flex: 0 0 auto; width: 15px; height: 15px; margin-top: 1px; display: grid; place-items: center; border: 1px solid rgba(140,34,32,.6); color: #8C2220; font-family: "Songti SC", serif; font-size: 9px; line-height: 1; transform: rotate(-4deg); }
+    .bm-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bm-page { flex: 0 0 auto; font-family: ui-monospace, monospace; font-size: 9.5px; color: #B4AFA4; margin-top: 2px; }
+    .bm-actions { flex: 0 0 auto; display: flex; gap: 1px; opacity: 0; transition: opacity .15s; }
+    .bm-item:hover .bm-actions { opacity: 1; }
+    .bm-act { min-width: 20px; height: 20px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; color: #A8A296; font-size: 10.5px; padding: 0 3px; }
+    .bm-act:hover { color: #8C2220; }
+    .bm-edit-input { flex: 1 1 auto; min-width: 0; border: 0; border-bottom: 1px solid #8C2220; background: transparent; font-family: "Songti SC", serif; font-size: 12.5px; color: #2B2A26; outline: none; padding: 2px 0; }
+    .bm-empty { padding: 12px 16px; font-size: 11px; line-height: 1.9; color: #B4AFA4; }
+
+    /* 选字钉书签：浮出的小印与命名条 */
+    #pin-fab { position: fixed; z-index: 90; width: 30px; height: 30px; display: none; place-items: center; background: #FDFCF9; border: 1px solid rgba(140,34,32,.55); color: #8C2220; font-family: "Songti SC", serif; font-size: 12px; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(42,39,35,.5); transform: rotate(-3deg); }
+    #pin-fab:hover { background: rgba(140,34,32,.06); }
+    #pin-pop { position: fixed; z-index: 91; display: none; width: 232px; background: #FDFCF9; border: 1px solid #D1CDBC; box-shadow: 0 18px 34px -18px rgba(42,39,35,.5); padding: 10px; }
+    #pin-pop.on { display: block; }
+    #pin-pop .pin-q { margin: 0 0 8px; font-size: 10.5px; line-height: 1.7; color: #A8A296; max-height: 48px; overflow: hidden; }
+    #pin-pop input { width: 100%; border: 0; border-bottom: 1px solid #D1CDBC; background: transparent; font-family: "Songti SC", serif; font-size: 12.5px; color: #2B2A26; padding: 3px 0; outline: none; }
+    #pin-pop input:focus { border-color: #8C2220; }
+    .pin-row { display: flex; gap: 6px; margin-top: 9px; }
+    .pin-ok { flex: 1; padding: 5px 0; background: #8C2220; color: #F5F4F0; border: 0; font-family: "Songti SC", serif; font-size: 11.5px; letter-spacing: .2em; cursor: pointer; }
+    .pin-cancel { padding: 5px 10px; border: 1px solid #D1CDBC; background: none; color: #8A857B; font-size: 11px; cursor: pointer; }
+
+    /* 阅读模式：翻页 / 滚动 */
+    .mode-btn { padding: 2px 7px; color: #8A857B; border: 1px solid transparent; transition: color .2s, border-color .2s, background .2s; }
+    .mode-btn:hover { color: #2B2A26; }
+    .mode-btn.is-on { color: #8C2220; border-color: rgba(140,34,32,.35); background: rgba(140,34,32,.05); }
+    body.mode-scroll #pager { display: none; }
+    .paper-wrap.mode-scroll { overflow-y: auto; align-items: flex-start; }
+    .paper-wrap.mode-scroll .paper-sheet { height: auto; min-height: 100%; }
+    .paper-wrap.mode-scroll .paper-body { overflow: visible; min-height: 0; }
+    .paper-measure { position: absolute; left: -9999px; top: 0; visibility: hidden; overflow: visible; }
+    .paper-foot {
+        flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px;
+        padding-top: 8px; margin-top: 8px; border-top: 1px solid rgba(209,205,188,.5);
+        font-size: 10px; letter-spacing: .24em; color: #B4AFA4;
+    }
+    .paper-foot i { width: 24px; height: 1px; background: #D1CDBC; }
+    .pg-turn { animation: pgTurn .42s cubic-bezier(.19,1,.22,1); }
+    @keyframes pgTurn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+    .sel-flash { background: rgba(140,34,32,.09); transition: background .5s; }
+
+    .ws-sheet { position: absolute; inset: 0; z-index: 30; background: rgba(42,39,35,.28); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 20px; }
+    .ws-sheet.on { display: flex; }
+    .ws-toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 10px); z-index: 40; background: #111; color: #F5F4F0; font-size: 11.5px; letter-spacing: .1em; padding: 8px 16px; opacity: 0; pointer-events: none; transition: .35s cubic-bezier(.19,1,.22,1); }
+    .ws-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 1400px) {
+        #sidebar-left { width: 216px; }
+        #sidebar-left.collapsed { margin-left: -216px; }
+        #sidebar-right { width: 320px; }
+    }
+    @media (max-width: 1180px) {
+        .paper-sheet { padding: 22px 28px 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .reader-side-left, .pg-turn, .ws-toast { transition: none !important; animation: none !important; }
+    }
 </style>
 
-<!-- 次级页面背景山势（轻量化、淡入） -->
-<div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
-    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
-         style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
-        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: -10%; bottom: 44vh; width: 65vw; height: 38vh; opacity: 0.15; filter: blur(3px) contrast(0.7);"></div>
-        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/6远山.png'); left: 35%; bottom: 40vh; width: 45vw; height: 30vh; --flip: -1; opacity: 0.08; filter: blur(4px) contrast(0.5);"></div>
-        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.22; filter: blur(1.5px) contrast(0.85);"></div>
-        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); left: -5%; bottom: 30vh; width: 55vw; height: 35vh; opacity: 0.25; filter: blur(2px) contrast(0.9);"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_6.png'); left: -10%; bottom: 25vh; width: 35vw; height: 35vh; opacity: 0.4;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.5;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.55;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.6;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_1.png'); left: 68%; bottom: 28vh; width: 25vw; height: 30vh; opacity: 0.45;"></div>
-        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_4.png'); left: 82%; bottom: 32vh; width: 25vw; height: 28vh; opacity: 0.15; filter: blur(2px) contrast(0.6);"></div>
-    </div>
-
-    <!-- 流动云雾 -->
-    <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden"
-         style="mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);
-                -webkit-mask-image: linear-gradient(to right, transparent 5%, black 20%, black 80%, transparent 95%);">
-        <div class="absolute"
-             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.45) 0%, rgba(255,255,255, 0.1) 40%, transparent 70%);
-                    left: 0vw; bottom: 20vh; width: 120vw; height: 18vh;
-                    filter: blur(8px); transform: rotate(-1.5deg) scaleY(0.7);
-                    animation: driftCloud1 60s linear infinite alternate;"></div>
-        <div class="absolute"
-             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.55) 0%, rgba(255,255,255, 0.15) 30%, transparent 70%);
-                    left: -10vw; bottom: 25vh; width: 110vw; height: 12vh;
-                    filter: blur(6px); transform: rotate(2deg) scaleY(0.5);
-                    animation: driftCloud2 80s linear infinite alternate-reverse;"></div>
-        <div class="absolute"
-             style="background: radial-gradient(ellipse at center, rgba(255,255,255, 0.4) 0%, transparent 60%);
-                    left: 30vw; bottom: 30vh; width: 50vw; height: 10vh;
-                    filter: blur(10px); transform: rotate(-3deg) scaleY(0.6);
-                    animation: driftCloud3 45s ease-in-out infinite alternate;"></div>
-    </div>
-
-    <div class="pointer-events-none absolute inset-0 z-30 overflow-hidden"
-         style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
-        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.85;"></div>
-        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: 30%; bottom: 14vh; width: 60vw; height: 38vh; --flip: -1; opacity: 0.7;"></div>
-        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.95;"></div>
-    </div>
+<!-- 远山：比书案更淡，避免与正文争注意力 -->
+<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden opacity-80" aria-hidden="true"
+     style="mask-image: linear-gradient(to top, transparent 10%, black 55%); -webkit-mask-image: linear-gradient(to top, transparent 10%, black 55%);">
+    <div class="mountain-peak layer-m3" style="background-image:url('/static/images/mountains/5远山.png'); left:-8%; bottom:26vh; width:72vw; height:44vh; opacity:.16;"></div>
+    <div class="mountain-peak layer-m3" style="background-image:url('/static/images/mountains/m3_peak_3.png'); left:8%; bottom:12vh; width:36vw; height:40vh; opacity:.16;"></div>
+    <div class="mountain-peak layer-m2" style="background-image:url('/static/images/mountains/m2_close.png'); right:-14%; bottom:-6vh; width:58vw; height:38vh; --flip:-1; opacity:.16;"></div>
 </div>
 
-<!-- =================左侧：骨架与检索================= -->
-<aside id="sidebar-left"
-       class="w-72 bg-paper-dark border-r border-paper-border flex flex-col relative z-20 sidebar-transition flex-shrink-0 shadow-[10px_0_30px_-15px_rgba(0,0,0,0.05)]">
-    <div class="p-6 border-b border-paper-border/50">
-        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm mb-6 no-underline">
-            ← 悬卷 (归案)
-        </a>
-        <h2 id="doc-title" class="font-serif text-lg font-bold text-ink-dark truncate">展卷中…</h2>
-        <p id="doc-progress" class="text-xs text-ink-light mt-1 font-sans">第 1 页</p>
+<!-- ============ 左：卷名 / 寻章 / 导图 ============ -->
+<aside id="sidebar-left" class="reader-side-left w-[248px] flex-shrink-0 bg-paper-dark/90 border-r border-paper-border flex flex-col relative z-20 min-h-0">
+    <div class="p-5 border-b border-paper-border/60">
+        <a href="/" class="font-serif text-xs text-ink-light hover:text-ink-dark transition-colors no-underline">← 悬卷 (归案)</a>
+        <h2 id="doc-title" class="font-serif text-base font-bold text-ink-dark mt-4 truncate">展卷中…</h2>
+        <p id="doc-progress" class="font-sans text-[11px] text-ink-light mt-1">第 1 页</p>
     </div>
 
-    <!-- 卷内寻章（前端在已加载全文中检索，不走假数据） -->
-    <div class="p-4 border-b border-paper-border/30 bg-paper-dark z-10 shrink-0">
-        <div class="relative group flex items-center">
-            <input type="text" id="text-search-input" placeholder="卷内寻章 回车检索..."
-                   class="w-full bg-transparent border-b border-ink-pale py-2 pl-2 pr-8 text-sm focus:outline-none focus:border-ink-dark transition-colors font-sans text-ink-dark placeholder-ink-pale">
-            <svg id="search-icon" class="absolute right-2 w-4 h-4 text-ink-pale group-focus-within:text-ink-dark pointer-events-none transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-            </svg>
+    <div class="px-4 py-3 border-b border-paper-border/40">
+        <div class="relative flex items-center">
+            <input id="text-search-input" type="text" placeholder="卷内寻章 回车检索..."
+                   class="w-full bg-transparent border-b border-ink-pale py-2 pr-7 text-xs text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-ink-dark transition-colors">
             <button id="clear-search-btn" type="button"
-                    class="absolute right-2 w-5 h-5 text-seal hover:bg-seal/10 rounded hidden items-center justify-center font-bold transition-colors">×</button>
+                    class="absolute right-0 w-5 h-5 text-seal hover:bg-seal/10 hidden items-center justify-center text-sm transition-colors">×</button>
         </div>
     </div>
 
-    <!-- 检索结果区（初始隐藏） -->
-    <div id="search-results-container" class="flex-1 overflow-y-auto custom-scrollbar p-0 bg-paper-light hidden z-0">
-        <div id="search-results-content"></div>
-    </div>
+    <div id="search-results" class="hidden flex-1 overflow-y-auto p-0 bg-paper-light/70 custom-scrollbar"></div>
 
-    <!-- 导览：从正文标题行自动生成 -->
-    <div id="toc-container" class="flex-1 overflow-y-auto custom-scrollbar p-0 z-0 bg-paper-dark">
-        <div class="px-6 py-3 font-serif text-xs font-bold tracking-widest text-ink-light border-b border-paper-border/50 sticky top-0 bg-paper-dark/95 backdrop-blur-sm z-10 shadow-sm flex justify-between items-center">
+    <div id="toc-container" class="flex-1 overflow-y-auto custom-scrollbar min-h-0">
+        <div class="px-5 py-2.5 font-serif text-[10px] tracking-[0.24em] text-ink-light border-b border-paper-border/50 sticky top-0 bg-paper-dark/95 backdrop-blur-sm z-10 flex justify-between items-center">
             <span>【 骨 架 导 图 】</span>
-            <span class="text-[9px] text-ink-pale font-sans font-normal border border-ink-pale/30 px-1 rounded-sm">正文标题</span>
+            <span class="text-[9px] font-sans font-normal border border-ink-pale/40 px-1 text-ink-light">正文标题</span>
         </div>
-        <ul id="toc-list" class="space-y-0 font-sans text-sm py-2 pb-10">
-            <li class="px-6 py-4 text-xs text-ink-pale tracking-widest">展卷后生成…</li>
-        </ul>
+        <ul id="toc-list" class="py-2 font-sans text-[13px]"></ul>
     </div>
 
-    <button type="button" onclick="toggleLeft()"
-            class="absolute -right-3 top-1/2 transform -translate-y-1/2 w-6 h-12 bg-paper border border-paper-border rounded-r-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-30 cursor-pointer shadow-sm group">
-        <svg class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-        </svg>
-    </button>
+    <!-- 我的书签：用户自钉的目录，与自动导图互不干扰 -->
+    <section id="bookmark-panel">
+        <div class="bm-head" id="bookmark-head">
+            <span class="bm-title">【 我 的 书 签 】</span>
+            <span class="bm-tools">
+                <span class="bm-count" id="bookmark-count">0</span>
+                <button type="button" class="bm-add" id="bookmark-add" title="钉住当前阅读位置">＋</button>
+                <span class="bm-caret" id="bookmark-caret">▾</span>
+            </span>
+        </div>
+        <div id="bookmark-body">
+            <ul class="bm-list" id="bookmark-list"></ul>
+            <p class="bm-empty" id="bookmark-empty">在正文里选中一句，点浮出的「钉」；或点上方 ＋ 钉住当前页。</p>
+        </div>
+    </section>
+
+    <button id="collapse-left" type="button" title="收起左栏"
+            class="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-12 bg-paper border border-paper-border rounded-r-md grid place-items-center text-ink-pale hover:text-ink-dark z-30 shadow-sm">‹</button>
 </aside>
-<button id="restore-left" type="button" onclick="toggleLeft()"
-        class="fixed left-0 top-1/2 transform -translate-y-1/2 w-8 h-16 bg-paper border-y border-r border-paper-border rounded-r-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none translate-x-[-100%] transition-all shadow-md">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-    </svg>
-</button>
 
-<!-- =================中间：吞噬区================= -->
-<main class="flex-1 flex flex-col relative z-40 overflow-hidden bg-ink-dark/5">
-    <div class="h-12 border-b border-paper-border flex justify-center items-center gap-6 text-sm text-ink-light font-sans bg-paper shadow-sm z-10 shrink-0 relative">
-        <span class="font-serif tracking-widest text-ink-dark" id="doc-title-bar">展卷</span>
-        <span class="text-xs text-ink-pale" id="page-indicator">第 1 页</span>
-        <div class="absolute right-6 flex items-center gap-4 text-xs font-serif opacity-70">
-            <span class="text-jade">选中正文可摘录批注 →</span>
+<!-- ============ 中：纸面 ============ -->
+<main class="flex-1 flex flex-col relative z-20 min-w-0 bg-ink-dark/[.035]">
+    <div class="h-11 flex-shrink-0 border-b border-paper-border bg-paper flex items-center justify-center gap-4 relative">
+        <span id="doc-title-bar" class="font-serif text-[13px] tracking-[0.1em] text-ink-dark">展卷</span>
+        <div id="pager" class="flex items-center gap-2 text-xs text-ink-light">
+            <button id="prev-page" type="button" class="w-6 h-6 grid place-items-center border border-transparent hover:border-paper-border hover:bg-paper-light disabled:opacity-25 transition-colors" title="上一页">‹</button>
+            <input id="page-input" value="1" class="w-8 text-center bg-transparent border-b border-paper-border focus:outline-none font-serif text-xs text-ink-dark py-0.5">
+            <span>/ <span id="page-total">1</span></span>
+            <button id="next-page" type="button" class="w-6 h-6 grid place-items-center border border-transparent hover:border-paper-border hover:bg-paper-light disabled:opacity-25 transition-colors" title="下一页">›</button>
         </div>
+
+        <div class="flex items-center text-xs text-ink-light">
+            <div id="mode-switch" class="flex items-center pl-3 ml-2 border-l border-paper-border">
+                <button type="button" class="mode-btn is-on" data-mode="page">翻页</button>
+                <button type="button" class="mode-btn" data-mode="scroll">滚动</button>
+            </div>
+        </div>
+
+        <span class="absolute right-4 text-[10.5px] text-ink-pale tracking-wide hidden md:block">选中正文可摘录 →</span>
     </div>
 
-    <div class="flex-1 overflow-y-auto flex justify-center p-8 custom-scrollbar relative" id="pdf-scroll-container">
-        <div id="page-container"
-             class="relative w-full max-w-[850px] shadow-xl bg-paper-light border border-paper-dark px-12 py-14">
-            <article id="doc-text" class="font-serif text-[15px] leading-[2.1] text-ink-base whitespace-pre-wrap break-words">正文加载中…</article>
+    <div class="paper-wrap custom-scrollbar">
+        <div class="paper-sheet">
+            <div class="paper-head">
+                <span>研墨 · 展卷</span>
+                <span id="paper-head">—</span>
+            </div>
+            <div id="paper-body" class="paper-body"></div>
+            <div id="paper-measure" class="paper-body paper-measure" aria-hidden="true"></div>
+            <div class="paper-foot"><i></i><span id="paper-foot">— 1 / 1 —</span><i></i></div>
         </div>
     </div>
 </main>
 
-<!-- =================右侧：炼化区================= -->
-<button id="restore-right" type="button" onclick="toggleRight()"
-        class="fixed right-0 top-1/2 transform -translate-y-1/2 w-8 h-16 bg-paper border-y border-l border-paper-border rounded-l-md flex items-center justify-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none translate-x-[100%] transition-all shadow-md">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-    </svg>
-</button>
+<button id="restore-left" type="button" title="展开左栏"
+        class="fixed left-0 top-1/2 -translate-y-1/2 w-7 h-14 bg-paper border-y border-r border-paper-border rounded-r-md grid place-items-center text-ink-pale hover:text-ink-dark z-10 opacity-0 pointer-events-none transition-all shadow-sm">›</button>
 
-<aside id="sidebar-right"
-       class="w-96 bg-paper-light border-l border-paper-border flex flex-col relative z-20 sidebar-transition flex-shrink-0 shadow-[-10px_0_30px_-15px_rgba(0,0,0,0.05)] transition-all duration-300">
-    <button type="button" onclick="toggleRight()"
-            class="absolute -left-3 top-1/2 transform -translate-y-1/2 w-6 h-12 bg-paper border border-paper-border rounded-l-md flex items-center justify-center text-ink-pale hover:text-ink-dark transition-all shadow-sm z-30 group">
-        <svg class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-        </svg>
-    </button>
-
-    <div class="p-6 border-b border-paper-border/80 flex justify-between items-center bg-paper">
-        <div>
-            <h2 class="font-serif text-lg font-bold text-ink-dark tracking-widest">炼化工坊</h2>
-            <p class="font-sans text-[10px] text-ink-light mt-1">费曼探讨 · 知识重塑引擎</p>
-        </div>
-        <!-- 方法罗盘 -->
-        <div class="flex bg-paper-dark border border-paper-border p-1 rounded-sm gap-1">
-            <button type="button" onclick="setMethod('normal', this)" data-method="normal"
-                    class="method-tab px-2 py-1 text-[10px] font-sans transition-colors bg-paper shadow-sm text-ink-dark border border-paper-border">静思</button>
-            <button type="button" onclick="setMethod('feynman', this)" data-method="feynman"
-                    class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">辩析</button>
-            <button type="button" onclick="setMethod('polya', this)" data-method="polya"
-                    class="method-tab px-2 py-1 text-[10px] font-sans text-ink-light hover:text-ink-dark transition-colors border border-transparent">剥茧</button>
+<!-- ============ 右：炼化工坊（唯一 AI 入口） ============ -->
+<aside id="sidebar-right" class="w-[352px] flex-shrink-0 bg-paper-light border-l border-paper-border flex flex-col relative z-20 min-h-0">
+    <div class="px-5 py-4 border-b border-paper-border bg-paper">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h2 class="font-serif text-base font-bold text-ink-dark tracking-[0.14em]">炼化工坊</h2>
+                <p class="font-sans text-[10px] text-ink-light mt-1">摘录原文 · 与墨师探讨</p>
+            </div>
+            <div id="ws-tabs" class="flex bg-paper-dark border border-paper-border p-0.5 gap-0.5">
+                <button type="button" data-ws="excerpt" class="px-2.5 py-1 text-[10.5px] font-sans bg-paper-light text-ink-dark shadow-sm">静思</button>
+                <button type="button" data-ws="chat" class="px-2.5 py-1 text-[10.5px] font-sans text-ink-light hover:text-ink-dark">辩析</button>
+            </div>
         </div>
     </div>
 
-    <div class="p-6 flex-1 flex flex-col justify-start space-y-6 overflow-y-auto custom-scrollbar">
-        <!-- 案文摘录：在正文里选中文字即可摘录 -->
-        <div class="space-y-3">
-            <label class="font-serif text-xs text-seal font-bold tracking-widest flex items-center gap-2">
-                <span class="w-1 h-1 bg-seal rounded-full"></span> 案文 (选中摘录)
-            </label>
-            <div id="selected-text-area" class="space-y-3" style="display:none">
-                <div id="selected-text-content"
-                     class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] shadow-inner whitespace-pre-wrap break-words"></div>
-            </div>
-            <div id="extraction-box"
-                 class="w-full bg-paper border border-ink-pale p-4 text-sm font-sans text-ink-base min-h-[60px] italic shadow-inner transition-colors duration-300">
-                <span class="text-ink-pale text-xs not-italic tracking-widest">在中间正文里选中一段文字，摘录会显现在此。</span>
-            </div>
-        </div>
+    <div class="flex-1 min-h-0 flex flex-col px-5 py-4 overflow-y-auto custom-scrollbar">
+        <!-- 静思：摘录原文 -->
+        <section id="pane-excerpt" class="flex flex-col h-full">
+            <p class="font-serif text-[11.5px] tracking-[0.18em] text-seal flex items-center gap-1.5 mb-2">
+                <span class="w-1 h-1 rounded-full bg-seal"></span>案文 · 摘录
+            </p>
+            <div id="excerpt-text" class="border border-ink-pale bg-paper p-3 text-xs leading-7 text-ink-base min-h-[74px] max-h-[150px] overflow-auto whitespace-pre-wrap text-ink-pale italic">在中间正文里选中一段文字，摘录会落在这里。</div>
 
-        <!-- 制卡思考区 -->
-        <div class="space-y-3 flex-1 flex flex-col pt-4 border-t border-paper-border/50 transition-all duration-300" id="method-container">
-            <div class="flex justify-between items-end">
-                <label id="method-title" class="font-serif text-sm text-ink-dark font-bold tracking-widest flex items-center gap-2">
-                    静思 (Normal Note)
-                </label>
-                <span id="method-tip" class="font-sans text-[10px] text-ink-light bg-paper border border-paper-border px-2 py-0.5">基础记忆录帖</span>
+            <label for="excerpt-front" class="block font-sans text-[10.5px] tracking-[0.14em] text-ink-light mt-4 mb-1.5">正面摘句（可改）</label>
+            <input id="excerpt-front" placeholder="默认取摘录首句，可改成一句自测提问"
+                   class="w-full border border-paper-border bg-paper px-2.5 py-2 font-serif text-xs text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-ink-light">
+
+            <label for="excerpt-note" class="block font-sans text-[10.5px] tracking-[0.14em] text-ink-light mt-3 mb-1.5">批注（可空）</label>
+            <textarea id="excerpt-note" rows="3" placeholder="我为什么划这句？它和哪一页的内容冲突？"
+                      class="w-full border border-paper-border bg-paper px-2.5 py-2 font-serif text-xs leading-6 text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-ink-light resize-none"></textarea>
+            <p id="excerpt-src" class="font-sans text-[10.5px] text-ink-light mt-2">出处：—</p>
+
+            <div class="mt-auto pt-4 flex gap-2">
+                <button id="to-chat" type="button"
+                        class="px-2.5 py-2 border border-paper-border text-[11px] text-ink-light hover:text-ink-dark hover:border-ink-light transition-colors whitespace-nowrap">就这段辩析</button>
+                <button id="save-excerpt" type="button"
+                        class="flex-1 py-2 bg-seal text-paper font-serif text-xs tracking-[0.2em] hover:bg-seal-light transition-colors">结丹入匣 · 记</button>
+            </div>
+        </section>
+
+        <!-- 辩析：与墨师对话 -->
+        <section id="pane-chat" class="hidden flex-col h-full min-h-0">
+            <div class="flex items-center justify-between mb-2">
+                <span class="font-serif text-[11px] tracking-[0.16em] text-ink-light">议题</span>
+                <div id="topic-switch" class="flex border border-paper-border text-[10.5px] font-sans">
+                    <button type="button" data-topic="concept" class="px-2 py-1 bg-paper-dark text-ink-dark">概念</button>
+                    <button type="button" data-topic="problem" class="px-2 py-1 text-ink-light hover:text-ink-dark">解题</button>
+                </div>
             </div>
 
-            <textarea id="method-input"
-                      class="flex-1 w-full bg-transparent border border-paper-border p-4 text-sm font-sans focus:outline-none focus:border-ink-dark focus:bg-paper transition-all resize-none shadow-inner leading-[2] placeholder-ink-pale"
-                      placeholder="记录简单的灵感、笔记或答案...&#10;适合零碎的名词解释与常规笔记录入。"></textarea>
-
-            <!-- 费曼对话窗；reader-panel.js 的硬契约 id 缺一不可 -->
-            <div id="feynman-chat-container" data-chat-endpoint="/api/feynman/chat" data-save-endpoint="/api/feynman/save-card" class="hidden">
-                <div id="feynman-chat-history"
-                     class="flex-1 overflow-y-auto bg-seal/5 border border-seal/20 p-4 font-sans text-sm space-y-4 mb-2 custom-scrollbar">
-                    <div class="flex gap-2">
-                        <div class="w-6 h-6 rounded bg-seal text-paper flex items-center justify-center font-serif flex-shrink-0">师</div>
-                        <div class="bg-seal/5 border border-seal/20 p-3 shadow-sm rounded-br-lg rounded-bl-sm rounded-tr-lg border-l-2 border-l-seal max-w-[85%]">
-                            <p class="text-ink-dark font-bold text-xs mb-1 opacity-60">论道设局：</p>
-                            <p class="text-ink-dark">把你在这页读到的概念，用你自己的话讲给我听。我会一路追问，直到你讲得连外行都听懂为止。</p>
-                        </div>
+            <div id="chat-history" class="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-3 pr-1">
+                <div class="flex gap-2">
+                    <div class="w-6 h-6 rounded bg-seal text-paper grid place-items-center font-serif text-xs flex-shrink-0">师</div>
+                    <div class="bg-seal/5 border border-seal/20 border-l-2 border-l-seal p-3 max-w-[86%]">
+                        <p class="text-[9.5px] tracking-[0.12em] text-ink-pale mb-1">墨师 · 论道设局</p>
+                        <p class="text-xs leading-6 text-ink-dark">把你在这页读到的概念，用你自己的话讲给我听。我会一路追问，直到连外行都能听懂为止。</p>
                     </div>
                 </div>
-                <div class="ff-input-row relative flex-shrink-0">
-                    <textarea id="feynman-reply"
-                              class="w-full bg-paper-light border border-seal/50 p-3 pr-16 text-sm font-sans focus:outline-none focus:border-seal resize-none h-20 shadow-inner"
-                              placeholder="向虚拟导师解释你的理解 (Shift+Enter 换行，Enter 发送)..."></textarea>
-                    <button id="feynman-send-btn" type="button"
-                            class="absolute right-2 bottom-2 bg-seal text-paper text-xs px-3 py-1.5 hover:bg-seal-light transition-colors">回复 (Enter)</button>
-                </div>
             </div>
 
-            <div class="flex justify-between items-center">
-                <span class="text-[10px] font-sans text-ink-pale">将汇入 FSRS 重复列车</span>
+            <div class="mt-3 flex gap-2 flex-shrink-0">
+                <textarea id="chat-input" placeholder="用自己的话回答（Enter 发送，Shift+Enter 换行）"
+                          class="flex-1 h-[58px] border border-paper-border bg-paper p-2 text-xs leading-6 text-ink-dark placeholder:text-ink-pale focus:outline-none focus:border-seal resize-none"></textarea>
+                <button id="chat-send" type="button"
+                        class="px-3.5 border border-ink-dark bg-ink-dark text-paper text-[11px] tracking-[0.12em] hover:bg-ink-base transition-colors">回复</button>
+            </div>
+
+            <div class="pt-3 flex-shrink-0">
+                <button id="save-chat" type="button"
+                        class="w-full py-2.5 bg-seal text-paper font-serif text-xs tracking-[0.2em] hover:bg-seal-light transition-colors">结丹入匣 · 辩</button>
+            </div>
+        </section>
+    </div>
+
+    <!-- 轮次选择与预览 -->
+    <div id="save-sheet" class="ws-sheet">
+        <div class="w-full max-w-[300px] bg-paper-light border border-paper-border shadow-2xl p-4">
+            <h4 class="font-serif text-sm tracking-[0.12em] text-ink-dark">选择要入匣的对话</h4>
+            <p class="font-sans text-[10.5px] text-ink-light mt-1 mb-3 leading-6">默认最后一轮，可多选。背面会按「问 / 答」原样保存，不再压成一句要点。</p>
+            <div id="round-list" class="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar"></div>
+            <div id="save-preview" class="border-t border-paper-border mt-3 pt-2.5 text-[11px] text-ink-light leading-7 max-h-28 overflow-y-auto custom-scrollbar"></div>
+            <div class="flex gap-2 mt-3">
+                <button id="cancel-save" type="button" class="flex-1 py-2 border border-paper-border text-[11.5px] text-ink-light hover:text-ink-dark">取消</button>
+                <button id="confirm-save" type="button" class="flex-1 py-2 bg-seal text-paper text-[11.5px] tracking-[0.1em]">确认入匣</button>
             </div>
         </div>
-
-        <button id="save-card-btn" type="button"
-                class="ink-btn font-serif text-base text-paper px-6 py-4 transition-all w-full tracking-[0.2em] relative overflow-hidden group bg-seal hover:bg-seal-light">
-            <span class="relative z-10 font-bold drop-shadow-sm">结丹入匣</span>
-        </button>
     </div>
+
+    <div id="ws-toast" class="ws-toast">已入匣</div>
 </aside>
 
-<!-- 顺序不能反：reader-panel.js 依赖全局 FeynmanStream（由 feynman-stream.js 暴露） -->
+<!-- 选字钉书签：选中正文后浮出的小印 + 命名条 -->
+<button type="button" id="pin-fab" title="把这段钉成书签">钉</button>
+<div id="pin-pop">
+    <p class="pin-q" id="pin-quote"></p>
+    <input id="pin-title" maxlength="40" placeholder="给这一处取个名…">
+    <div class="pin-row">
+        <button type="button" class="pin-ok" id="pin-ok">钉 上</button>
+        <button type="button" class="pin-cancel" id="pin-cancel">撤</button>
+    </div>
+</div>
+
+<!-- 跨页续播：阅读页只挂音频引擎，不挂迷你播放器（纸面要安静） -->
+<script th:src="@{/static/playlist.js}"></script>
+<script th:src="@{/static/audio-engine.js}"></script>
+<script>window.initYanMoAudioEngine();</script>
+
+<script th:src="@{/static/ink-markdown.js}"></script>
 <script th:src="@{/static/feynman-stream.js}"></script>
 <script th:src="@{/static/reader-doc.js}"></script>
 <script th:src="@{/static/reader-panel.js}"></script>
-<!-- 浮窗化：把 feynman-chat-container 提升为右下角可拖动浮窗 + 唤起按钮 -->
-<script th:src="@{/static/feynman-float.js}"></script>
 </body>
 </html>

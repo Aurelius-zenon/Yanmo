@@ -27,7 +27,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from agents.cards import build_draft
+from agents.cards import build_dialogue_draft, build_draft
 from agents.clients import app_client
 
 
@@ -71,7 +71,9 @@ def make_prepare_node(model=None):
 
         question = "\n".join(r["question"] for r in selected)
         answer = "\n".join(r["answer"] for r in selected)
-        draft = build_draft(question, answer, model)
+        # 模型只负责提炼「正面问句 + 章节」；背面固定为完整对话记录（用户要的是原样对话）
+        front_draft = build_draft(question, answer, model)
+        draft = build_dialogue_draft(selected, front_draft.front, front_draft.chapter)
 
         return {
             "draft": draft.model_dump(),

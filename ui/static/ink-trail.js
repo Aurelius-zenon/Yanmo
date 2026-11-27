@@ -2,16 +2,29 @@
 (function() {
   var canvas, ctx, w, h;
   var trail = [];
+  var rafId = null;
 
   function init() {
+    if (window.__inkTrailCleanup) window.__inkTrailCleanup();
     canvas = document.createElement('canvas');
     canvas.className = 'ink-trail-canvas';
     document.body.appendChild(canvas);
     ctx = canvas.getContext('2d');
     resize();
-    window.addEventListener('resize', resize);
-    document.addEventListener('mousemove', onMove);
+    var ac = (window.YanMoPage && window.YanMoPage.signal) ? { signal: window.YanMoPage.signal } : undefined;
+    window.addEventListener('resize', resize, ac);
+    document.addEventListener('mousemove', onMove, ac);
     loop();
+    // SPA 离开书案时停掉 rAF 并移除画布，避免旧墨迹盖在新页面上
+    window.__inkTrailCleanup = function () {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = null;
+      ctx = null;
+      trail = [];
+      window.__inkTrailCleanup = null;
+    };
+    if (window.YanMoPage) window.YanMoPage.onLeave(window.__inkTrailCleanup);
   }
 
   function resize() {
@@ -36,6 +49,7 @@
   }
 
   function loop() {
+    if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
 
     for (var i = trail.length - 1; i >= 0; i--) {
@@ -60,7 +74,7 @@
       ctx.fill();
     }
 
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
   }
 
   if (document.readyState === 'loading') {

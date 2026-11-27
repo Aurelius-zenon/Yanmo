@@ -13,10 +13,12 @@ public record DocumentView(
         String title,
         String subject,
         int pageCount,
-        String importedAt
+        String importedAt,
+        boolean favorite
 ) {
 
     public static DocumentView of(SourceRow row) {
-        return new DocumentView(row.id(), row.title(), row.subject(), row.pageCount(), row.importedAt());
+        return new DocumentView(row.id(), row.title(), row.subject(), row.pageCount(),
+                row.importedAt(), row.favorite());
     }
 }

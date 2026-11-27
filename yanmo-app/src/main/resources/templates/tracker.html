@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/base :: head('印迹')}"></head>
+
+<!--
+  印迹：专注时长日历。
+  数据：GET /api/focus/stats（今日/本周/本月）+ GET /api/focus/daily?weeks=52（逐日热力）。
+  口径：focus_sessions.started_at 的前 10 位即本地日期，后端已按日聚合。
+-->
+<body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative page-ready">
+
+<div th:replace="~{fragments/base :: audioShell}"></div>
+
+<!-- 远山：与温顾同一套层叠，只是更淡 -->
+<div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
+    <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 8%, black 35%); -webkit-mask-image: linear-gradient(to top, transparent 8%, black 35%);">
+        <div class="mountain-peak layer-m4" style="background-image: url('/static/images/mountains/5远山.png'); right: -5%; bottom: 33vh; width: 75vw; height: 42vh; --flip: -1; opacity: 0.18; filter: blur(1.5px) contrast(0.85);"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_5.png'); left: 15%; bottom: 28vh; width: 28vw; height: 45vh; opacity: 0.4;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_3.png'); left: 30%; bottom: 30vh; width: 42vw; height: 50vh; opacity: 0.45;"></div>
+        <div class="mountain-peak layer-m3" style="background-image: url('/static/images/mountains/m3_peak_2.png'); left: 52%; bottom: 26vh; width: 28vw; height: 38vh; opacity: 0.5;"></div>
+    </div>
+    <div class="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+         style="mask-image: linear-gradient(to top, transparent 2%, black 25%); -webkit-mask-image: linear-gradient(to top, transparent 2%, black 25%);">
+        <div class="mountain-peak layer-m2" style="background-image: url('/static/images/mountains/m2_close.png'); left: -20%; bottom: 10vh; width: 80vw; height: 50vh; opacity: 0.7;"></div>
+        <div class="mountain-peak layer-m1" style="background-image: url('/static/images/mountains/m1_closest.png'); right: -15%; bottom: -8vh; width: 95vw; height: 75vh; --flip: -1; opacity: 0.85;"></div>
+    </div>
+</div>
+
+<style>
+    /* 热力图：一格一日，深浅表时长 */
+    #heatmap { display: flex; gap: 4px; }
+    .hm-col { display: flex; flex-direction: column; gap: 4px; }
+    .hm-cell {
+        width: 11px; height: 11px; border-radius: 2px;
+        background: #EDEAE2; border: 1px solid rgba(209,205,188,.55);
+        transition: transform .15s;
+    }
+    .hm-cell:hover { transform: scale(1.35); }
+    .hm-cell.future { opacity: .25; }
+    .hm-legend { width: 11px; height: 11px; border-radius: 2px; border: 1px solid rgba(209,205,188,.55); }
+
+    /* 近七日柱状 */
+    #week-bars { display: flex; align-items: flex-end; gap: 14px; height: 160px; }
+    .wk-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; height: 100%; }
+    .wk-val { font-family: "Songti SC", serif; font-size: 10px; color: #A8A296; height: 16px; }
+    .wk-track { flex: 1 1 auto; width: 100%; display: flex; align-items: flex-end; }
+    .wk-bar {
+        width: 100%; min-height: 2px; border-radius: 2px 2px 0 0;
+        background: linear-gradient(to top, rgba(140,34,32,.75), rgba(140,34,32,.32));
+        transition: height .8s cubic-bezier(.19,1,.22,1);
+    }
+    .wk-lab { font-family: ui-monospace, monospace; font-size: 9.5px; color: #B4AFA4; height: 16px; margin-top: 6px; }
+</style>
+
+<header class="h-16 px-10 flex items-center justify-between relative z-10 border-b border-ink-pale/30">
+    <div class="flex items-center gap-6">
+        <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm no-underline">← 归案</a>
+        <div class="w-px h-4 bg-ink-pale"></div>
+        <span class="font-serif text-ink-dark font-bold tracking-[0.2em]">印迹</span>
+        <span class="font-sans text-[10px] text-ink-light border border-ink-pale/50 px-1.5 py-0.5">专注</span>
+    </div>
+    <div class="flex items-center gap-6">
+        <span class="font-sans text-[10.5px] text-ink-light tracking-widest hidden md:inline">燃香成迹，静水流深</span>
+        <a href="/drill" class="font-sans text-xs text-ink-light hover:text-seal transition-colors tracking-widest no-underline">对弈 →</a>
+    </div>
+</header>
+
+<main class="flex-1 overflow-y-auto p-10 relative z-10 custom-scrollbar">
+    <div class="max-w-5xl mx-auto space-y-8 pb-16">
+
+        <!-- 今日 / 本周 / 本月 -->
+        <div class="zen-card p-10">
+            <div class="flex justify-between items-end mb-8 border-b border-paper-border pb-4">
+                <div>
+                    <h2 class="font-serif text-xl font-bold text-ink-dark mb-2">燃香纪年</h2>
+                    <p class="font-sans text-xs text-ink-light tracking-wide">专注与心流时长统览</p>
+                </div>
+                <span class="font-sans text-[10px] text-ink-light tracking-[0.2em]">香 篆 计 时</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="flex flex-col">
+                    <span class="font-sans text-xs text-ink-light mb-2">今日专注</span>
+                    <div id="today-focus" class="font-serif text-3xl text-ink-dark">—</div>
+                </div>
+                <div class="flex flex-col md:border-l md:border-ink-pale/30 md:pl-8">
+                    <span class="font-sans text-xs text-ink-light mb-2">本周累计</span>
+                    <div id="week-focus" class="font-serif text-3xl text-ink-base">—</div>
+                </div>
+                <div class="flex flex-col md:border-l md:border-ink-pale/30 md:pl-8">
+                    <span class="font-sans text-xs text-ink-light mb-2">本月累计</span>
+                    <div id="month-focus" class="font-serif text-3xl text-ink-base">—</div>
+                    <span class="font-sans text-[10px] text-ink-light mt-2 italic">“不积小流，无以成江海。”</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 52 周热力图 -->
+        <div class="zen-card p-10">
+            <div class="flex justify-between items-end mb-8">
+                <div>
+                    <h2 class="font-serif text-xl font-bold text-ink-dark mb-2">耕耘印迹</h2>
+                    <p id="heat-summary" class="font-sans text-xs text-ink-light tracking-wide">正在翻阅香篆…</p>
+                </div>
+                <div class="flex items-center gap-2 font-sans text-[10px] text-ink-light">
+                    <span>浅</span>
+                    <span class="hm-legend" style="background:#EDEAE2"></span>
+                    <span class="hm-legend" style="background:#C4BEAF"></span>
+                    <span class="hm-legend" style="background:#8F8A7E"></span>
+                    <span class="hm-legend" style="background:#5D5A52"></span>
+                    <span class="hm-legend" style="background:#2B2A26"></span>
+                    <span>深</span>
+                </div>
+            </div>
+            <div id="heatmap" class="overflow-x-auto custom-scrollbar pb-3"></div>
+            <p id="heat-empty" class="hidden py-10 text-center font-serif text-sm text-ink-light tracking-[0.24em]">尚未燃香 · 展卷即起</p>
+        </div>
+
+        <!-- 近七日 -->
+        <div class="zen-card p-10">
+            <div class="flex justify-between items-end mb-8 border-b border-paper-border pb-4">
+                <div>
+                    <h2 class="font-serif text-lg font-bold text-ink-dark">近七日 · 燃香刻度</h2>
+                    <p class="font-sans text-xs text-ink-light tracking-wide mt-1">本周每一炷香的落点</p>
+                </div>
+                <span id="week-total" class="font-sans text-[11px] text-ink-light tracking-widest">—</span>
+            </div>
+            <div id="week-bars"></div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/static/tracker-page.js}"></script>
+</body>
+</html>

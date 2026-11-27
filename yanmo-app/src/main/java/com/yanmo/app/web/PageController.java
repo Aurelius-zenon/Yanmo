@@ -55,4 +55,16 @@ public class PageController {
     public String importPage() {
         return "import";
     }
+
+    /** 专项对弈：暗色中盘，取今日到期卡逐题自评（数据由页面内脚本拉 /api/cards/due）。 */
+    @GetMapping("/drill")
+    public String drill() {
+        return "drill";
+    }
+
+    /** 印迹：专注时长热力图（数据由页面内脚本拉 /api/focus/daily 与 /api/focus/stats）。 */
+    @GetMapping("/tracker")
+    public String tracker() {
+        return "tracker";
+    }
 }

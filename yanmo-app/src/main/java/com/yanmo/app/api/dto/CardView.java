@@ -21,20 +21,21 @@ public record CardView(
         String due,
         String subject,
         String sourceTitle,
-        String contextSnippet
+        String contextSnippet,
+        boolean favorite
 ) {
 
     /** 卡片列表/检索路径：行对象没有科目与上下文，留空即可。 */
     public static CardView of(CardRow row) {
         return new CardView(row.id(), row.sourceId(), row.chapter(), row.cardType(),
                 row.front(), row.back(), row.pageNumber(), row.due(),
-                null, null, null);
+                null, null, null, row.favorite());
     }
 
     /** 待复习路径：一次 JOIN 把科目、标题、上下文都带出来，复习页直接渲染。 */
     public static CardView of(DueCard due) {
         return new CardView(due.cardId(), due.sourceId(), due.chapter(), due.cardType(),
                 due.front(), due.back(), due.pageNumber(), due.scheduledAt(),
-                due.subject(), due.sourceTitle(), due.contextSnippet());
+                due.subject(), due.sourceTitle(), due.contextSnippet(), due.favorite());
     }
 }

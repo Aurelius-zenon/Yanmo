@@ -27,7 +27,7 @@ import java.util.Optional;
 @Repository
 public class SourceRepository {
 
-    private static final String COLUMNS = "id, path, title, subject, page_count, imported_at";
+    private static final String COLUMNS = "id, path, title, subject, page_count, imported_at, favorite";
 
     private static final RowMapper<SourceRow> MAPPER = (rs, rowNum) -> new SourceRow(
             rs.getLong("id"),
@@ -35,7 +35,8 @@ public class SourceRepository {
             rs.getString("title"),
             rs.getString("subject"),
             rs.getInt("page_count"),
-            rs.getString("imported_at")
+            rs.getString("imported_at"),
+            rs.getBoolean("favorite")
     );
 
     private final JdbcTemplate jdbc;
@@ -46,13 +47,13 @@ public class SourceRepository {
         this.guard = guard;
     }
 
-    /** 资料列表；subject 为空表示不过滤。 */
+    /** 资料列表；subject 为空表示不过滤。已移入废纸篓的资料不出现。 */
     public List<SourceRow> list(String subject) {
         guard.requireReady();
         if (subject == null || subject.isBlank()) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM sources ORDER BY imported_at DESC", MAPPER);
+            return jdbc.query("SELECT " + COLUMNS + " FROM sources WHERE deleted_at IS NULL ORDER BY imported_at DESC", MAPPER);
         }
-        return jdbc.query("SELECT " + COLUMNS + " FROM sources WHERE subject=? ORDER BY imported_at DESC",
+        return jdbc.query("SELECT " + COLUMNS + " FROM sources WHERE deleted_at IS NULL AND subject=? ORDER BY imported_at DESC",
                 MAPPER, subject);
     }
 
@@ -102,5 +103,48 @@ public class SourceRepository {
             throw new IllegalStateException("插入资料后未拿到自增 id");
         }
         return key.longValue();
+    }
+
+    // ── 收匣：收藏 / 软删除 / 恢复 / 废纸篓 ─────────────────────────
+
+    public void setFavorite(long id, boolean favorite) {
+        guard.requireReady();
+        jdbc.update("UPDATE sources SET favorite=? WHERE id=?", favorite ? 1 : 0, id);
+    }
+
+    /**
+     * 软删除资料：资料与其下所有未删除的卡片一起打上同一个时间戳。
+     * 返回一并移入废纸篓的卡片数（前端确认文案要用）。
+     */
+    public int softDelete(long id, String deletedAt) {
+        guard.requireReady();
+        int cards = jdbc.update(
+                "UPDATE cards SET deleted_at=? WHERE source_id=? AND deleted_at IS NULL", deletedAt, id);
+        jdbc.update("UPDATE sources SET deleted_at=? WHERE id=? AND deleted_at IS NULL", deletedAt, id);
+        return cards;
+    }
+
+    /** 恢复资料：只恢复与资料同一时刻被删除的卡片，避免误伤单独删掉的卡。 */
+    public void restore(long id) {
+        guard.requireReady();
+        List<String> at = jdbc.queryForList(
+                "SELECT deleted_at FROM sources WHERE id=? AND deleted_at IS NOT NULL", String.class, id);
+        if (at.isEmpty()) {
+            return;
+        }
+        jdbc.update("UPDATE sources SET deleted_at=NULL WHERE id=?", id);
+        jdbc.update("UPDATE cards SET deleted_at=NULL WHERE source_id=? AND deleted_at=?", id, at.get(0));
+    }
+
+    /** 废纸篓里的资料（30 天保留期由前端按 deleted_at 计算）。 */
+    public List<TrashRow> listTrash() {
+        guard.requireReady();
+        return jdbc.query("""
+                SELECT id, title, deleted_at
+                  FROM sources
+                 WHERE deleted_at IS NOT NULL
+                 ORDER BY deleted_at DESC
+                """, (rs, rowNum) -> new TrashRow(
+                rs.getLong("id"), rs.getString("title"), rs.getString("deleted_at")));
     }
 }

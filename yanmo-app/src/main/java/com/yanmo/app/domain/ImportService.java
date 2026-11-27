@@ -1,11 +1,13 @@
 package com.yanmo.app.domain;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.yanmo.app.api.dto.ImportResult;
+import com.yanmo.app.api.dto.ImportJobView;
 import com.yanmo.app.common.ApiException;
 import com.yanmo.app.common.ErrorCode;
+import com.yanmo.app.common.TraceContext;
 import com.yanmo.app.config.YanmoProperties;
 import com.yanmo.app.integration.AiClient;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -14,8 +16,16 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 导入编排：把一个上传的 markdown 文件变成“可阅读 + 可复习 + 可 RAG”的资料。
@@ -29,19 +39,38 @@ import java.util.Locale;
  * <p>AI 建索引时并不直连 app.db，而是<b>回调</b> Java 的 {@code /internal/v1/documents/{id}/text}
  * 取全文再切块——这样 AI 永远是 app.db 的“只读消费者”，不会出现两个服务抢写一张表。</p>
  *
+ * <h2>为什么索引要放到后台</h2>
+ * <p>建索引依赖 AI 切块与嵌入，慢的时候要几十秒。旧实现让浏览器一直挂着这条 HTTP 请求：
+ * 等待久、切页/刷新还会把请求掐断。现在上传只做两件快事——<b>落盘 + 写 sources 行</b>，
+ * 然后立刻返回一个任务 id；索引交给单线程后台执行，页面可以随时离开，
+ * 完成后再由前端轮询任务表弹提示。</p>
+ *
  * <h2>降级策略</h2>
  * <p>向量索引不是导入成功的前置条件：嵌入模型可能没配、AI 可能宕机。
- * 本方法捕获所有 AI 侧异常，返回 {@code indexed=false} 但 {@code sourceId} 已生成，
- * 让用户立刻能看到/读到资料，索引稍后（重启 AI 或手动触发）再补。</p>
+ * 后台任务捕获所有 AI 侧异常，任务以 {@code failed} 结束但资料（sourceId）始终可用，
+ * 用户能立刻看到/读到资料，索引之后可再补。</p>
  */
 @Service
 public class ImportService {
 
     private static final Logger log = LoggerFactory.getLogger(ImportService.class);
 
+    /** 已完成任务在内存里保留多久：够用户切页回来看到提示，又不会无限堆积。 */
+    private static final Duration FINISHED_TTL = Duration.ofMinutes(30);
+
     private final SourceRepository sources;
     private final AiClient aiClient;
     private final Path dataDir;
+
+    /** 任务表：单机单用户，内存足够；服务重启会丢“进行中”的状态，但资料本身已落库。 */
+    private final Map<String, Job> jobs = new ConcurrentHashMap<>();
+
+    /** 单线程：避免同时向 AI 压多个索引请求（本地嵌入模型扛不住并发）。 */
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "yanmo-ingest");
+        t.setDaemon(true);
+        return t;
+    });
 
     public ImportService(SourceRepository sources, AiClient aiClient, YanmoProperties props) {
         this.sources = sources;
@@ -51,14 +80,15 @@ public class ImportService {
     }
 
     /**
-     * 导入一个 markdown/txt 文件。
+     * 收下一个 markdown/txt 文件：同步落盘 + 写 sources 行，随即转入后台建索引。
      *
      * @param file    上传的文件（仅接受 .md/.markdown/.txt）
      * @param subject 科目标签；为空时用默认值
      * @param userId  当前用户（透传给 AI 做 trace 关联，不做行级隔离）
      * @param traceId 链路 id
+     * @return 已创建的后台任务（此时 status=running）
      */
-    public ImportResult importMarkdown(MultipartFile file, String subject, String userId, String traceId) {
+    public ImportJobView importMarkdown(MultipartFile file, String subject, String userId, String traceId) {
         // 1) 基本校验：空文件 / 非文本类型 → 422
         if (file == null || file.isEmpty()) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, "请选择要上传的文件");
@@ -92,31 +122,57 @@ public class ImportService {
                 LocalDateTime.now().withNano(0).toString());
         log.info("资料已入库 sourceId={} path={} traceId={}", sourceId, relPath, traceId);
 
-        // 4) 触发 AI 建向量索引；失败不回滚 sources 行（资料已可阅读）
-        boolean indexed = false;
-        int chunks = 0;
-        String indexError = null;
+        // 4) 建索引转入后台：立刻把任务交出去，浏览器无需等待
+        Job job = new Job(UUID.randomUUID().toString(), sourceId, title, subjectFinal, 1);
+        jobs.put(job.id, job);
+        worker.submit(() -> indexInBackground(job, userId, traceId));
+        return job.view();
+    }
+
+    /** 当前内存里的任务（新→旧）；已结束超过 {@link #FINISHED_TTL} 的顺手清掉。 */
+    public List<ImportJobView> listJobs() {
+        long cutoff = System.currentTimeMillis() - FINISHED_TTL.toMillis();
+        jobs.entrySet().removeIf(e -> {
+            Job job = e.getValue();
+            return job.finishedAtMillis > 0 && job.finishedAtMillis < cutoff;
+        });
+        return jobs.values().stream()
+                .sorted(Comparator.comparingLong((Job j) -> j.createdAtMillis).reversed())
+                .map(Job::view)
+                .toList();
+    }
+
+    /** 后台线程：调 AI 建索引，把结果写回任务表。异常只降级，不让资料“导入失败”。 */
+    private void indexInBackground(Job job, String userId, String traceId) {
+        TraceContext.set(traceId);
         try {
-            JsonNode result = aiClient.indexSource(sourceId, false, userId, traceId);
+            JsonNode result = aiClient.indexSource(job.sourceId, false, userId, traceId);
             int failed = result.path("failed").asInt(0);
-            chunks = result.path("chunks").asInt(0);
+            int chunks = result.path("chunks").asInt(0);
             if (failed > 0) {
-                indexError = "AI 报告 " + failed + " 个资料索引失败";
-                log.warn("索引部分失败 sourceId={} failed={} traceId={}", sourceId, failed, traceId);
+                String error = "AI 报告 " + failed + " 个资料索引失败";
+                job.finish(false, chunks, error);
+                log.warn("索引部分失败 sourceId={} failed={} traceId={}", job.sourceId, failed, traceId);
             } else {
-                indexed = true;
+                job.finish(true, chunks, null);
+                log.info("索引完成 sourceId={} chunks={} traceId={}", job.sourceId, chunks, traceId);
             }
         } catch (ApiException ex) {
-            // AI 不可达 / 熔断 / 未配模型 → 记录原因，照常返回资料信息
-            indexError = ex.getMessage();
+            // AI 不可达 / 熔断 / 未配模型 → 记录原因，资料照常阅读
+            job.finish(false, 0, ex.getMessage());
             log.warn("索引触发失败（资料仍可用）sourceId={} code={} traceId={}",
-                    sourceId, ex.code(), traceId);
+                    job.sourceId, ex.code(), traceId);
         } catch (RuntimeException ex) {
-            indexError = ex.getMessage();
-            log.warn("索引触发异常（资料仍可用）sourceId={} traceId={}", sourceId, traceId, ex);
+            job.finish(false, 0, ex.getMessage());
+            log.warn("索引触发异常（资料仍可用）sourceId={} traceId={}", job.sourceId, traceId, ex);
+        } finally {
+            TraceContext.clear();
         }
+    }
 
-        return new ImportResult(sourceId, title, subjectFinal, 1, indexed, chunks, indexError);
+    @PreDestroy
+    void shutdown() {
+        worker.shutdownNow();
     }
 
     /** 仅接受纯文本类扩展名；PDF 依赖 PyMuPDF，留 Python 端导入（Won't-do）。 */
@@ -153,5 +209,46 @@ public class ImportService {
     private static String extensionOf(String name) {
         int dot = name.lastIndexOf('.');
         return dot > 0 ? name.substring(dot).toLowerCase(Locale.ROOT) : "";
+    }
+
+    /** 一个后台研磨任务；字段在后台线程与请求线程间共享，读写统一加锁。 */
+    private static final class Job {
+
+        final String id;
+        final long sourceId;
+        final String title;
+        final String subject;
+        final int pageCount;
+        final long createdAtMillis = System.currentTimeMillis();
+        final String createdAt = LocalDateTime.now().withNano(0).toString();
+
+        private String status = "running";
+        private boolean indexed;
+        private int chunks;
+        private String error;
+        private String finishedAt;
+        private long finishedAtMillis;
+
+        Job(String id, long sourceId, String title, String subject, int pageCount) {
+            this.id = id;
+            this.sourceId = sourceId;
+            this.title = title;
+            this.subject = subject;
+            this.pageCount = pageCount;
+        }
+
+        synchronized void finish(boolean indexed, int chunks, String error) {
+            this.status = indexed ? "done" : "failed";
+            this.indexed = indexed;
+            this.chunks = chunks;
+            this.error = error;
+            this.finishedAt = LocalDateTime.now().withNano(0).toString();
+            this.finishedAtMillis = System.currentTimeMillis();
+        }
+
+        synchronized ImportJobView view() {
+            return new ImportJobView(id, sourceId, title, subject, pageCount,
+                    status, indexed, chunks, error, createdAt, finishedAt);
+        }
     }
 }

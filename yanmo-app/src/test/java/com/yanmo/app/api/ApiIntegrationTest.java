@@ -327,11 +327,11 @@ class ApiIntegrationTest {
 
     @Test
     void import_markdown_succeeds_even_when_ai_down() throws Exception {
-        // AI 被指向 127.0.0.1:1（不可达）→ 索引必然失败，但资料必须入库成功（降级策略）
+        // AI 被指向 127.0.0.1:1（不可达）→ 后台索引必然失败，但资料必须立刻入库（降级策略）
         MockMultipartFile md = new MockMultipartFile("file", "my-notes.md",
                 "text/markdown", "# 标题\n正文内容".getBytes(StandardCharsets.UTF_8));
 
-        mvc.perform(multipart("/api/documents/import")
+        String response = mvc.perform(multipart("/api/documents/import")
                         .file(md)
                         .param("subject", "操作系统")
                         .header("Authorization", "Bearer " + token))
@@ -341,12 +341,20 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.data.title").value("my-notes"))
                 .andExpect(jsonPath("$.data.subject").value("操作系统"))
                 .andExpect(jsonPath("$.data.pageCount").value(1))
-                .andExpect(jsonPath("$.data.indexed").value(false));
+                .andExpect(jsonPath("$.data.jobId").isNotEmpty())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
-        // 资料库列表从 2 份种子变成 3 份
+        // 资料库列表从 2 份种子变成 3 份：落库同步完成，不等索引
         mvc.perform(get("/api/documents").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(3));
+
+        // 后台任务很快以 failed 收尾（AI 不可达），原因可见，资料仍可用
+        String jobId = mapper.readTree(response).path("data").path("jobId").asText();
+        JsonNode job = waitForJob(jobId);
+        assertEquals("failed", job.path("status").asText());
+        assertTrue(!job.path("indexed").asBoolean());
+        assertTrue(job.path("error").asText("").length() > 0, "失败原因要能透给前端");
     }
 
     @Test
@@ -369,6 +377,25 @@ class ApiIntegrationTest {
     }
 
     // ── 工具方法 ─────────────────────────────────────────────────────────────
+
+    /** 轮询后台任务直到结束（导入接口不再同步等索引）。 */
+    private JsonNode waitForJob(String jobId) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000;
+        while (System.currentTimeMillis() < deadline) {
+            String body = mvc.perform(get("/api/documents/import-jobs")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            for (JsonNode job : mapper.readTree(body).path("data")) {
+                if (jobId.equals(job.path("jobId").asText())
+                        && !"running".equals(job.path("status").asText())) {
+                    return job;
+                }
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("后台研磨任务未在 5 秒内结束: " + jobId);
+    }
 
     private String login(String password) throws Exception {
         String body = mvc.perform(post("/api/auth/login")

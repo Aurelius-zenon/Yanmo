@@ -36,7 +36,8 @@ public class ReviewRepository {
             rs.getInt("page_number"),
             rs.getString("source_title"),
             rs.getString("subject"),
-            rs.getString("context_snippet")
+            rs.getString("context_snippet"),
+            rs.getBoolean("favorite")
     );
 
     private final JdbcTemplate jdbc;
@@ -142,13 +143,14 @@ public class ReviewRepository {
                 SELECT r.id AS review_id, r.card_id, r.scheduled_at,
                        c.front, c.back, c.chapter, c.card_type,
                        c.source_id, c.page_number,
-                       c.context_snippet,
+                       c.context_snippet, c.favorite,
                        s.title AS source_title, s.subject
                   FROM reviews r
                   JOIN cards c ON c.id = r.card_id
                   JOIN sources s ON s.id = c.source_id
                  WHERE r.reviewed_at IS NULL
                    AND r.scheduled_at <= ?
+                   AND c.deleted_at IS NULL
                  ORDER BY r.scheduled_at
                  LIMIT ?
                 """, DUE_MAPPER, asOf, limit);

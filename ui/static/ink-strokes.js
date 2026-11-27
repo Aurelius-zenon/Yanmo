@@ -24,3 +24,5 @@ function initInkStrokes() {
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initInkStrokes);
 } else { initInkStrokes(); }
+// SPA 无刷新换页后，新插入的按钮也要补上笔触
+document.addEventListener("yanmo:page-mounted", initInkStrokes);

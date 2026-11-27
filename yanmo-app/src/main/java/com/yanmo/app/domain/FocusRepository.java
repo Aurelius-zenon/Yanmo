@@ -4,6 +4,8 @@ import com.yanmo.app.db.DatabaseGuard;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 /**
  * 专注时长统计。
  *
@@ -29,5 +31,22 @@ public class FocusRepository {
                 "SELECT COALESCE(SUM(duration_ms), 0) FROM focus_sessions WHERE started_at >= ?",
                 Long.class, sinceIso);
         return value == null ? 0L : value;
+    }
+
+    /** 每日专注时长（毫秒），按 {@code started_at} 前 10 位的日期分组，升序。 */
+    public List<DailyFocus> dailySince(String sinceIso) {
+        guard.requireReady();
+        return jdbc.query("""
+                        SELECT substr(started_at, 1, 10) AS d, COALESCE(SUM(duration_ms), 0) AS ms
+                        FROM focus_sessions
+                        WHERE started_at >= ?
+                        GROUP BY d
+                        ORDER BY d ASC
+                        """,
+                (rs, rowNum) -> new DailyFocus(rs.getString("d"), rs.getLong("ms")),
+                sinceIso);
+    }
+
+    public record DailyFocus(String date, long ms) {
     }
 }

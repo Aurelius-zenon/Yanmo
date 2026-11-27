@@ -50,6 +50,9 @@ class FeynmanState(TypedDict, total=False):
     source_ids: list[int]
     page: int
 
+    # 议题类型：concept 概念探讨 / problem 解题推演（波利亚四步）
+    topic: Literal["concept", "problem"]
+
     # 检索片段：S1 恒为空，S6 换成向量+全文混合检索结果
     retrieved_chunks: list[dict]
 
@@ -67,6 +70,7 @@ def new_state(
     source_ids: list[int] | None = None,
     page: int = 1,
     thread_id: str = "",
+    topic: Literal["concept", "problem"] = "concept",
 ) -> FeynmanState:
     """构造一轮输入的初始状态。
 
@@ -81,5 +85,6 @@ def new_state(
         retrieved_chunks=[],
         iterations=0,
         thread_id=thread_id,
+        topic=topic,
         error=None,
     )

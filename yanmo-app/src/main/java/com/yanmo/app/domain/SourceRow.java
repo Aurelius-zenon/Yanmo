@@ -9,6 +9,7 @@ package com.yanmo.app.domain;
  * @param subject    科目（如 数学/英语）
  * @param pageCount  页数（Markdown 资料固定为 1）
  * @param importedAt 导入时间（本地时间 ISO 字符串）
+ * @param favorite   是否已收藏（收匣）
  */
 public record SourceRow(
         long id,
@@ -16,6 +17,7 @@ public record SourceRow(
         String title,
         String subject,
         int pageCount,
-        String importedAt
+        String importedAt,
+        boolean favorite
 ) {
 }
