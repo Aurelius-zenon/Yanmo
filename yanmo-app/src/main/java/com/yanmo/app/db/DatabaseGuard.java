@@ -107,6 +107,117 @@ public class DatabaseGuard {
                 )
                 """);
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_bookmarks_source ON bookmarks(source_id, anchor_idx)");
+        // 「续读」：每篇资料只留一行阅读位置。
+        // 为什么不放进 Python 的 migrate()？这张表只服务 Java 的进度接口，
+        // 且需要与书签同源（块下标锚点），放这里可以和 bookmarks 一起演进。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS reading_progress (
+                    source_id    INTEGER PRIMARY KEY,
+                    page_number  INTEGER NOT NULL,
+                    block_anchor INTEGER NOT NULL,
+                    scroll_ratio REAL    NOT NULL DEFAULT 0,
+                    mode         TEXT    NOT NULL DEFAULT 'page',
+                    updated_at   TEXT    NOT NULL
+                )
+                """);
+        // 「旧谈」：费曼会话与逐轮问答。
+        // 为什么由 Java 建表而不是 Python migrate()？
+        //   会话要支撑 Java 的列表/续谈接口，且与本文件的进度、书签共用同一套
+        //   「资料 → 页 → 轮次」坐标；Python 侧只经内部令牌读写，不直接碰库。
+        // 会话表的主键就是 threadId（feynman:{sourceId}:{page}），
+        // 因此「同一资料同一页」天然只有一段会话，符合前端右栏的展示粒度。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS feynman_session (
+                    thread_id  TEXT PRIMARY KEY,
+                    source_id  INTEGER NOT NULL,
+                    page       INTEGER NOT NULL,
+                    title      TEXT NOT NULL DEFAULT '',
+                    turn_count INTEGER NOT NULL DEFAULT 0,
+                    last_at    TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """);
+        jdbc.execute("""
+                CREATE INDEX IF NOT EXISTS idx_feynman_session_source
+                    ON feynman_session(source_id, last_at DESC)
+                """);
+        // 轮次表用自增 id 做物理主键、UNIQUE(thread_id, seq) 做业务幂等键：
+        // 幂等键负责「同一轮重复提交不新增」，自增 id 负责给后续可能的
+        // 编辑/引用留一个稳定的行标识（thread_id + seq 作为外键组合更笨重）。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS feynman_turn (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    thread_id  TEXT NOT NULL,
+                    seq        INTEGER NOT NULL,
+                    question   TEXT NOT NULL,
+                    answer     TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(thread_id, seq)
+                )
+                """);
+        jdbc.execute("""
+                CREATE INDEX IF NOT EXISTS idx_feynman_turn_thread
+                    ON feynman_turn(thread_id, seq)
+                """);
+        // 「分层知识图谱」：M1 增量写入基础设施。
+        // 为什么由 Java 建表？与书签、续读、旧谈同理——Java 独占 app.db 写，
+        // 且 KG 表与 CardService.create() 同事务写入；Python 侧还没开始调，
+        // 也不需要独立迁移。
+        // kg_node：概念节点，label_norm 是规范化主键（NFKC+lower+去标点）。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS kg_node (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    label_norm TEXT    NOT NULL UNIQUE,
+                    label      TEXT    NOT NULL,
+                    kind       TEXT    NOT NULL DEFAULT 'concept',
+                    created_at TEXT    NOT NULL
+                )
+                """);
+        // kg_alias：节点别名（字面不同但语义相同的历史写法）。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS kg_alias (
+                    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                    node_id     INTEGER NOT NULL,
+                    alias_norm  TEXT    NOT NULL UNIQUE,
+                    created_at  TEXT    NOT NULL
+                )
+                """);
+        // kg_card_node：卡片与节点的关联，携带锚点用于阅读器跳转。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS kg_card_node (
+                    card_id      INTEGER NOT NULL,
+                    node_id      INTEGER NOT NULL,
+                    page_number  INTEGER NOT NULL,
+                    block_anchor INTEGER,
+                    role         TEXT    NOT NULL DEFAULT 'concept',
+                    weight       REAL    NOT NULL DEFAULT 1.0,
+                    PRIMARY KEY(card_id, node_id)
+                )
+                """);
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_kg_card_node_node ON kg_card_node(node_id)");
+        // kg_edge：节点间关系，UNIQUE(from,to,relation,card_id) 幂等。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS kg_edge (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    from_id    INTEGER NOT NULL,
+                    to_id      INTEGER NOT NULL,
+                    relation   TEXT    NOT NULL,
+                    card_id    INTEGER NOT NULL,
+                    origin     TEXT    NOT NULL DEFAULT 'dialogue',
+                    confidence REAL    NOT NULL DEFAULT 1.0,
+                    created_at TEXT    NOT NULL,
+                    UNIQUE(from_id, to_id, relation, card_id)
+                )
+                """);
+        // kg_snapshot：子图快照（按 source_id 存 version + payload_json）。
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS kg_snapshot (
+                    source_id    INTEGER PRIMARY KEY,
+                    version      INTEGER NOT NULL DEFAULT 0,
+                    payload_json TEXT    NOT NULL DEFAULT '{}',
+                    rebuilt_at   TEXT    NOT NULL
+                )
+                """);
     }
 
     /** 幂等补列：SQLite 的 ADD COLUMN 不支持 IF NOT EXISTS，先查 PRAGMA。 */

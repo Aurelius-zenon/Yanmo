@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -20,7 +21,7 @@ from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.types import Command
 
 from datetime import date as _date
@@ -37,7 +38,9 @@ from agents.state import new_state
 
 router = APIRouter(dependencies=[Depends(require_internal_token)])
 
-_THREAD_RE = re.compile(r"^feynman:\d+:\d+$")
+# 带分组的写法让「校验」与「解析归属」共用同一份规则，
+# 落轮时不必再写一遍 split，也就不会出现两处规则漂移。
+_THREAD_RE = re.compile(r"^feynman:(\d+):(\d+)$")
 
 # 未配置模型时的演示回复：不假装"AI 在工作"，而是明确告知
 _DEMO_TEXT = (
@@ -120,7 +123,8 @@ def frames_from_update(update: Any) -> list[dict]:
 
 
 async def stream_frames(
-    graph, payload: dict, thread_id: str, *, demo: bool = False
+    graph, payload: dict, thread_id: str, *, demo: bool = False,
+    capture: dict | None = None,
 ) -> AsyncIterator[dict]:
     """把图的执行过程翻译成契约帧。
 
@@ -130,6 +134,11 @@ async def stream_frames(
     stream_mode 选择：
         "messages" —— 逐 token 增量（需要模型支持流式；Fake 模型可能一次性给出）
         "updates"  —— 每个节点完成后的状态增量，用来识别工具调用/结果
+
+    capture 是一个可选的「旁路记账本」：
+        落轮需要完整回答，但帧流是只读的一次性消费。传一个 dict 进来，
+        在发帧的同时累计 answer、标记 done/error，比在路由里重新拼 token 更可靠，
+        也不会改变对外帧的形状（契约里 done 不带正文）。
     """
     yield {"type": "start", "traceId": get_trace_id(), "threadId": thread_id}
 
@@ -157,6 +166,8 @@ async def stream_frames(
                 message, _meta = chunk
                 text = getattr(message, "content", "")
                 if isinstance(text, str) and text:
+                    if capture is not None:
+                        capture["answer"] = capture.get("answer", "") + text
                     yield {"type": "token", "text": text}
                 meta_usage = getattr(message, "usage_metadata", None)
                 if meta_usage:
@@ -171,14 +182,137 @@ async def stream_frames(
                         yield frame
     except Exception as exc:  # noqa: BLE001 — 任何异常都要转成 error 帧，不能让流直接断
         log_event("stream_failed", error=type(exc).__name__, detail=str(exc)[:200])
+        if capture is not None:
+            capture["failed"] = True
         yield {"type": "error", "code": "INTERNAL", "message": "生成失败，请稍后重试"}
     finally:
         # done 必须发：缺 done 前端会一直转圈
+        if capture is not None:
+            capture["completed"] = True
         yield {
             "type": "done",
             "usage": usage,
             "elapsedMs": int((time.perf_counter() - started) * 1000),
         }
+
+
+# ── 会话落库（REQ-R-03）：后台旁路，失败不影响对话 ────────────────────────
+
+# 持有后台任务引用，防止 asyncio 把「没人等结果」的任务提前回收。
+# 任务完成后自行移除，集合本身不会无限增长。
+_PERSIST_TASKS: set[asyncio.Task] = set()
+
+# 落轮是「回答已完整送达」之后的动作，不需要长超时；
+# 2s 足够本地 HTTP 往返，超时就直接放弃（下一轮仍会按 seq 幂等重试）。
+_PERSIST_TIMEOUT_SECONDS = 2.0
+
+
+def _next_turn_seq(thread_id: str) -> int:
+    """取该会话下一个轮次号：以 Java 已存轮次的最大 seq + 1 为准。
+
+    为什么不信进程内计数？
+        AI 重启后 checkpoint 会丢，但 Java 的会话轮次还在；
+        以库为准能让 seq 在重启后继续递增，也避免重复写入被 UNIQUE 静默吞掉。
+    """
+    body = app_client.get_json(
+        f"/internal/v1/feynman/sessions/{thread_id}/turns",
+        timeout=_PERSIST_TIMEOUT_SECONDS,
+    )
+    turns = ((body.get("data") or {}).get("turns")) or []
+    return max((int(turn.get("seq") or 0) for turn in turns), default=0) + 1
+
+
+def _persist_turn(thread_id: str, source_id: int, page: int, question: str, answer: str) -> None:
+    """把一轮问答写进 Java 主库（同步实现，由线程池执行）。
+
+    失败只记日志：历史列表是「回看」能力，丢一轮不会影响当前回答；
+    反过来为了写历史而让请求失败，等于把旁路做成了主链路。
+    日志只记长度与 seq，不打印问答正文（与 Java 侧口径一致）。
+    """
+    try:
+        seq = _next_turn_seq(thread_id)
+        app_client.post_json(
+            "/internal/v1/feynman/turns",
+            {
+                "threadId": thread_id,
+                "sourceId": source_id,
+                "page": page,
+                "seq": seq,
+                "question": question,
+                "answer": answer,
+            },
+            timeout=_PERSIST_TIMEOUT_SECONDS,
+        )
+        log_event(
+            "feynman_turn_persisted", threadId=thread_id, seq=seq,
+            qLen=len(question), aLen=len(answer),
+        )
+    except Exception as exc:  # noqa: BLE001 — 落轮是旁路，任何失败都不阻断对话
+        log_event(
+            "feynman_turn_persist_failed", threadId=thread_id,
+            error=type(exc).__name__,
+        )
+
+
+def _schedule_turn_persist(thread_id: str, source_id: int, page: int,
+                           question: str, answer: str) -> None:
+    """fire-and-forget：在线程池里跑同步 httpx，不占用事件循环。"""
+    task = asyncio.create_task(
+        asyncio.to_thread(_persist_turn, thread_id, source_id, page, question, answer)
+    )
+    _PERSIST_TASKS.add(task)
+    task.add_done_callback(_PERSIST_TASKS.discard)
+
+
+# ── 冷启动回填（REQ-R-04）：检查点丢失时从 Java 恢复上下文 ────────────────
+
+
+def _persisted_turns(thread_id: str) -> list[dict]:
+    """读取该会话在 Java 已落库的轮次（冷启动回填用）。
+
+    失败返回空列表而不是抛异常：
+        回填是「锦上添花」——读不到历史照样能回答本轮问题；
+        若让读历史失败把对话拦住，等于把旁路做成了主链路。
+    """
+    try:
+        body = app_client.get_json(
+            f"/internal/v1/feynman/sessions/{thread_id}/turns",
+            timeout=_PERSIST_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:  # noqa: BLE001 — 读历史失败只能降级，不能阻断对话
+        log_event("feynman_backfill_failed", threadId=thread_id, error=type(exc).__name__)
+        return []
+    turns = ((body.get("data") or {}).get("turns")) or []
+    return [turn for turn in turns if isinstance(turn, dict)]
+
+
+async def _checkpoint_empty(graph, thread_id: str) -> bool:
+    """判断该 thread 的检查点里是否已有消息。
+
+    InMemorySaver 在进程重启后是空的；但若进程内已经聊过，
+    检查点里一定有 messages。只有「真的空」才回填，
+    否则 add_messages 的追加语义会把历史重复塞进上下文。
+    """
+    try:
+        snapshot = await graph.aget_state({"configurable": {"thread_id": thread_id}})
+    except Exception:  # noqa: BLE001 — 读检查点失败按「空」处理，最多多回填一次
+        return True
+    values = getattr(snapshot, "values", None) or {}
+    return not values.get("messages")
+
+
+def _replay_messages(turns: list[dict], current: str) -> list:
+    """把落库轮次还原成 Human/AI 交替的消息序列，末尾接本轮提问。"""
+    history: list = []
+    for turn in turns:
+        question = str(turn.get("question") or "").strip()
+        answer = str(turn.get("answer") or "").strip()
+        if question:
+            history.append(HumanMessage(content=question))
+        if answer:
+            history.append(AIMessage(content=answer))
+    history.append(HumanMessage(content=current))
+    return history
 
 
 @router.post("/feynman/chat")
@@ -205,15 +339,30 @@ async def chat(payload: ChatRequest, request: Request):
         topic=payload.topic,
     )
 
-    if not settings.llm_configured:
-        generator = stream_frames(None, dict(state), thread_id, demo=True)
-    else:
+    demo_mode = not settings.llm_configured
+    if not demo_mode:
         try:
             graph = get_compiled_graph()
         except LLMNotConfigured:
-            generator = stream_frames(None, dict(state), thread_id, demo=True)
-        else:
-            generator = stream_frames(graph, dict(state), thread_id)
+            demo_mode = True
+
+    if demo_mode:
+        generator = stream_frames(None, dict(state), thread_id, demo=True)
+    else:
+        payload_state = dict(state)
+        # 冷启动回填：进程重启后检查点为空，但 Java 里还有完整轮次。
+        # 只在「检查点为空 + 库里确有轮次」时补一次，避免重复追加历史。
+        if await _checkpoint_empty(graph, thread_id):
+            turns = await asyncio.to_thread(_persisted_turns, thread_id)
+            if turns:
+                payload_state["messages"] = _replay_messages(
+                    turns, payload_state["messages"][0].content
+                )
+                log_event("feynman_backfill", threadId=thread_id, turns=len(turns))
+
+        # 落轮用的旁路记账本：由 stream_frames 在发帧时累计
+        capture: dict[str, Any] = {"answer": "", "completed": False, "failed": False}
+        generator = stream_frames(graph, payload_state, thread_id, capture=capture)
 
     async def ndjson() -> AsyncIterator[str]:
         """逐帧写回；客户端断开时停止消费图，避免继续烧模型。
@@ -223,9 +372,11 @@ async def chat(payload: ChatRequest, request: Request):
             继续跑图会一直调用模型直到 END。这里主动 break 并 aclose 生成器，
             让 LangGraph 的异步生成器及时收尾。
         """
+        disconnected = False
         try:
             async for frame in generator:
                 if await request.is_disconnected():
+                    disconnected = True
                     log_event("chat_client_disconnected", threadId=thread_id)
                     break
                 yield json.dumps(frame, ensure_ascii=False) + "\n"
@@ -233,6 +384,24 @@ async def chat(payload: ChatRequest, request: Request):
             aclose = getattr(generator, "aclose", None)
             if aclose is not None:
                 await aclose()
+
+        # 只有「完整回答 + 未断开 + 非演示」才落轮：
+        # 断开时答案可能是半截，存下来会污染历史；演示模式没有真实问答。
+        if (
+            not demo_mode
+            and not disconnected
+            and capture.get("completed")
+            and not capture.get("failed")
+        ):
+            answer = str(capture.get("answer") or "").strip()
+            if answer:
+                # threadId 已经在上面校验/生成过，这里解析出的 source/page 即权威归属
+                parsed = _THREAD_RE.match(thread_id)
+                source_id = int(parsed.group(1)) if parsed else 0
+                page = int(parsed.group(2)) if parsed else 0
+                _schedule_turn_persist(
+                    thread_id, source_id, page, payload.message, answer
+                )
 
     log_event("chat_start", threadId=thread_id, mode=payload.mode)
     return StreamingResponse(

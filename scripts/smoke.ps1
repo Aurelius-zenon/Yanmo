@@ -103,13 +103,13 @@ try {
     Add-Result 'due-cards-api' ($due.ok -eq $true) ("due=" + $due.data.Count)
 
     # ── 5) 页面：已迁移 200 / 未迁移 404（绞杀期语义）──────────────────────
-    foreach ($p in @('/', '/review', '/import', '/reader/1')) {
+    foreach ($p in @('/', '/review', '/import', '/reader/1', '/tracker')) {
         $code = 0
         try { $code = (Invoke-WebRequest -Uri "$base$p" -UseBasicParsing -TimeoutSec 5).StatusCode }
         catch { $code = $_.Exception.Response.StatusCode.value__ }
         Add-Result "page$p" ($code -eq 200) "status=$code"
     }
-    foreach ($p in @('/search', '/tracker')) {
+    foreach ($p in @('/search')) {
         $code = 0
         try { $code = (Invoke-WebRequest -Uri "$base$p" -UseBasicParsing -TimeoutSec 5).StatusCode }
         catch { $code = $_.Exception.Response.StatusCode.value__ }

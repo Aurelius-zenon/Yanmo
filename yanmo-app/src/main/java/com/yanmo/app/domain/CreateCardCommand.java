@@ -18,6 +18,17 @@ public record CreateCardCommand(
         long sourceId,
         int page,
         String cardType,
-        String idempotencyKey
+        String idempotencyKey,
+        /**
+         * 可选：凝神 mind JSON 对象（来自 condense-mind-card spec）。
+         * null 时 KnowledgeGraphService 自动跳过 KG 写入。
+         */
+        Object mind
 ) {
+
+    /** 兼容旧调用（不带 mind）。 */
+    public CreateCardCommand(String front, String back, String chapter, long sourceId,
+                             int page, String cardType, String idempotencyKey) {
+        this(front, back, chapter, sourceId, page, cardType, idempotencyKey, null);
+    }
 }

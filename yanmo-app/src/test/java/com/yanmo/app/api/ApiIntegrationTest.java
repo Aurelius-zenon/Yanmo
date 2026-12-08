@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -64,6 +66,9 @@ class ApiIntegrationTest {
 
     @Autowired
     private ObjectMapper mapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String token;
 
@@ -151,6 +156,63 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
+    // ── 续读（阅读进度） ──────────────────────────────────────────────────────
+
+    @Test
+    void reading_progress_is_404_until_first_save_then_upserts() throws Exception {
+        // 其它用例可能已写过进度；先清干净，保证「首次打开」语义稳定
+        jdbc.update("DELETE FROM reading_progress WHERE source_id = 1");
+
+        mvc.perform(get("/api/documents/1/progress").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("READING_PROGRESS_NOT_FOUND"));
+
+        mvc.perform(put("/api/documents/1/progress").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":6,\"blockAnchor\":12,\"scrollRatio\":0.42,\"mode\":\"scroll\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageNumber").value(6))
+                .andExpect(jsonPath("$.data.blockAnchor").value(12))
+                .andExpect(jsonPath("$.data.mode").value("scroll"));
+
+        // 第二次写入是覆盖，不是新增
+        mvc.perform(put("/api/documents/1/progress").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":2,\"blockAnchor\":3,\"scrollRatio\":0.75,\"mode\":\"scroll\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageNumber").value(2));
+
+        mvc.perform(get("/api/documents/1/progress").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageNumber").value(2))
+                .andExpect(jsonPath("$.data.blockAnchor").value(3))
+                .andExpect(jsonPath("$.data.scrollRatio").value(0.75));
+
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM reading_progress WHERE source_id = 1", Integer.class));
+    }
+
+    @Test
+    void reading_progress_clamps_out_of_range_values() throws Exception {
+        mvc.perform(put("/api/documents/1/progress").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":-3,\"blockAnchor\":-1,\"scrollRatio\":9,\"mode\":\"weird\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageNumber").value(0))
+                .andExpect(jsonPath("$.data.blockAnchor").value(0))
+                .andExpect(jsonPath("$.data.scrollRatio").value(0.0))
+                .andExpect(jsonPath("$.data.mode").value("page"));
+    }
+
+    @Test
+    void reading_progress_for_unknown_document_is_404() throws Exception {
+        mvc.perform(put("/api/documents/999/progress").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageNumber\":1,\"blockAnchor\":0,\"scrollRatio\":0,\"mode\":\"page\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
     // ── 内部接口 ─────────────────────────────────────────────────────────────
 
     @Test
@@ -171,6 +233,146 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.page").value(2))
                 .andExpect(jsonPath("$.data.text").value(org.hamcrest.Matchers.containsString("求法")));
+    }
+
+    // ── 费曼会话落轮 ─────────────────────────────────────────────────────────
+
+    @Test
+    void feynman_turns_append_and_are_idempotent() throws Exception {
+        // 连发三轮：seq 1..3 应依次入库，turn_count 同步增长
+        for (int seq = 1; seq <= 3; seq++) {
+            mvc.perform(post("/internal/v1/feynman/turns")
+                            .header("X-Internal-Token", "test-internal-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(feynmanTurnPayload(seq)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.turnCount").value(seq));
+        }
+
+        // 重发第 3 轮：UNIQUE(thread_id, seq) 让写入变成空操作，轮数不变
+        mvc.perform(post("/internal/v1/feynman/turns")
+                        .header("X-Internal-Token", "test-internal-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(feynmanTurnPayload(3)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.turnCount").value(3));
+
+        assertEquals(3, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM feynman_turn WHERE thread_id = 'feynman:1:2'", Integer.class));
+        assertEquals(3, jdbc.queryForObject(
+                "SELECT turn_count FROM feynman_session WHERE thread_id = 'feynman:1:2'", Integer.class));
+
+        // 冷启动回填按 seq 升序取回，首问摘要作为会话标题
+        mvc.perform(get("/internal/v1/feynman/sessions/feynman:1:2/turns")
+                        .header("X-Internal-Token", "test-internal-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.turns.length()").value(3))
+                .andExpect(jsonPath("$.data.turns[0].seq").value(1))
+                .andExpect(jsonPath("$.data.turns[0].question").value("第 1 问"))
+                .andExpect(jsonPath("$.data.turns[2].seq").value(3));
+        assertEquals("第 1 问", jdbc.queryForObject(
+                "SELECT title FROM feynman_session WHERE thread_id = 'feynman:1:2'", String.class));
+    }
+
+    @Test
+    void feynman_turn_thread_mismatch_is_422() throws Exception {
+        // threadId 指向资料 1 的第 2 页，body 却声称资料 2：放行会污染另一篇的历史
+        mvc.perform(post("/internal/v1/feynman/turns")
+                        .header("X-Internal-Token", "test-internal-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"threadId":"feynman:1:2","sourceId":2,"page":2,"seq":1,
+                                 "question":"问","answer":"答"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM feynman_turn", Integer.class));
+    }
+
+    @Test
+    void feynman_turns_with_invalid_thread_is_422() throws Exception {
+        mvc.perform(get("/internal/v1/feynman/sessions/bad-thread/turns")
+                        .header("X-Internal-Token", "test-internal-token"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void feynman_sessions_list_and_detail_feed_the_reader_panel() throws Exception {
+        // 独立造一段 source=2 的会话，避免与其它用例的 feynman:1:2 相互影响
+        jdbc.update("DELETE FROM feynman_turn WHERE thread_id = 'feynman:2:4'");
+        jdbc.update("DELETE FROM feynman_session WHERE thread_id = 'feynman:2:4'");
+        for (int seq = 1; seq <= 2; seq++) {
+            mvc.perform(post("/internal/v1/feynman/turns")
+                            .header("X-Internal-Token", "test-internal-token")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"threadId":"feynman:2:4","sourceId":2,"page":4,"seq":%d,
+                                     "question":"数据 %d 问","answer":"数据 %d 答"}
+                                    """.formatted(seq, seq, seq)))
+                    .andExpect(status().isOk());
+        }
+
+        // 列表：页码、轮数、首问摘要都要能给右栏直接渲染
+        mvc.perform(get("/api/feynman/sessions").param("sourceId", "2").param("limit", "5")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].threadId").value("feynman:2:4"))
+                .andExpect(jsonPath("$.data[0].page").value(4))
+                .andExpect(jsonPath("$.data[0].turnCount").value(2))
+                .andExpect(jsonPath("$.data[0].title").value("数据 1 问"));
+
+        // 详情：一次拿到会话摘要与全部轮次（点击旧谈后直接渲染）
+        mvc.perform(get("/api/feynman/sessions/feynman:2:4")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.session.page").value(4))
+                .andExpect(jsonPath("$.data.turns.length()").value(2))
+                .andExpect(jsonPath("$.data.turns[1].seq").value(2));
+
+        // 合法格式但没聊过 → 404，前端据此提示而不是渲染空对话
+        mvc.perform(get("/api/feynman/sessions/feynman:2:9")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("FEYNMAN_SESSION_NOT_FOUND"));
+    }
+
+    @Test
+    void feynman_sessions_reject_bad_params() throws Exception {
+        mvc.perform(get("/api/feynman/sessions").param("sourceId", "0")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+
+        mvc.perform(get("/api/feynman/sessions/bad-thread")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void feynman_turn_truncates_oversized_text() throws Exception {
+        jdbc.update("DELETE FROM feynman_turn WHERE thread_id = 'feynman:2:6'");
+        jdbc.update("DELETE FROM feynman_session WHERE thread_id = 'feynman:2:6'");
+
+        String question = "问".repeat(20_001);
+        String answer = "答".repeat(20_001);
+        mvc.perform(post("/internal/v1/feynman/turns")
+                        .header("X-Internal-Token", "test-internal-token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(java.util.Map.of(
+                                "threadId", "feynman:2:6", "sourceId", 2, "page", 6, "seq", 1,
+                                "question", question, "answer", answer))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.turnCount").value(1));
+
+        // 超长按不可信文本截断，而不是 413/422 拒绝整轮
+        assertEquals(20_000, jdbc.queryForObject(
+                "SELECT LENGTH(question) FROM feynman_turn WHERE thread_id = 'feynman:2:6'", Integer.class));
+        assertEquals(20_000, jdbc.queryForObject(
+                "SELECT LENGTH(answer) FROM feynman_turn WHERE thread_id = 'feynman:2:6'", Integer.class));
     }
 
     // ── 卡片与复习 ───────────────────────────────────────────────────────────
@@ -416,5 +618,13 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return mapper.readTree(body).path("data").path("cardId").asLong();
+    }
+
+    /** 构造落轮请求体：threadId 与 sourceId/page 自洽，便于覆盖幂等与排序。 */
+    private String feynmanTurnPayload(int seq) {
+        return """
+                {"threadId":"feynman:1:2","sourceId":1,"page":2,"seq":%d,
+                 "question":"第 %d 问","answer":"第 %d 答"}
+                """.formatted(seq, seq, seq);
     }
 }

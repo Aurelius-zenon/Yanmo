@@ -2,11 +2,15 @@ package com.yanmo.app.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yanmo.app.api.dto.ChatRequest;
+import com.yanmo.app.api.dto.FeynmanSessionDetailView;
+import com.yanmo.app.api.dto.FeynmanSessionView;
 import com.yanmo.app.api.dto.SaveCardRequest;
 import com.yanmo.app.common.ApiException;
 import com.yanmo.app.common.ErrorCode;
 import com.yanmo.app.common.OkEnvelope;
 import com.yanmo.app.common.TraceContext;
+import com.yanmo.app.domain.FeynmanSessionRow;
+import com.yanmo.app.domain.FeynmanSessionService;
 import com.yanmo.app.integration.AiClient;
 import com.yanmo.app.integration.StreamRelay;
 import jakarta.validation.Valid;
@@ -16,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,10 +58,13 @@ public class FeynmanController {
     /** 上游流“多久没数据”判死；与 application.yml 的 stream-idle-timeout-ms 对应。 */
     private final long streamIdleTimeoutMs;
     private final AiClient aiClient;
+    private final FeynmanSessionService feynmanSessions;
 
     public FeynmanController(AiClient aiClient,
+                             FeynmanSessionService feynmanSessions,
                              com.yanmo.app.config.YanmoProperties props) {
         this.aiClient = aiClient;
+        this.feynmanSessions = feynmanSessions;
         this.streamIdleTimeoutMs = Math.max(5000, props.ai().streamIdleTimeoutMs());
     }
 
@@ -134,6 +142,33 @@ public class FeynmanController {
         String userId = authentication == null ? "owner" : authentication.getName();
         JsonNode upstream = aiClient.getJson("/internal/v1/feynman/cards", "sourceId=" + sourceId, userId, traceId);
         return OkEnvelope.of(upstream.path("data"), traceId);
+    }
+
+    /**
+     * 本卷旧谈列表（右栏「旧谈 · 本卷」）。
+     *
+     * <p>数据直接读 Java 主库，不再绕 AI：会话轮次本就由 Java 独占写入，
+     * 列表只是同一张表的倒序查询，绕一圈只会多一个故障点。</p>
+     */
+    @GetMapping("/sessions")
+    public OkEnvelope<List<FeynmanSessionView>> sessions(@RequestParam long sourceId,
+                                                         @RequestParam(defaultValue = "20") int limit) {
+        List<FeynmanSessionView> list = feynmanSessions.listBySource(sourceId, limit).stream()
+                .map(FeynmanSessionView::of)
+                .toList();
+        return OkEnvelope.of(list);
+    }
+
+    /**
+     * 单段旧谈的完整轮次。
+     *
+     * <p>返回 404 而不是空数组：点开一条「已经不存在的旧谈」应当提示，
+     * 而不是渲染一个空对话让用户对着空白页发问。</p>
+     */
+    @GetMapping("/sessions/{threadId}")
+    public OkEnvelope<FeynmanSessionDetailView> session(@PathVariable String threadId) {
+        FeynmanSessionRow session = feynmanSessions.requireSession(threadId);
+        return OkEnvelope.of(FeynmanSessionDetailView.of(session, feynmanSessions.turns(threadId)));
     }
 
     /**

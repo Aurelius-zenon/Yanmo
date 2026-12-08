@@ -37,13 +37,16 @@ public class CardService {
     private final CardRepository cards;
     private final ReviewRepository reviews;
     private final SourceRepository sources;
+    private final KnowledgeGraphService kg;
     private final JdbcTemplate jdbc;
 
     public CardService(CardRepository cards, ReviewRepository reviews,
-                       SourceRepository sources, JdbcTemplate jdbc) {
+                       SourceRepository sources, KnowledgeGraphService kg,
+                       JdbcTemplate jdbc) {
         this.cards = cards;
         this.reviews = reviews;
         this.sources = sources;
+        this.kg = kg;
         this.jdbc = jdbc;
     }
 
@@ -82,7 +85,40 @@ public class CardService {
         // 新卡立刻进入待复习队列（与 Python 侧 schedule_new_card 语义一致）
         reviews.insertPending(cardId);
 
+        // ── KG 增量写入（同事务） ─────────────────────────────────────
+        // mind 来自 condense-mind-card spec 的 network 部分；
+        // Python 侧未实现凝神时 cmd.mind() 为 null，kgService 自动跳过。
+        // 任何数据库层异常都会触发整体回滚（卡片 + KG 一起回滚），
+        // 保证 REQ-KG-01 的「同事务」语义。
+        if (cmd.mind() != null) {
+            kg.incrementFromMind(cmd.mind(), cardId, cmd.sourceId(), cmd.page());
+        }
+
         return new CreateCardResult(cardId, true);
+    }
+
+    // ── M3：硬删卡片 ──────────────────────────────────────────────
+
+    /**
+     * 真删一张卡片（不经过废纸篓）。
+     *
+     * <p>同事务级联清理：cards + FTS + reviews + card_idempotency → KG 五表。
+     * 软删不动 KG（可恢复）；硬删彻底清理。</p>
+     *
+     * @return true 删成功；false 卡片不存在
+     */
+    @Transactional
+    public boolean hardDelete(long cardId) {
+        Long sourceId = cards.hardDelete(cardId);
+        if (sourceId == null) return false;
+
+        // 级联清理关联表
+        jdbc.update("DELETE FROM reviews WHERE card_id=?", cardId);
+        jdbc.update("DELETE FROM card_idempotency WHERE card_id=?", cardId);
+
+        // KG 五表级联：card_node + edge + 孤立节点 + bump 快照
+        kg.purgeCardImpact(cardId, sourceId);
+        return true;
     }
 
     /**

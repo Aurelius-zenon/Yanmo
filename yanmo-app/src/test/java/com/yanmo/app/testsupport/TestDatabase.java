@@ -58,6 +58,10 @@ public final class TestDatabase {
     public static void seed(Fixture fixture) {
         try (Connection connection = open(fixture.dbFile()); Statement statement = connection.createStatement()) {
             statement.executeUpdate("DELETE FROM card_idempotency");
+            // 会话轮次与阅读进度是 Java 启动时补齐的表：先清轮次再清会话，
+            // 虽然当前没有外键，但保持「子表 → 父表」的清理顺序便于以后加约束。
+            statement.executeUpdate("DELETE FROM feynman_turn");
+            statement.executeUpdate("DELETE FROM feynman_session");
             statement.executeUpdate("DELETE FROM reviews");
             statement.executeUpdate("DELETE FROM cards_fts");
             statement.executeUpdate("DELETE FROM cards");

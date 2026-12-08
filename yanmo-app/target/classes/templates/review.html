@@ -4,6 +4,7 @@
 <body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative page-ready">
 
 <div th:replace="~{fragments/base :: audioShell}"></div>
+<div th:replace="~{fragments/base :: trashUi}"></div>
 
 <!-- 远山：与书案同一套层叠，复习时不喧宾夺主 -->
 <div class="mountain-fade-in pointer-events-none absolute inset-0 z-0 overflow-hidden mix-blend-multiply">
@@ -40,7 +41,8 @@
     <div class="flex items-center gap-6">
         <a href="/" class="text-ink-light hover:text-ink-dark transition-colors flex items-center gap-1 font-serif text-sm">← 退卷 (归案)</a>
         <div class="w-px h-4 bg-ink-pale"></div>
-        <span class="font-serif text-ink-dark font-bold">FSRS 间隔复习</span>
+        <span class="font-serif text-ink-dark font-bold tracking-[0.2em]">温故知新</span>
+        <span class="font-sans text-[10px] text-ink-light border border-ink-pale/50 px-1.5 py-0.5">FSRS</span>
     </div>
     <div class="flex items-center gap-6">
         <div class="text-xs font-sans text-ink-light tracking-widest hidden md:block" data-tip="今日复习总专注用时">
@@ -56,46 +58,72 @@
 <main class="flex-1 flex items-start justify-center p-10 relative z-10 overflow-y-auto custom-scrollbar">
     <div id="review-content" class="w-full max-w-6xl flex gap-12 transition-all duration-500">
         <div class="flex-1 relative min-w-0">
-            <div class="absolute -top-7 left-0 right-0 h-0.5 bg-ink-pale/30">
-                <div id="progress-bar" class="h-0.5 bg-seal w-0 transition-all duration-500"></div>
+            <!-- 收匣：筛选与废纸篓 -->
+            <div class="rv-toolbar">
+                <div class="flex items-center gap-3">
+                    <button id="fav-filter" type="button" class="chip-btn">只看收藏</button>
+                    <span id="due-count" class="font-sans text-[10.5px] text-ink-light tracking-widest">— 帖待温顾</span>
+                </div>
+                <button type="button" class="link-btn trash-trigger">废纸篓 · 0</button>
             </div>
 
-            <div class="zen-card p-12 min-h-[500px] flex flex-col transition-all duration-300" id="card-element">
-                <div class="mb-10 flex-1">
-                    <div class="flex justify-between items-start mb-6 border-b border-ink-pale pb-4">
-                        <div class="flex items-center gap-3">
-                            <span id="card-subject" class="text-xs font-serif text-seal px-2 py-0.5 border border-seal rounded-sm">—</span>
+            <!-- 翻面卡：正面原句 / 背面原文·批注 或 问答对话 -->
+            <div class="rv-stage" id="rv-stage">
+                <div class="card-flip" id="card-flip" tabindex="0" aria-label="温顾卡片，点击翻面">
+                    <div class="card-inner">
+                        <div class="rv-face front">
+                            <div class="book-actions">
+                                <button type="button" class="stamp-btn" data-act="fav" aria-label="收藏此卡">藏</button>
+                                <button type="button" class="stamp-btn dark" data-act="del" aria-label="删除此卡">删</button>
+                            </div>
+                            <div class="rv-face-top">
+                                <div class="flex items-center gap-2">
+                                    <span class="rv-tag" id="card-type-tag">—</span>
+                                    <span class="rv-tag jade" id="card-subject">—</span>
+                                </div>
+                                <span class="rv-sub" id="card-sub">—</span>
+                            </div>
+                            <div class="rv-front" id="card-front"></div>
+                            <div class="rv-flip-hint">点击翻面 · 空格</div>
                         </div>
-                        <span id="card-chapter" class="text-xs text-ink-light font-sans"></span>
-                    </div>
 
-                    <h3 id="card-front" class="font-serif text-xl text-ink-dark leading-relaxed font-bold mb-6"></h3>
-
-                    <div id="card-note" class="bg-paper-dark p-4 font-sans text-xs text-ink-base border-l-2 border-ink-light italic"></div>
-                </div>
-
-                <div id="action-area" class="text-center mt-auto pt-8">
-                    <button id="flip-btn" type="button" class="ink-btn font-serif text-sm text-paper px-10 py-3 transition-colors relative">
-                        <div class="ink-btn-bg" data-stroke="3"></div>
-                        <span class="relative z-10 font-bold tracking-widest">翻阅解析 (Space)</span>
-                    </button>
-                </div>
-
-                <!-- 用 style.display 控制显隐：Tailwind 的 hidden 与 flex 同时存在时会被后者的 display:flex 覆盖 -->
-                <div id="answer-area" class="flex-col" style="display:none">
-                    <div class="border-t border-ink-pale/50 pt-8 mb-10 text-sm" id="card-answer"></div>
-
-                    <div id="rating-area" class="mt-auto pt-4 flex flex-col items-center gap-3">
-                        <div class="flex items-center gap-3">
-                            <button type="button" data-rating="1" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">忘了</button>
-                            <button type="button" data-rating="2" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">模糊</button>
-                            <button type="button" data-rating="3" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">记得</button>
-                            <button type="button" data-rating="4" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">通透</button>
+                        <div class="rv-face back">
+                            <div class="book-actions">
+                                <button type="button" class="stamp-btn" data-act="fav" aria-label="收藏此卡">藏</button>
+                                <button type="button" class="stamp-btn dark" data-act="del" aria-label="删除此卡">删</button>
+                            </div>
+                            <div class="rv-face-top">
+                                <div class="flex items-center gap-2">
+                                    <span class="rv-tag" id="card-type-tag-back">—</span>
+                                    <span class="rv-tag jade" id="card-subject-back">—</span>
+                                </div>
+                                <span class="rv-sub" id="card-sub-back">—</span>
+                            </div>
+                            <div class="rv-answer" id="card-answer"></div>
+                            <div class="rv-cite" id="card-cite"></div>
                         </div>
-                        <p class="font-sans text-[10px] text-ink-light">按用时自动折算也可：<button type="button" id="auto-rate" class="underline decoration-dotted hover:text-ink-dark">论道无误，下一卷 →</button></p>
-                        <a id="back-to-source" href="#" class="font-sans text-[10px] text-ink-light hover:text-seal transition-colors hidden">回到原文 →</a>
                     </div>
                 </div>
+            </div>
+
+            <p id="filter-empty" class="font-sans text-xs text-ink-light tracking-widest text-center mt-6" hidden>当前筛选下暂无收藏，取消筛选可继续温顾。</p>
+
+            <div id="action-area" class="text-center mt-6">
+                <button id="flip-btn" type="button" class="ink-btn font-serif text-sm text-paper px-10 py-3 transition-colors relative">
+                    <div class="ink-btn-bg" data-stroke="3"></div>
+                    <span class="relative z-10 font-bold tracking-widest">翻阅解析 (Space)</span>
+                </button>
+            </div>
+
+            <div id="rating-area" class="mt-6 flex flex-col items-center gap-3" style="display:none">
+                <div class="flex items-center gap-3">
+                    <button type="button" data-rating="1" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">忘了</button>
+                    <button type="button" data-rating="2" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">模糊</button>
+                    <button type="button" data-rating="3" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">记得</button>
+                    <button type="button" data-rating="4" class="rate-btn border border-ink-pale px-4 py-2 font-serif text-xs text-ink-base hover:border-seal hover:text-seal transition-colors">通透</button>
+                </div>
+                <p class="font-sans text-[10px] text-ink-light">按用时自动折算也可：<button type="button" id="auto-rate" class="underline decoration-dotted hover:text-ink-dark">论道无误，下一卷 →</button></p>
+                <a id="back-to-source" href="#" class="font-sans text-[10px] text-ink-light hover:text-seal transition-colors hidden">回到原文 →</a>
             </div>
         </div>
 
@@ -132,9 +160,24 @@
             <div class="ink-btn-bg" data-stroke="1"></div>
             <span class="relative z-10 font-bold tracking-widest">归案 (返回主页)</span>
         </a>
+        <button type="button" class="link-btn trash-trigger mt-7">废纸篓 · 0</button>
     </div>
 </main>
 
+<style>
+    /* 卡片背面：markdown 的最小排版（内容已由 ink-markdown.js 转义） */
+    .ink-card-answer p { margin: 0 0 .7rem; line-height: 1.95; }
+    .ink-card-answer strong { color: #8C2220; font-weight: 700; letter-spacing: .04em; }
+    .ink-card-answer em { color: #3A3A3A; }
+    .ink-card-answer ul, .ink-card-answer ol { margin: 0 0 .7rem; padding-left: 1.3em; }
+    .ink-card-answer ul { list-style: disc; }
+    .ink-card-answer ol { list-style: decimal; }
+    .ink-card-answer li { margin-bottom: .2rem; line-height: 1.9; }
+    .ink-card-answer code { font-family: ui-monospace, monospace; font-size: .85em; background: #EAE8E0; padding: 0 .25em; }
+    .ink-card-answer blockquote { margin: 0 0 .7rem; padding: .55rem .9rem; border-left: 2px solid rgba(140,34,32,.45); background: rgba(140,34,32,.04); }
+</style>
+
+<script th:src="@{/static/ink-markdown.js}"></script>
 <script th:src="@{/static/review-page.js}"></script>
 </body>
 </html>

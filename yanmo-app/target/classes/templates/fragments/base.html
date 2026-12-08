@@ -20,46 +20,42 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${title} + ' - 研墨'">研墨</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" th:href="@{/static/vendor/tailwind.css}">
     <script th:src="@{/static/ink-strokes.js}"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+    <!-- 水墨按钮 hover 朱色墨染（全站生效：书案/温顾/阅读/登录） -->
+    <script th:src="@{/static/ink-btn-effect.js}"></script>
+    <!-- 站内无刷新跳转：文档不销毁，音乐零交互续播（含页面生命周期清理） -->
+    <script th:src="@{/static/spa-nav.js}"></script>
+    <!-- 后台研磨任务：全站轮询，完成时弹水墨提示（切页/刷新不影响服务端索引） -->
+    <script th:src="@{/static/ingest-notify.js}"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Zhi+Mang+Xing&display=swap"
+          rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" th:href="@{/static/style.css}">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        paper: { DEFAULT: '#F5F4F0', light: '#FDFCF9', dark: '#EAE8E0', border: '#D1CDBC' },
-                        ink: { dark: '#111111', base: '#3A3A3A', light: '#767676', pale: '#D1D1D1' },
-                        seal: { DEFAULT: '#8C2220', light: '#A83B39' },
-                        jade: { DEFAULT: '#5D7A6A', light: '#7B9A89' }
-                    },
-                    fontFamily: {
-                        serif: ['"Noto Serif SC"', 'serif'],
-                        sans: ['"Noto Sans SC"', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
 </th:block>
 
-<!-- 持久化音频外壳：全站共用 -->
+<!-- 持久化音频外壳：全站共用（听雨 · 迷你版） -->
 <th:block th:fragment="audioShell">
     <div class="fixed bottom-4 right-4 z-[200] flex items-end gap-2" style="pointer-events: auto;">
         <button id="yanmo-audio-shell-show" type="button" onclick="window.toggleYanMoAudioShell(false)"
                 class="hidden rounded-full border border-ink-pale/30 bg-paper/88 px-3 py-2 font-serif text-sm text-ink-dark backdrop-blur-sm transition-colors hover:border-seal hover:text-seal"
-                aria-controls="yanmo-audio-shell" aria-label="展开迷你播放器">乐</button>
-        <div id="yanmo-audio-shell" data-shell-state="expanded"
-             class="flex items-center gap-3 rounded-full border border-ink-pale/20 bg-paper/88 px-4 py-2 shadow-sm backdrop-blur-sm transition-transform transition-opacity duration-300">
-            <button id="shell-play-btn" type="button" onclick="if(window.audioEngine) window.audioEngine.togglePlay()"
-                    class="font-serif text-lg font-black text-ink-dark transition-colors hover:text-seal">奏</button>
-            <span id="shell-track-name" class="max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap font-serif text-xs text-ink-light">待奏</span>
-            <button type="button" onclick="if(window.audioEngine) window.audioEngine.playNext(true)"
-                    class="font-serif text-sm text-ink-base transition-colors hover:text-ink-dark">转</button>
-            <button id="yanmo-audio-shell-toggle" type="button" onclick="window.toggleYanMoAudioShell(true)"
-                    class="rounded-full border border-transparent px-2 py-1 font-serif text-xs text-ink-light transition-colors hover:border-ink-pale/30 hover:text-ink-dark"
-                    aria-controls="yanmo-audio-shell" aria-label="隐藏迷你播放器">隐</button>
+                aria-controls="yanmo-audio-shell" aria-label="展开迷你播放器">听</button>
+        <div id="yanmo-audio-shell" data-shell-state="expanded" class="player-mini">
+            <span class="listen">听</span>
+            <div class="mini-track" id="miniTrack" role="slider" tabindex="0"
+                 aria-label="播放进度" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+                <div class="mini-line"></div>
+                <div class="mini-done" id="miniDone"></div>
+                <span class="mini-boat" id="miniBoat">
+                    <svg viewBox="0 0 44 24" aria-hidden="true">
+                        <path d="M3 15c6 4 32 4 38 0l-3 3c-5 3-27 3-32 0z" fill="#26302b" stroke="#1a211d" stroke-width="1" stroke-linejoin="round"/>
+                        <path d="M22 15V4" stroke="#1a211d" stroke-width="1.2" stroke-linecap="round"/>
+                        <path d="M22 5l9 7-9 1z" fill="none" stroke="#1a211d" stroke-width="1" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </div>
+            <span class="mini-name" id="miniName">待奏</span>
+            <button id="miniHide" type="button" onclick="window.toggleYanMoAudioShell(true)"
+                    class="link-btn" aria-label="隐藏迷你播放器">隐</button>
         </div>
     </div>
     <script th:src="@{/static/playlist.js}"></script>
@@ -86,25 +82,59 @@
             if (localStorage.getItem('yanmo_audio_shell_hidden') === '1') {
                 window.toggleYanMoAudioShell(true);
             }
-            if (typeof YanMoAudioEngine === 'undefined') return;
-            var origUpdate = YanMoAudioEngine.prototype.updatePlayBtnState;
-            YanMoAudioEngine.prototype.updatePlayBtnState = function (isPlaying) {
-                origUpdate.call(this, isPlaying);
-                var shellBtn = document.getElementById('shell-play-btn');
-                if (shellBtn) shellBtn.innerText = isPlaying ? '息' : '奏';
-            };
-            var origTrack = YanMoAudioEngine.prototype.playNext;
-            YanMoAudioEngine.prototype.playNext = function (userTriggered) {
-                origTrack.call(this, userTriggered);
-                var engine = this;
-                setTimeout(function () {
-                    var track = engine.getCurrentTrack();
-                    var shellName = document.getElementById('shell-track-name');
-                    if (shellName && track) shellName.innerText = track.name || '未知曲目';
-                }, 100);
-            };
+
+            // 迷你版只订阅引擎状态，不再 monkey-patch 引擎方法
+            function renderMini(state) {
+                if (!state) return;
+                var p = state.duration ? (state.currentTime / state.duration * 100) : 0;
+                var boat = document.getElementById('miniBoat');
+                var done = document.getElementById('miniDone');
+                var name = document.getElementById('miniName');
+                var track = document.getElementById('miniTrack');
+                if (boat) boat.style.left = p + '%';
+                if (done) done.style.width = p + '%';
+                if (name) name.textContent = state.track ? (state.track.name || '未知曲目') : '待奏';
+                if (track) {
+                    track.setAttribute('aria-valuemax', Math.round(state.duration || 0));
+                    track.setAttribute('aria-valuenow', Math.round(state.currentTime || 0));
+                }
+            }
+            document.addEventListener('yanmo:audio', function (e) { renderMini(e.detail); },
+                window.YanMoPage ? { signal: window.YanMoPage.signal } : undefined);
+            if (window.audioEngine) renderMini(window.audioEngine.getState());
+
+            var miniTrack = document.getElementById('miniTrack');
+            if (miniTrack) {
+                miniTrack.addEventListener('click', function (ev) {
+                    if (!window.audioEngine) return;
+                    var r = miniTrack.getBoundingClientRect();
+                    var ratio = Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1);
+                    window.audioEngine.seek(ratio * (window.audioEngine.getDuration() || 0));
+                });
+            }
         })();
     </script>
+</th:block>
+
+<!-- 收匣：确认层 / 撤销条 / 废纸篓抽屉（书案与温顾共用） -->
+<th:block th:fragment="trashUi">
+    <div class="confirm-veil" id="confirm-veil">
+        <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <h4 id="confirm-title">移入废纸篓？</h4>
+            <p id="confirm-desc">30 天内可还。</p>
+            <div class="row">
+                <button type="button" class="btn-ghost" id="confirm-cancel">取消</button>
+                <button type="button" class="btn-seal" id="confirm-ok">确认移入</button>
+            </div>
+        </div>
+    </div>
+    <div class="undo-toast" id="undo-toast"><span></span><button type="button"></button></div>
+    <div class="trash-mask" id="trash-mask"></div>
+    <aside class="trash-drawer" id="trash-drawer" aria-label="废纸篓">
+        <header><span>废纸篓</span><button type="button" class="link-btn" id="close-trash">收起</button></header>
+        <div class="body"></div>
+    </aside>
+    <script th:src="@{/static/trash-ui.js}"></script>
 </th:block>
 
 <!-- 通用导航：书案 / 温顾 / 典藏（Java 侧当前只有这三页） -->

@@ -88,7 +88,8 @@ class PageControllerTest {
         mvc.perform(get("/review"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/static/review-page.js")))
-                .andExpect(content().string(containsString("FSRS 间隔复习")));
+                // 旧站水墨版的稳定锚点（卡片舞台），替代旧文案断言
+                .andExpect(content().string(containsString("rv-stage")));
 
         mvc.perform(get("/import"))
                 .andExpect(status().isOk())
@@ -125,8 +126,10 @@ class PageControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
 
+        // /tracker 已迁移到 Java 水墨页，不再是 404 绞杀态
         mvc.perform(get("/tracker"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/static/tracker-page.js")));
 
         mvc.perform(get("/favicon.ico"))
                 .andExpect(status().isNotFound());

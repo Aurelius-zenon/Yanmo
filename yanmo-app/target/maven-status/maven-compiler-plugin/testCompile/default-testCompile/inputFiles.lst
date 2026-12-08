@@ -3,7 +3,12 @@ D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\api\FeynmanProxyTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\api\RagIndexContractTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\config\DataSourceBootstrapTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\db\ChineseTokenizerTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\db\LabelNormalizerTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\db\SchemaBaselineTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\domain\KnowledgeGraphQueryServiceTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\domain\KnowledgeGraphRepositoryTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\domain\KnowledgeGraphServiceTest.java
+D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\domain\SourcePurgeServiceTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\integration\SimpleCircuitBreakerTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\integration\StreamRelayTest.java
 D:\Yanmo-main\yanmo-app\src\test\java\com\yanmo\app\schedule\FsrsGoldenTest.java

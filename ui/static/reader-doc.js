@@ -331,6 +331,13 @@
         el('next-page').disabled = index === pages.length - 1;
 
         updateActiveToc();
+        queueProgressSave(300);
+
+        // 通知右栏「炼化工坊」：当前页变了，旧谈与对话应切到这一页的会话。
+        // 用事件而不是让右栏轮询：分页是本文档的唯一改页入口，出口只留一处。
+        document.dispatchEvent(new CustomEvent('yanmo:reader-page', {
+            detail: { page: index + 1 }
+        }));
     }
 
     function renderAll() {
@@ -415,6 +422,9 @@
             var target = anchorIdx != null ? pageOfBlock(anchorIdx) : currentPage;
             renderPage(target, false);
         }
+
+        // 换阅读方式本身就是"当前位置"的语义变化，顺手记一笔
+        queueProgressSave(300);
     }
 
     var scrollTick = false;
@@ -433,6 +443,8 @@
                 if (tocByIdx[idx]) active = idx;
             }
             if (active != null) setActiveToc(active);
+            // 滚动停止 1.2s 才落库：滚动过程中每帧都写会把接口打满
+            queueProgressSave(1200);
         });
     }
 
@@ -822,6 +834,183 @@
         }, ACOPT);
     }
 
+    /* ---------- 续读：阅读位置 ---------- */
+
+    // 库接口不可用时的兜底副本（REQ-R-08）；正常路径以库里的一行为准
+    var PROGRESS_KEY = 'yanmo:reader-progress:' + sourceId;
+    var progressReady = false;   // 首次定位完成前，自动保存一律丢弃，避免"卷首"覆盖旧位置
+    var progressTimer = null;
+    var progressSent = '';       // 上次成功写入的指纹，避免同一位置反复请求
+    var resumeHintTimer = null;
+
+    /** 当前阅读位置；正文未就绪时返回 null。 */
+    function collectProgress() {
+        if (!blocks.length || !pages.length) return null;
+        return {
+            pageNumber: currentPage,
+            // 翻页模式取本页首块；滚动模式取视口上方第一个块（currentAnchor 已分模式处理）
+            blockAnchor: currentAnchor(),
+            scrollRatio: mode === 'scroll' ? currentScrollRatio() : 0,
+            mode: mode
+        };
+    }
+
+    /** 卷内滚动比例：0 顶部，1 底部；内容不足一屏时为 0。 */
+    function currentScrollRatio() {
+        var wrap = document.querySelector('.paper-wrap');
+        if (!wrap) return 0;
+        var max = wrap.scrollHeight - wrap.clientHeight;
+        if (max <= 0) return 0;
+        return Math.min(1, Math.max(0, wrap.scrollTop / max));
+    }
+
+    /**
+     * 取上次位置：优先库接口，失败或首次（404）时读 localStorage 副本。
+     * 两种情况都拿不到就返回 null，由调用方从卷首开始。
+     */
+    function loadProgress() {
+        return api('/api/documents/' + sourceId + '/progress').then(function (j) {
+            if (j && j.ok && j.data) return j.data;
+            return readLocalProgress();
+        }).catch(function () {
+            return readLocalProgress();
+        });
+    }
+
+    function readLocalProgress() {
+        try {
+            var raw = localStorage.getItem(PROGRESS_KEY);
+            if (!raw) return null;
+            var p = JSON.parse(raw);
+            return (p && typeof p === 'object') ? p : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * 定位到上次位置，返回落点页码；无有效记录返回 -1。
+     *
+     * 优先级：块锚点（换窗口宽度也不会偏）→ 页码 clamp（资料重导入后的兜底）
+     * → 滚动比例（仅滚动模式，锚点找不到时用）。
+     */
+    function restoreProgress(p) {
+        if (!p) return -1;
+
+        var anchor = Number(p.blockAnchor);
+        var hasAnchor = isFinite(anchor) && anchor >= 0 && anchor < blocks.length;
+
+        if (mode === 'scroll') {
+            var wrap = document.querySelector('.paper-wrap');
+            if (wrap) {
+                var node = hasAnchor
+                    ? el('paper-body').querySelector('[data-idx="' + anchor + '"]')
+                    : null;
+                if (node) {
+                    // 不能用 offsetTop：它相对的是 .paper-sheet，不是滚动容器 .paper-wrap
+                    var top = node.getBoundingClientRect().top
+                        - wrap.getBoundingClientRect().top + wrap.scrollTop - 12;
+                    wrap.scrollTop = Math.max(0, top);
+                } else {
+                    var ratio = Number(p.scrollRatio);
+                    if (isFinite(ratio) && ratio > 0) {
+                        wrap.scrollTop = (wrap.scrollHeight - wrap.clientHeight) * Math.min(1, ratio);
+                    }
+                }
+            }
+            updateActiveToc();
+            return hasAnchor ? pageOfBlock(anchor) : 0;
+        }
+
+        var page = Math.floor(Number(p.pageNumber));
+        var target = hasAnchor ? pageOfBlock(anchor)
+            : (isFinite(page) ? Math.min(Math.max(0, page), pages.length - 1) : 0);
+        renderPage(target, false);
+        return target;
+    }
+
+    /**
+     * 写位置：本地副本先落（保底），再写库。
+     * keepalive 只在页面隐藏时使用——普通 fetch 在切标签/锁屏时会被浏览器取消。
+     */
+    function persistProgress(keepalive) {
+        if (!progressReady) return;
+        var payload = collectProgress();
+        if (!payload) return;
+
+        try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(payload)); } catch (e) { /* 隐私模式忽略 */ }
+
+        var fingerprint = payload.pageNumber + '|' + payload.blockAnchor + '|'
+            + payload.scrollRatio.toFixed(4) + '|' + payload.mode;
+        if (fingerprint === progressSent) return;
+
+        var opts = {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        };
+        if (keepalive) opts.keepalive = true;
+
+        fetch('/api/documents/' + sourceId + '/progress', opts).then(function (r) {
+            if (r.ok) progressSent = fingerprint;
+        }).catch(function () { /* 写失败只影响下次续读，不影响本次阅读 */ });
+    }
+
+    /** 防抖保存：翻页 300ms、滚动 1200ms，共用一个计时器（后一次覆盖前一次）。 */
+    function queueProgressSave(delay) {
+        if (!progressReady) return;
+        clearTimeout(progressTimer);
+        progressTimer = setTimeout(function () {
+            progressTimer = null;
+            persistProgress(false);
+        }, delay);
+    }
+
+    function showResumeHint(pageIndex) {
+        var hint = el('resume-hint');
+        if (!hint) return;
+        var text = el('resume-hint-text');
+        if (text) {
+            text.textContent = mode === 'scroll'
+                ? '已续至上次读处'
+                : '已续至第 ' + (pageIndex + 1) + ' 页';
+        }
+        hint.classList.add('on');
+        clearTimeout(resumeHintTimer);
+        resumeHintTimer = setTimeout(hideResumeHint, 8000);
+    }
+
+    function hideResumeHint() {
+        clearTimeout(resumeHintTimer);
+        var hint = el('resume-hint');
+        if (hint) hint.classList.remove('on');
+    }
+
+    /** 「回到卷首」只移动视口，不改存下的进度——下一次渲染会自然覆盖。 */
+    function backToStart() {
+        hideResumeHint();
+        if (mode === 'scroll') {
+            var wrap = document.querySelector('.paper-wrap');
+            if (wrap) wrap.scrollTop = 0;
+            updateActiveToc();
+        } else {
+            renderPage(0, true);
+        }
+    }
+
+    function bindProgress() {
+        var reset = el('resume-hint-reset');
+        if (reset) reset.addEventListener('click', backToStart);
+
+        // 页面隐藏/切后台是最后一次可靠的保存时机（移动端尤其如此）
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState !== 'hidden') return;
+            clearTimeout(progressTimer);
+            progressTimer = null;
+            persistProgress(true);
+        }, ACOPT);
+    }
+
     /* ---------- 分页控件 ---------- */
 
     function bindPager() {
@@ -874,6 +1063,8 @@
 
     window.ReaderDoc = {
         jumpToBlock: jumpToBlock,
+        /** 跳到第 pageIndex 页（0 起）；供右栏旧谈跨页续谈使用。 */
+        goToPage: function (pageIndex) { renderPage(pageIndex, true); },
         currentPage: function () { return currentPage + 1; },
         title: function () { return docTitle; }
     };
@@ -885,6 +1076,10 @@
     bindSidebar();
     bindMode();
     bindBookmarks();
+    bindProgress();
+
+    // 正文与进度并行：进度慢不阻塞展卷，先把卷首铺好，等进度回来再定位
+    var progressPromise = loadProgress();
 
     api('/api/documents/' + sourceId + '/text').then(function (j) {
         if (!j || !j.ok) {
@@ -897,6 +1092,16 @@
         renderPage(0, false);
         applyMode(readMode());
         loadBookmarks();
+
+        return progressPromise.then(function (p) {
+            var page = -1;
+            // 定位失败也必须开闸，否则整个续读功能会静默失效
+            try { page = restoreProgress(p); } catch (e) { page = -1; }
+            progressReady = true;
+            // 停在卷首时不必打扰；只有真的「跳回去了」才提示
+            var moved = page > 0 || (p && (Number(p.blockAnchor) > 0 || Number(p.scrollRatio) > 0.01));
+            if (page >= 0 && moved) showResumeHint(page);
+        });
     }).catch(function () {
         el('paper-body').textContent = '正文加载失败';
     });

@@ -21,8 +21,29 @@
     }
 
     var sourceId = document.body.dataset.sourceId;
-    var page = Number(document.body.dataset.page || '1');
-    var threadId = 'feynman:' + sourceId + ':' + page;
+
+    /**
+     * 当前页（1 起）。以正文渲染器为准，`data-page` 只是脚本加载前的兜底：
+     * 分页后的页码只存在于 reader-doc 的内存里，静态属性不会跟着翻页变化。
+     */
+    function currentPageNo() {
+        if (window.ReaderDoc && window.ReaderDoc.currentPage) {
+            var n = Number(window.ReaderDoc.currentPage());
+            if (n > 0) return n;
+        }
+        return Number(document.body.dataset.page || '1') || 1;
+    }
+
+    /** 同一资料同一页只对应一段会话：threadId 是「资料 + 页」的确定性映射。 */
+    function threadFor(p) { return 'feynman:' + sourceId + ':' + p; }
+
+    // 当前正在看的会话；点击旧谈或翻页时同步
+    var activePage = currentPageNo();
+    var activeThreadId = threadFor(activePage);
+    // 已渲染到聊天区的 threadId；空串表示聊天区还没载入（或需要重载）
+    var renderedThreadId = '';
+    // 本卷旧谈缓存：右栏列表与「当前页有没有会话」共用同一份数据
+    var oldTalks = [];
 
     function el(id) { return document.getElementById(id); }
 
@@ -54,6 +75,9 @@
         el('pane-excerpt').classList.toggle('flex', name === 'excerpt');
         el('pane-chat').classList.toggle('hidden', name !== 'chat');
         el('pane-chat').classList.toggle('flex', name === 'chat');
+
+        // 历史轮次按需加载：只有真的切到「辩析」才去取，打开阅读页不预取
+        if (name === 'chat') ensureCurrentThreadLoaded();
     }
 
     el('ws-tabs').addEventListener('click', function (e) {
@@ -136,6 +160,15 @@
     var controller = null;
     var currentTopic = 'concept';
 
+    // 首次进入时的「论道设局」占位气泡：重置聊天区时原样还原，
+    // 避免把「这一页还没聊过」渲染成一片空白。
+    var introHtml = el('chat-history').innerHTML;
+
+    function resetChatHistory() {
+        el('chat-history').innerHTML = introHtml;
+        renderedThreadId = '';
+    }
+
     el('topic-switch').addEventListener('click', function (e) {
         var btn = e.target.closest('button[data-topic]');
         if (!btn) return;
@@ -189,8 +222,7 @@
         };
     }
 
-    function handleFrame(frame, ui) {
-        if (frame.type === 'start') ui.setStatus('正在思考…');
+    function handleFrame(frame, ui) {        if (frame.type === 'start') ui.setStatus('正在思考…');
         else if (frame.type === 'token') ui.append(frame.text || '');
         else if (frame.type === 'tool') ui.setStatus(frame.status === 'call' ? '正在查资料…' : '资料已就绪');
         else if (frame.type === 'error') {
@@ -213,6 +245,11 @@
         var text = input.value.trim();
         if (!text) return;
 
+        // 发送瞬间锁定会话：流式过程中即使翻页，本轮也不会写到别的 thread 上
+        var tid = activeThreadId;
+        var pno = activePage;
+        renderedThreadId = tid;
+
         input.value = '';
         appendUser(text);
         var ui = appendAi();
@@ -228,8 +265,8 @@
                 message: text,
                 mode: 'document',
                 sourceIds: sourceId ? [Number(sourceId)] : [],
-                page: page,
-                threadId: threadId,
+                page: pno,
+                threadId: tid,
                 topic: currentTopic
             },
             onFrame: function (frame) { handleFrame(frame, ui); },
@@ -237,6 +274,9 @@
         }).then(function () {
             setBusy(false);
             controller = null;
+            // 落轮是回答结束后 2s 内的旁路动作；稍等再刷新列表，
+            // 让刚聊完的这一页立刻出现在「旧谈 · 本卷」里。
+            setTimeout(loadOldTalks, 1200);
         }, function (err) {
             if (err && err.name === 'AbortError') ui.setStatus('已停止生成');
             else if (err && (err.status === 401 || err.status === 403)) ui.setStatus('登录已过期，请重新登录');
@@ -258,6 +298,197 @@
             send();
         }
     });
+
+    /* ---------- 旧谈 · 本卷（REQ-R-05/06） ---------- */
+
+    /** 相对时间：旧谈列表只需要「多久以前」，精确到分即可。 */
+    function relativeTime(iso) {
+        var t = Date.parse(iso || '');
+        if (isNaN(t)) return '';
+        var diff = Date.now() - t;
+        if (diff < 60e3) return '刚刚';
+        if (diff < 3600e3) return Math.floor(diff / 60e3) + ' 分钟前';
+        if (diff < 86400e3) return Math.floor(diff / 3600e3) + ' 小时前';
+        if (diff < 7 * 86400e3) return Math.floor(diff / 86400e3) + ' 天前';
+        var d = new Date(t);
+        return (d.getMonth() + 1) + '/' + d.getDate();
+    }
+
+    /** 渲染一段历史会话：复用实时对话的 appendUser/appendAi，避免两套样式。 */
+    function renderTurns(turns, pageNo) {
+        var host = el('chat-history');
+        host.innerHTML = '';
+        host.appendChild(makeEl('p', 'text-[9.5px] tracking-[0.14em] text-ink-pale',
+            '旧谈 · 第 ' + pageNo + ' 页 · 共 ' + turns.length + ' 轮'));
+        turns.forEach(function (t) {
+            appendUser(t.question || '');
+            var ui = appendAi();
+            ui.append(t.answer || '');
+            ui.setStatus(t.seq ? '第 ' + t.seq + ' 轮' : '');
+        });
+    }
+
+    function renderOldTalks() {
+        var box = el('old-talk');
+        var host = el('old-talk-list');
+        if (!box || !host) return;
+
+        // REQ-R-05 空态：整块收起，不占用法版面
+        if (!oldTalks.length) {
+            box.classList.add('hidden');
+            box.classList.remove('flex');
+            return;
+        }
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+        el('old-talk-count').textContent = '（' + oldTalks.length + '）';
+
+        // 当前页排最前：打开文档时最先看到「这一页聊过什么」
+        var ordered = oldTalks.slice().sort(function (a, b) {
+            var ac = a.threadId === activeThreadId ? 0 : 1;
+            var bc = b.threadId === activeThreadId ? 0 : 1;
+            return ac - bc;
+        });
+
+        host.innerHTML = '';
+        ordered.forEach(function (s) {
+            var active = s.threadId === activeThreadId;
+            var row = makeEl('button', 'w-full text-left px-2.5 py-2 border-b border-paper-border hover:bg-paper-dark transition-colors'
+                + (active ? ' bg-paper-dark border-l-2 border-l-seal' : ''));
+            row.type = 'button';
+            row.dataset.thread = s.threadId;
+            row.dataset.page = String(s.page);
+
+            var top = makeEl('div', 'flex items-center gap-1.5');
+            top.appendChild(makeEl('span',
+                'font-serif text-[9px] px-1 border border-paper-border text-ink-light flex-shrink-0',
+                'P' + s.page));
+            top.appendChild(makeEl('span', 'font-serif text-[11px] text-ink-dark truncate',
+                s.title || '第 ' + s.page + ' 页的对话'));
+            row.appendChild(top);
+
+            row.appendChild(makeEl('p', 'font-sans text-[9.5px] text-ink-pale mt-0.5',
+                s.turnCount + ' 轮 · ' + relativeTime(s.lastAt)));
+            host.appendChild(row);
+        });
+    }
+
+    /** 拉本卷旧谈列表。失败只隐藏区块（REQ-R-08），不影响阅读与新建对话。 */
+    function loadOldTalks() {
+        if (!sourceId) return Promise.resolve();
+        return fetch('/api/feynman/sessions?sourceId=' + encodeURIComponent(sourceId) + '&limit=20',
+            { headers: authHeaders() })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                oldTalks = (j && j.ok && j.data) || [];
+                renderOldTalks();
+            })
+            .catch(function () {
+                oldTalks = [];
+                renderOldTalks();
+            });
+    }
+
+    function hasSessionFor(tid) {
+        return oldTalks.some(function (s) { return s.threadId === tid; });
+    }
+
+    /** 载入某段旧谈的全部轮次（一次请求拿到摘要与轮次，避免中途切页错配）。 */
+    function loadThreadHistory(tid) {
+        if (!tid) return;
+        renderedThreadId = tid; // 先占位，避免翻页/切页时对同一段重复请求
+        fetch('/api/feynman/sessions/' + encodeURIComponent(tid), { headers: authHeaders() })
+            .then(function (r) {
+                return r.text().then(function (text) {
+                    var body = {};
+                    try { body = JSON.parse(text); } catch (e) { /* 非 JSON 按失败处理 */ }
+                    if (!r.ok) throw new Error('history failed');
+                    return body;
+                });
+            })
+            .then(function (body) {
+                if (renderedThreadId !== tid) return; // 用户已经切到别的页
+                var data = (body && body.data) || {};
+                var turns = data.turns || [];
+                if (!turns.length) { resetChatHistory(); return; }
+                renderTurns(turns, (data.session && data.session.page) || activePage);
+            })
+            .catch(function () {
+                if (renderedThreadId === tid) resetChatHistory();
+            });
+    }
+
+    /** 切到「辩析」时按需载入：只有当前页确有会话、且聊天区还没渲染过才请求。 */
+    function ensureCurrentThreadLoaded() {
+        if (busy) return;
+        if (renderedThreadId === activeThreadId) return;
+        if (!hasSessionFor(activeThreadId)) { resetChatHistory(); return; }
+        loadThreadHistory(activeThreadId);
+    }
+
+    /**
+     * 翻页同步：右栏对话跟着正文走。
+     * 只在「页真的变了」或「还没渲染过该页会话」时动作，防止窗口 resize 触发的
+     * 重复 renderPage 把正在看的对话清掉。
+     */
+    function syncPage(p) {
+        if (busy) return;
+        if (p === activePage && renderedThreadId === activeThreadId) return;
+
+        activePage = p;
+        activeThreadId = threadFor(p);
+        renderedThreadId = '';
+        renderOldTalks();
+
+        // 聊天区不可见时不预取轮次（性能约定：按需加载）
+        if (!el('pane-chat').classList.contains('hidden')) {
+            resetChatHistory();
+            ensureCurrentThreadLoaded();
+        }
+    }
+
+    /** 点击旧谈：跨页先跳页，再载入该 thread，后续提问写入同一 threadId。 */
+    function openOldTalk(tid, pageNo) {
+        if (busy) { toast('正在回复，稍后再切换旧谈'); return; }
+        var samePage = pageNo === currentPageNo();
+
+        activePage = pageNo;
+        activeThreadId = tid;
+        renderedThreadId = '';
+
+        if (!samePage && window.ReaderDoc && window.ReaderDoc.goToPage) {
+            // renderPage 会派发 yanmo:reader-page → syncPage 统一载入
+            window.ReaderDoc.goToPage(pageNo - 1);
+        }
+        switchWs('chat');
+        renderOldTalks();
+        // 同页时 syncPage 不会被触发，这里补一次载入
+        if (samePage) loadThreadHistory(tid);
+    }
+
+    if (el('old-talk-toggle')) {
+        el('old-talk-toggle').addEventListener('click', function () {
+            var list = el('old-talk-list');
+            var collapsed = list.classList.toggle('hidden');
+            el('old-talk-caret').textContent = collapsed ? '▸' : '▾';
+        });
+    }
+
+    if (el('old-talk-list')) {
+        el('old-talk-list').addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-thread]');
+            if (!btn) return;
+            openOldTalk(btn.dataset.thread, Number(btn.dataset.page) || 1);
+        });
+    }
+
+    // 正文翻页 → 右栏切换到该页会话
+    document.addEventListener('yanmo:reader-page', function (e) {
+        var p = Number(e.detail && e.detail.page);
+        if (p > 0) syncPage(p);
+    }, ACOPT);
+
+    loadOldTalks();
 
     /* ---------- 结丹入匣：轮次选择 + 预览 ---------- */
 
@@ -322,9 +553,9 @@
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({
-                threadId: threadId,
+                threadId: activeThreadId,
                 sourceId: Number(sourceId),
-                page: page,
+                page: activePage,
                 confirm: confirm,
                 roundIndices: roundIndices
             })
@@ -348,7 +579,7 @@
         if (saving) return;
         saving = true;
 
-        fetch('/api/feynman/history?threadId=' + encodeURIComponent(threadId), { headers: authHeaders() })
+        fetch('/api/feynman/history?threadId=' + encodeURIComponent(activeThreadId), { headers: authHeaders() })
             .then(function (r) { return r.json(); })
             .then(function (j) {
                 rounds = (j && j.ok && j.data && j.data.rounds) || [];

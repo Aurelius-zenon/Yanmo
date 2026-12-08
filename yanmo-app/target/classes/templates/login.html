@@ -1,42 +1,170 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/base :: head('登录')}"></head>
-<body class="bg-paper text-ink-base font-sans antialiased page-ready min-h-screen relative overflow-hidden flex items-center justify-center">
+
+<!--
+  登录页：去掉原来包住表单的卡片（边框/阴影/背板），其余一律不动——
+  水墨按键、墨染 hover、朱印、远山、字体都保持原样。
+  入场：一滴墨落纸 → 墨晕铺开 → 题名与口令浮出（纯 CSS，尊重 prefers-reduced-motion）。
+-->
+<body class="bg-paper text-ink-base font-sans antialiased page-ready min-h-screen relative overflow-hidden">
 
 <div class="absolute inset-0 z-0 opacity-30 mix-blend-multiply pointer-events-none texture-paper"></div>
 
-<!-- 一角远山，避免登录页太空 -->
+<!-- 远山：压得很淡，只做纸的呼吸 -->
 <div class="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true"
-     style="mask-image: linear-gradient(to top, transparent 10%, black 55%); -webkit-mask-image: linear-gradient(to top, transparent 10%, black 55%);">
-    <div class="mountain-peak layer-m3" style="background-image:url('/static/images/mountains/m3_peak_3.png'); left:8%; bottom:6vh; width:46vw; height:46vh; opacity:.18;"></div>
-    <div class="mountain-peak layer-m2" style="background-image:url('/static/images/mountains/m2_close.png'); right:-12%; bottom:-6vh; width:70vw; height:40vh; --flip:-1; opacity:.22;"></div>
+     style="mask-image: linear-gradient(to top, transparent 12%, black 60%); -webkit-mask-image: linear-gradient(to top, transparent 12%, black 60%);">
+    <div class="mountain-peak layer-m3" style="background-image:url('/static/images/mountains/m3_peak_3.png'); left:4%; bottom:2vh; width:52vw; height:42vh; opacity:.13;"></div>
+    <div class="mountain-peak layer-m2" style="background-image:url('/static/images/mountains/m2_close.png'); right:-16%; bottom:-10vh; width:64vw; height:36vh; --flip:-1; opacity:.15;"></div>
 </div>
 
-<main class="relative z-10 w-full max-w-sm px-6">
-    <div class="text-center mb-10">
-        <div class="inline-flex items-center justify-center w-12 h-12 border border-seal/40 text-seal font-serif font-black text-xl mb-6" style="transform: rotate(-3deg);">研</div>
-        <h1 class="font-serif text-3xl font-black text-ink-dark tracking-[0.3em]">研墨</h1>
-        <p class="font-sans text-xs text-ink-light tracking-widest mt-3 uppercase">A quiet room for deep learning</p>
+<!-- 墨滴与墨晕（装饰层） -->
+<div class="ink-drop" aria-hidden="true"></div>
+<div class="ink-bloom" aria-hidden="true"></div>
+<div class="ink-bloom ink-bloom-b2" aria-hidden="true"></div>
+
+<main class="relative z-10 w-full max-w-md px-8 mx-auto min-h-screen flex flex-col justify-center text-center">
+    <div class="login-enter">
+        <div class="inline-flex items-center justify-center w-11 h-11 border border-seal/45 text-seal font-serif font-black text-lg"
+             style="transform: rotate(-4deg);">研</div>
+
+        <h1 class="login-title font-serif font-black text-ink-dark mt-4 mb-3">研墨</h1>
+        <p class="font-sans text-[10px] text-ink-light tracking-[0.34em] uppercase">A quiet room for deep learning</p>
+
+        <div class="w-[78px] h-px bg-ink-pale my-6 relative mx-auto">
+            <span class="absolute -top-[2px] left-0 w-7 h-[5px] bg-seal/70 rounded-full"></span>
+        </div>
+
+        <form id="login-form" autocomplete="off" class="w-full max-w-[330px] mx-auto text-left">
+            <label for="password" class="block font-sans text-xs text-ink-light tracking-widest mb-3">访问口令</label>
+            <input id="password" name="password" type="password" placeholder="APP_PASSWORD" autofocus
+                   class="w-full bg-transparent border-b border-ink-pale py-2 font-serif text-lg text-ink-dark tracking-widest focus:outline-none focus:border-seal transition-colors placeholder:text-ink-pale placeholder:text-sm placeholder:tracking-normal">
+
+            <button type="submit" id="login-btn" class="ink-btn ink-btn-seal w-full mt-7 px-6 py-3 relative overflow-hidden font-serif text-sm tracking-[0.25em] text-paper transition-colors">
+                <span class="ink-btn-bg" data-stroke="1"></span>
+                <span class="ink-btn-text relative z-10 font-bold">入 定</span>
+            </button>
+
+            <div class="err mt-4 font-sans text-xs text-seal min-h-[1rem]" id="login-err"></div>
+        </form>
+
+        <p class="mt-10 font-sans text-[11px] text-ink-light/90 leading-relaxed max-w-[330px] mx-auto">
+            口令来自环境变量 <code class="font-mono text-ink-base bg-paper-dark/60 px-1">APP_PASSWORD</code>；
+            凭证只存在本标签页，关闭即失效。
+        </p>
     </div>
-
-    <form id="login-form" autocomplete="off" class="bg-paper-light/80 border border-paper-border backdrop-blur-sm px-8 py-9 shadow-[0_20px_50px_rgba(0,0,0,0.06)]">
-        <label for="password" class="block font-sans text-xs text-ink-light tracking-widest mb-3">访问口令</label>
-        <input id="password" name="password" type="password" placeholder="APP_PASSWORD" autofocus
-               class="w-full bg-transparent border-b border-ink-pale py-2 font-serif text-lg text-ink-dark tracking-widest focus:outline-none focus:border-seal transition-colors placeholder:text-ink-pale placeholder:text-sm placeholder:tracking-normal">
-
-        <button type="submit" id="login-btn" class="ink-btn ink-btn-seal w-full mt-8 px-6 py-3 relative overflow-hidden font-serif text-sm tracking-[0.25em] text-paper transition-colors">
-            <span class="ink-btn-bg" data-stroke="1"></span>
-            <span class="ink-btn-text relative z-10 font-bold">入 定</span>
-        </button>
-
-        <div class="err mt-4 font-sans text-xs text-seal min-h-[1rem]" id="login-err"></div>
-    </form>
-
-    <p class="mt-8 text-center font-sans text-[11px] text-ink-light leading-relaxed">
-        口令来自环境变量 <code class="font-mono text-ink-base">APP_PASSWORD</code>；
-        登录后凭证只存在本标签页，关闭即失效。
-    </p>
 </main>
+
+<div class="pointer-events-none absolute right-[8%] top-[16vh] z-[5] font-serif text-[22px] tracking-[0.5em] text-ink-dark/25 select-none hidden md:block"
+     style="writing-mode: vertical-rl;">静 生 慧</div>
+
+<p class="pointer-events-none absolute right-10 bottom-6 z-[5] font-sans text-[10px] tracking-[0.08em] text-ink-light/80 hidden md:block">
+    研墨 · 一室之内，只与书对坐
+</p>
+
+<style>
+    .login-title {
+        font-size: clamp(56px, 8vw, 88px);
+        line-height: 1;
+        letter-spacing: .06em;
+    }
+
+    /* 墨滴：从纸外落下 */
+    .ink-drop {
+        position: absolute;
+        left: 50%;
+        top: -28px;
+        width: 12px;
+        height: 17px;
+        z-index: 2;
+        opacity: 0;
+        border-radius: 50% 50% 58% 58%;
+        background: radial-gradient(circle at 38% 32%, #2b2925, #111 62%);
+        pointer-events: none;
+        animation: inkDropFall 1.05s cubic-bezier(.25, .46, .45, .94) both;
+    }
+
+    @keyframes inkDropFall {
+        0%   { opacity: 0; transform: translateY(0) scale(.55, .9); }
+        10%  { opacity: 1; }
+        68%  { opacity: 1; transform: translateY(46vh) scale(1, .72); }
+        74%  { transform: translateY(46.6vh) scale(1.5, .28); }
+        100% { opacity: 0; transform: translateY(47vh) scale(1.9, .12); }
+    }
+
+    /* 墨晕：落点铺开，留一层极淡的痕 */
+    .ink-bloom {
+        position: absolute;
+        left: 50%;
+        margin-left: -23vw;
+        top: 30vh;
+        width: 46vw;
+        height: 46vh;
+        border-radius: 50%;
+        z-index: 1;
+        opacity: 0;
+        transform: scale(.16);
+        pointer-events: none;
+        background: radial-gradient(circle at 46% 44%,
+                    rgba(17, 17, 17, .82),
+                    rgba(17, 17, 17, .52) 36%,
+                    rgba(17, 17, 17, .16) 62%,
+                    transparent 74%);
+        filter: blur(22px);
+        animation: inkBloom 2.8s cubic-bezier(.19, 1, .22, 1) .62s both;
+    }
+
+    .ink-bloom-b2 {
+        left: 50%;
+        margin-left: -16vw;
+        top: 36vh;
+        width: 32vw;
+        height: 32vh;
+        filter: blur(30px);
+        background: radial-gradient(circle at 52% 50%,
+                    rgba(17, 17, 17, .70),
+                    rgba(17, 17, 17, .22) 45%,
+                    transparent 70%);
+        animation-duration: 3.2s;
+        animation-delay: .8s;
+    }
+
+    @keyframes inkBloom {
+        0%   { opacity: 0; transform: scale(.16); }
+        20%  { opacity: .86; }
+        56%  { opacity: .50; transform: scale(1.04) rotate(6deg); }
+        100% { opacity: .10; transform: scale(1.26) rotate(12deg); }
+    }
+
+    /* 题名浮出 */
+    .login-enter {
+        animation: inkFadeIn 1s ease 1.5s both;
+    }
+
+    .login-title {
+        animation: inkTitleIn 1.2s cubic-bezier(.19, 1, .22, 1) .98s both;
+    }
+
+    @keyframes inkTitleIn {
+        from { opacity: 0; letter-spacing: .46em; transform: translateY(12px); filter: blur(7px); }
+        to   { opacity: 1; letter-spacing: .06em; transform: none; filter: blur(0); }
+    }
+
+    @keyframes inkFadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ink-drop, .ink-bloom, .login-enter, .login-title { animation: none !important; }
+        .ink-drop { display: none; }
+        .ink-bloom { opacity: .08; }
+    }
+
+    @media (max-width: 768px) {
+        .ink-bloom { left: 50%; margin-left: -45vw; width: 90vw; }
+    }
+</style>
 
 <script th:src="@{/static/ink-btn-effect.js}"></script>
 <script>

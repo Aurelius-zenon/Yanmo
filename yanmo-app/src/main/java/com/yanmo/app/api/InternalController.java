@@ -2,6 +2,9 @@ package com.yanmo.app.api;
 
 import com.yanmo.app.api.dto.CardView;
 import com.yanmo.app.api.dto.CreateCardRequest;
+import com.yanmo.app.api.dto.FeynmanTurnCountView;
+import com.yanmo.app.api.dto.FeynmanTurnsView;
+import com.yanmo.app.api.dto.SaveFeynmanTurnRequest;
 import com.yanmo.app.api.dto.SourceOption;
 import com.yanmo.app.common.OkEnvelope;
 import com.yanmo.app.domain.CardRepository;
@@ -10,6 +13,7 @@ import com.yanmo.app.domain.CreateCardCommand;
 import com.yanmo.app.domain.CreateCardResult;
 import com.yanmo.app.domain.DocumentText;
 import com.yanmo.app.domain.DocumentTextService;
+import com.yanmo.app.domain.FeynmanSessionService;
 import com.yanmo.app.domain.SourceRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -43,13 +47,16 @@ public class InternalController {
     private final CardRepository cards;
     private final CardService cardService;
     private final DocumentTextService documentTextService;
+    private final FeynmanSessionService feynmanSessions;
 
     public InternalController(SourceRepository sources, CardRepository cards,
-                              CardService cardService, DocumentTextService documentTextService) {
+                              CardService cardService, DocumentTextService documentTextService,
+                              FeynmanSessionService feynmanSessions) {
         this.sources = sources;
         this.cards = cards;
         this.cardService = cardService;
         this.documentTextService = documentTextService;
+        this.feynmanSessions = feynmanSessions;
     }
 
     /** 资料清单：AI 全量重建索引时枚举 sourceId。 */
@@ -82,7 +89,8 @@ public class InternalController {
                 request.sourceId(),
                 request.page(),
                 request.cardType(),
-                request.idempotencyKey());
+                request.idempotencyKey(),
+                request.mind());
         return OkEnvelope.of(cardService.create(command));
     }
 
@@ -106,5 +114,33 @@ public class InternalController {
             @RequestParam @Size(min = 1, max = 200, message = "长度 1~200") String q,
             @RequestParam(defaultValue = "5") @Min(1) @Max(50) int limit) {
         return OkEnvelope.of(cards.search(q, limit).stream().map(CardView::of).toList());
+    }
+
+    /**
+     * 费曼会话落轮（幂等）：AI 在一轮回答正常结束后调用。
+     *
+     * <p>为什么由 AI 主动推、而不是 Java 去拉？
+     * 只有 AI 知道「这一轮是否正常结束、是否被客户端中断」；
+     * Java 去拉无法区分「回答到一半」与「回答完」，会把半截答案存进历史。</p>
+     */
+    @PostMapping("/feynman/turns")
+    public OkEnvelope<FeynmanTurnCountView> appendFeynmanTurn(
+            @RequestBody SaveFeynmanTurnRequest request) {
+        int turnCount = feynmanSessions.appendTurn(
+                request.threadId(), request.sourceId(), request.page(), request.seq(),
+                request.question(), request.answer());
+        return OkEnvelope.of(new FeynmanTurnCountView(turnCount));
+    }
+
+    /**
+     * 会话轮次（冷启动回填用）：AI 进程重启后从这里恢复上下文。
+     *
+     * <p>没聊过也返回 200 + 空数组，而不是 404：
+     * 冷启动检查的语义是「有没有可回填的轮次」，空集是正常结果，
+     * 让调用方为「新会话」单独写一条异常分支只会增加漏判。</p>
+     */
+    @GetMapping("/feynman/sessions/{threadId}/turns")
+    public OkEnvelope<FeynmanTurnsView> feynmanTurns(@PathVariable String threadId) {
+        return OkEnvelope.of(FeynmanTurnsView.of(feynmanSessions.turns(threadId)));
     }
 }

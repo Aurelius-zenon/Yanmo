@@ -117,6 +117,18 @@ public class CardController {
         return OkEnvelope.of(null);
     }
 
+    /**
+     * 彻底销毁：真删卡片（不走废纸篓），同事务级联清理 FTS + 复习历史 + KG 五表。
+     *
+     * <p>软删（DELETE /cards/{id}）只是给卡片打 deleted_at 标记，
+     * 复习历史和 KG 数据都保留——恢复后一切照旧。
+     * 本端点是"真删"，数据不可恢复。</p>
+     */
+    @DeleteMapping("/cards/{id}/purge")
+    public OkEnvelope<Boolean> purge(@PathVariable long id) {
+        return OkEnvelope.of(cardService.hardDelete(id));
+    }
+
     private static String sha256(String text) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

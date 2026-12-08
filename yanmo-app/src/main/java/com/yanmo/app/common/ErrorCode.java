@@ -26,6 +26,30 @@ public enum ErrorCode {
     /** 资源不存在。 */
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
 
+    /**
+     * 该资料还没有阅读进度（首次打开）。
+     *
+     * <p>为什么不复用 {@link #NOT_FOUND}？前端需要区分「资料不存在」（应报错）
+     * 与「还没读过」（应从卷首开始，静默降级）。</p>
+     */
+    READING_PROGRESS_NOT_FOUND(HttpStatus.NOT_FOUND, "尚未有阅读记录"),
+
+    /**
+     * 指定的费曼会话不存在（旧谈列表被点开但已被清理/从未落库）。
+     *
+     * <p>与 {@link #READING_PROGRESS_NOT_FOUND} 同理：前端需要区分
+     * 「这段旧谈没了」（刷新列表即可）与「服务异常」（提示重试）。</p>
+     */
+    FEYNMAN_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "该对话不存在或已被清理"),
+
+    /**
+     * 知识图谱快照重建失败（查询子图时 version 不一致需要重建，但聚合 SQL 或 JSON 序列化抛异常）。
+     *
+     * <p>为什么加这个码而不是让它变成 INTERNAL？前端需要区分
+     * 「图谱暂时不可用（降级隐藏脉络面板）」与「阅读器本身挂了（提示重试）」。</p>
+     */
+    KG_SNAPSHOT_REBUILD_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "知识图谱暂时不可用，稍后自动恢复"),
+
     /** 幂等键冲突但内容不一致：提示用户刷新后重试。 */
     CONFLICT(HttpStatus.CONFLICT, "数据已变化，请刷新后重试"),
 

@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.yanmo.app.api.ApiIntegrationTest
 -------------------------------------------------------------------------------
-Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.61 s -- in com.yanmo.app.api.ApiIntegrationTest
+Tests run: 30, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.743 s -- in com.yanmo.app.api.ApiIntegrationTest

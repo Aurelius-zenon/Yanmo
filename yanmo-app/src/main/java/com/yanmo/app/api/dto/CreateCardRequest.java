@@ -34,6 +34,17 @@ public record CreateCardRequest(
         String cardType,
 
         @NotBlank(message = "不能为空") @Size(min = 16, max = 128, message = "长度 16~128")
-        String idempotencyKey
+        String idempotencyKey,
+
+        /**
+         * 可选：凝神 mind JSON（来自 condense-mind-card spec）。
+         *
+         * <p>Python 侧未实现凝神时不传此字段（null），KG 写入自动跳过；
+         * 实现后传完整 mind JSON，Java 同事务增量解析并写 kg 表。
+         *
+         * <p>用 Object 接收——Jackson 自动把 JSON object 反序列化为
+         * LinkedHashMap，方便 KnowledgeGraphService 做通用解析。
+         */
+        Object mind
 ) {
 }

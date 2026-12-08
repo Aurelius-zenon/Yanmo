@@ -175,6 +175,54 @@
     @keyframes pgTurn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
     .sel-flash { background: rgba(140,34,32,.09); transition: background .5s; }
 
+    /* 续读提示：只出现一次（8s），淡入淡出，不遮挡正文与播放器 */
+    .resume-hint {
+        position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 8px);
+        z-index: 25; display: flex; align-items: center; gap: 10px;
+        padding: 5px 12px; background: rgba(245,244,240,.95);
+        border: 1px solid rgba(209,205,188,.85); border-radius: 2px;
+        font-family: "Songti SC", serif; font-size: 11.5px; letter-spacing: .08em; color: #8A857B;
+        box-shadow: 0 2px 10px rgba(43,42,38,.07);
+        opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+    }
+    .resume-hint.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    .resume-hint button {
+        padding: 0; border: 0; background: none; cursor: pointer;
+        font: inherit; letter-spacing: .08em; color: #8C2220;
+    }
+    .resume-hint button:hover { text-decoration: underline; }
+
+    /* 脉络 · 本卷 SVG 图 */
+    #kg-panel.collapsed #kg-body { display: none; }
+    #kg-panel.collapsed #kg-caret { transform: rotate(-90deg); }
+    #kg-graph-wrap { position: relative; padding: 8px 0; }
+    #kg-graph-wrap svg { display: block; margin: 0 auto; }
+    .kg-node circle { cursor: pointer; transition: fill .2s, stroke-width .2s; }
+    .kg-node circle:hover { stroke-width: 3; }
+    .kg-node text {
+        pointer-events: none; font-family: "Songti SC", serif;
+        font-size: 9px; fill: #4A463F; text-anchor: middle;
+    }
+    .kg-node text.kind-mark { font-size: 7px; fill: #B4AFA4; }
+    .kg-edge { stroke: rgba(140,34,32,.18); stroke-width: 1; }
+    .kg-list-item {
+        display: flex; align-items: center; gap: 6px; padding: 4px 10px;
+        cursor: pointer; transition: background .15s;
+    }
+    .kg-list-item:hover { background: rgba(140,34,32,.06); }
+    .kg-list-dot {
+        flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%;
+        background: #8C2220; opacity: .6;
+    }
+    .kg-list-label {
+        flex: 1 1 auto; min-width: 0; font-size: 12px; color: #3A3833;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .kg-list-page {
+        flex: 0 0 auto; font-family: ui-monospace, monospace;
+        font-size: 9.5px; color: #B4AFA4;
+    }
+
     .ws-sheet { position: absolute; inset: 0; z-index: 30; background: rgba(42,39,35,.28); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 20px; }
     .ws-sheet.on { display: flex; }
     .ws-toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 10px); z-index: 40; background: #111; color: #F5F4F0; font-size: 11.5px; letter-spacing: .1em; padding: 8px 16px; opacity: 0; pointer-events: none; transition: .35s cubic-bezier(.19,1,.22,1); }
@@ -228,6 +276,25 @@
         <ul id="toc-list" class="py-2 font-sans text-[13px]"></ul>
     </div>
 
+    <!-- 脉络 · 本卷：知识图谱 SVG 力导向图（节点 ≤ 120）/ 列表降级（> 120） -->
+    <section id="kg-panel" class="hidden flex-col border-t border-paper-border/60">
+        <div class="bm-head" id="kg-head">
+            <span class="bm-title">【 脉 络 · 本 卷 】</span>
+            <span class="bm-tools">
+                <span class="bm-count" id="kg-count">0 节点</span>
+                <span class="bm-caret" id="kg-caret">▾</span>
+            </span>
+        </div>
+        <div id="kg-body" class="min-h-[120px] max-h-[40vh] overflow-y-auto custom-scrollbar">
+            <!-- 加载中 -->
+            <div id="kg-loading" class="px-5 py-6 text-center text-[11px] text-ink-pale tracking-[0.18em]">脉络铺展中…</div>
+            <!-- SVG 画布（节点 ≤ 120 时渲染力导向图） -->
+            <div id="kg-graph-wrap" class="hidden"></div>
+            <!-- 降级列表（节点 > 120 或 anchors 缺失时） -->
+            <ul id="kg-list" class="hidden py-1"></ul>
+        </div>
+    </section>
+
     <!-- 我的书签：用户自钉的目录，与自动导图互不干扰 -->
     <section id="bookmark-panel">
         <div class="bm-head" id="bookmark-head">
@@ -280,6 +347,12 @@
             <div class="paper-foot"><i></i><span id="paper-foot">— 1 / 1 —</span><i></i></div>
         </div>
     </div>
+
+    <!-- 续读提示：定位成功后浮出，8 秒消失；「回到卷首」是给误命中的反悔入口 -->
+    <div id="resume-hint" class="resume-hint" role="status" aria-live="polite">
+        <span id="resume-hint-text">已续至上次读处</span>
+        <button type="button" id="resume-hint-reset">回到卷首</button>
+    </div>
 </main>
 
 <button id="restore-left" type="button" title="展开左栏"
@@ -327,6 +400,17 @@
 
         <!-- 辩析：与墨师对话 -->
         <section id="pane-chat" class="hidden flex-col h-full min-h-0">
+            <!-- 旧谈 · 本卷：该资料下已落库的对话，按最近聊过排序；没有历史时整块隐藏 -->
+            <div id="old-talk" class="hidden flex-col flex-shrink-0 mb-2 border border-paper-border bg-paper">
+                <button id="old-talk-toggle" type="button"
+                        class="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-left hover:bg-paper-dark transition-colors">
+                    <span class="font-serif text-[10.5px] tracking-[0.16em] text-ink-light">旧谈 · 本卷</span>
+                    <span id="old-talk-count" class="font-sans text-[9.5px] text-ink-pale"></span>
+                    <span id="old-talk-caret" class="ml-auto font-sans text-[10px] text-ink-pale">▾</span>
+                </button>
+                <div id="old-talk-list" class="border-t border-paper-border max-h-[138px] overflow-y-auto custom-scrollbar"></div>
+            </div>
+
             <div class="flex items-center justify-between mb-2">
                 <span class="font-serif text-[11px] tracking-[0.16em] text-ink-light">议题</span>
                 <div id="topic-switch" class="flex border border-paper-border text-[10.5px] font-sans">
@@ -396,5 +480,6 @@
 <script th:src="@{/static/feynman-stream.js}"></script>
 <script th:src="@{/static/reader-doc.js}"></script>
 <script th:src="@{/static/reader-panel.js}"></script>
+<script th:src="@{/static/kg-panel.js}"></script>
 </body>
 </html>

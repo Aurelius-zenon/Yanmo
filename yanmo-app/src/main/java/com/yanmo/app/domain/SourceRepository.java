@@ -147,4 +147,39 @@ public class SourceRepository {
                 """, (rs, rowNum) -> new TrashRow(
                 rs.getLong("id"), rs.getString("title"), rs.getString("deleted_at")));
     }
+
+    /**
+     * 真删整个资料：连同其下所有卡片一起物理删除（不走废纸篓）。
+     *
+     * <p>调用顺序很重要——必须先查 card ids，再删 FTS / reviews / cards / sources，
+     * 这样即使中途回滚也不会留下悬挂引用。</p>
+     *
+     * @return 实际删除的卡片数；资料不存在时返回 -1
+     */
+    public int hardDelete(long sourceId) {
+        guard.requireReady();
+        Integer src = jdbc.queryForObject("SELECT COUNT(*) FROM sources WHERE id=?", Integer.class, sourceId);
+        if (src == null || src == 0) return -1;
+
+        // 先拿所有卡 id（包括软删的）
+        List<Long> cardIds = jdbc.query(
+                "SELECT id FROM cards WHERE source_id=?",
+                (rs, rowNum) -> rs.getLong("id"), sourceId);
+
+        // 级联删 FTS 索引（rowid = card id）
+        if (!cardIds.isEmpty()) {
+            var placeholders = cardIds.stream().map(id -> "?").collect(java.util.stream.Collectors.joining(","));
+            jdbc.update("DELETE FROM cards_fts WHERE rowid IN (" + placeholders + ")", cardIds.toArray());
+        }
+
+        // 删 reviews / card_idempotency（都靠 card_id 外键）
+        jdbc.update("DELETE FROM reviews WHERE card_id IN (SELECT id FROM cards WHERE source_id=?)", sourceId);
+        jdbc.update("DELETE FROM card_idempotency WHERE card_id IN (SELECT id FROM cards WHERE source_id=?)", sourceId);
+
+        // 删卡片本体 + 资料本体
+        jdbc.update("DELETE FROM cards WHERE source_id=?", sourceId);
+        jdbc.update("DELETE FROM sources WHERE id=?", sourceId);
+
+        return cardIds.size();
+    }
 }

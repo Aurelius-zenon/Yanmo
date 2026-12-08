@@ -42,17 +42,21 @@ def _headers() -> dict[str, str]:
     }
 
 
-def get_json(path: str, params: dict | None = None) -> dict:
+def get_json(path: str, params: dict | None = None, timeout: float | None = None) -> dict:
     """GET 内部接口并返回 JSON（失败抛 AppClientError）。
 
     这里用同步 httpx：S2 的图是同步 invoke；
     流式路由（S3）不经过本函数，它直接转发字节流。
+
+    timeout 允许逐请求覆盖：落轮这类后台动作必须短超时（2s），
+    不能沿用工具检索的长超时——它跑在对话完成之后，慢一点没关系但不能拖住线程池。
     """
     s = get_settings()
     url = f"{s.app_base_url}{path}"
     try:
         resp = httpx.get(
-            url, params=params, headers=_headers(), timeout=s.app_timeout_seconds
+            url, params=params, headers=_headers(),
+            timeout=timeout if timeout is not None else s.app_timeout_seconds
         )
     except httpx.HTTPError as exc:  # 连接失败/超时/协议错误
         raise AppClientError(f"无法连接 Java 服务：{exc}") from exc
@@ -66,7 +70,8 @@ def get_json(path: str, params: dict | None = None) -> dict:
         raise AppClientError("Java 服务返回的不是合法 JSON") from exc
 
 
-def post_json(path: str, payload: dict, extra_headers: dict | None = None) -> dict:
+def post_json(path: str, payload: dict, extra_headers: dict | None = None,
+              timeout: float | None = None) -> dict:
     """POST 内部接口并返回 JSON（失败抛 AppClientError）。
 
     extra_headers 用于逐请求的附加头（如覆盖 traceId）；
@@ -80,7 +85,8 @@ def post_json(path: str, payload: dict, extra_headers: dict | None = None) -> di
 
     try:
         resp = httpx.post(
-            url, json=payload, headers=headers, timeout=s.app_timeout_seconds
+            url, json=payload, headers=headers,
+            timeout=timeout if timeout is not None else s.app_timeout_seconds
         )
     except httpx.HTTPError as exc:
         raise AppClientError(f"无法连接 Java 服务：{exc}") from exc

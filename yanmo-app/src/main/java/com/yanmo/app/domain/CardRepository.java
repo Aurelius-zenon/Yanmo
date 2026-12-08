@@ -164,6 +164,20 @@ public class CardRepository {
         jdbc.update("UPDATE cards SET deleted_at=NULL WHERE id=?", id);
     }
 
+    /** 真删（不经过废纸篓）——硬删时先查 sourceId 返回给调用方级联清理 KG。 */
+    public Long hardDelete(long id) {
+        guard.requireReady();
+        List<Long> rows = jdbc.query(
+                "SELECT source_id FROM cards WHERE id=?",
+                (rs, rowNum) -> rs.getLong("source_id"), id);
+        if (rows.isEmpty()) return null;
+        Long sourceId = rows.get(0);
+        jdbc.update("DELETE FROM cards WHERE id=?", id);
+        // 同步删 FTS 索引行（rowid = card id）
+        jdbc.update("DELETE FROM cards_fts WHERE rowid=?", id);
+        return sourceId;
+    }
+
     /** 废纸篓里的卡片；用正面文字当标题。 */
     public List<TrashRow> listTrash() {
         guard.requireReady();

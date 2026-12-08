@@ -4,6 +4,37 @@
 <body class="bg-paper text-ink-base font-sans antialiased overflow-hidden h-screen flex flex-col relative page-ready">
 
 <div th:replace="~{fragments/base :: audioShell}"></div>
+<div th:replace="~{fragments/base :: trashUi}"></div>
+
+<style>
+    /* 晨课引文用行书（Zhi Mang Xing）承笔意；正文与按钮仍用宋/楷，保证可读与克制 */
+    .flow-quote-brush {
+        font-family: 'Zhi Mang Xing', 'Noto Serif SC', serif;
+        font-size: clamp(30px, 3.6vw, 46px);
+        line-height: 1.55;
+        letter-spacing: .08em;
+        font-weight: 400;
+        text-indent: .08em;
+        text-wrap: balance;
+        max-width: 16em;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    /* 落款朱印：不抢字，只在出处旁点一下 */
+    .flow-seal {
+        display: inline-grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        border: 1px solid rgba(140, 34, 32, .55);
+        color: #8C2220;
+        font-family: 'Noto Serif SC', serif;
+        font-size: 10px;
+        line-height: 1;
+        transform: rotate(-4deg);
+    }
+</style>
 
 <!-- 呼吸墨韵：两片缓慢变形的水墨，压在纸张纹理之下 -->
 <svg class="ink-breath" viewBox="0 0 1440 900" preserveAspectRatio="none">
@@ -43,7 +74,9 @@
             document.documentElement.setAttribute('data-time', time);
         }
         updateCircadianTime();
-        setInterval(updateCircadianTime, 60000);
+        if (!window.__yanmoCircadianTimer) {
+            window.__yanmoCircadianTimer = setInterval(updateCircadianTime, 60000);
+        }
     })();
 </script>
 
@@ -89,7 +122,7 @@
 <audio id="focus-audio" loop preload="auto"></audio>
 
 <!-- 生辰（只存 localStorage，与旧站一致） -->
-<div class="absolute bottom-0 right-10 h-12 z-[100] flex items-center gap-3 text-ink-pale hover:text-ink-dark transition-colors font-serif group">
+<div class="absolute bottom-0 left-8 h-12 z-[100] flex items-center gap-3 text-ink-pale hover:text-ink-dark transition-colors font-serif group">
     <label class="cursor-help text-sm tracking-widest relative mt-0.5" data-tip="设此生辰，岁岁破冰有吉乐逢">定生辰<span class="absolute -bottom-1 left-0 w-full h-px bg-current opacity-30 group-hover:opacity-100 transition-opacity"></span></label>
     <div class="relative flex items-center font-sans text-xs mt-1">
         <input type="text" id="bday-mm" maxlength="2" inputmode="numeric" pattern="[0-9]*" placeholder="月"
@@ -100,24 +133,56 @@
     </div>
 </div>
 
-<!-- 幕一：破冰 -->
-<div id="flow-starter" class="fixed inset-0 z-50 flex flex-col justify-center items-center bg-paper-light backdrop-blur-sm">
+<!-- 幕一：晨课（每日心流起子）——每天只出现一次，可跳过 -->
+<div id="flow-starter" class="fixed inset-0 z-[260] flex flex-col justify-center items-center bg-paper-light overflow-hidden">
     <div class="absolute inset-0 z-0 opacity-40 mix-blend-multiply pointer-events-none texture-paper"></div>
-    <div class="z-10 max-w-3xl px-8 flex flex-col items-center">
-        <div class="text-seal font-serif text-sm font-bold tracking-[0.3em] mb-12 uppercase opacity-80">· 每日心流起子 ·</div>
-        <div class="text-center mb-10 ink-text">
-            <p class="font-serif text-2xl md:text-3xl text-ink-dark leading-relaxed font-bold mb-4">
-                “微积分中的极限不是一堵墙，<br>而是变量无限演进的真实归宿。”
+    <div class="absolute right-[9vw] top-[16vh] font-serif text-4xl tracking-[0.5em] text-ink-dark/10 select-none hidden md:block"
+         style="writing-mode:vertical-rl">晨課</div>
+
+    <div class="z-10 w-full max-w-2xl px-8 mx-auto text-center">
+        <div class="text-seal font-serif text-[13px] font-bold tracking-[0.34em] mb-8 opacity-85">· 每日心流起子 ·</div>
+
+        <div>
+            <p id="flow-quote" class="flow-quote-brush text-ink-dark mb-4">
+                “微积分中的极限不是一堵墙，而是变量无限演进的真实归宿。”
             </p>
-            <p class="font-sans text-ink-light text-sm tracking-widest italic uppercase">
-                "The limit is not a boundary that traps you, <br>but the inevitable tendency of an infinite process."
-            </p>
+            <div class="flex items-center justify-center gap-3 mb-9">
+                <p id="flow-cite" class="font-sans text-xs text-ink-light tracking-[0.16em]">今日引文 ·《数学分析》第三章</p>
+                <span class="flow-seal">研</span>
+            </div>
+
+            <div class="flex items-start justify-center gap-8 mb-9">
+                <div>
+                    <div class="font-serif text-xl font-bold text-ink-dark"><span id="flow-due">—</span> 帖</div>
+                    <div class="font-sans text-[10.5px] tracking-[0.16em] text-ink-light mt-1">待温故</div>
+                </div>
+                <div class="pl-8 border-l border-ink-pale/50">
+                    <div class="font-serif text-xl font-bold text-ink-dark"><span id="flow-volumes">—</span> 卷</div>
+                    <div class="font-sans text-[10.5px] tracking-[0.16em] text-ink-light mt-1">案头典籍</div>
+                </div>
+                <div class="pl-8 border-l border-ink-pale/50">
+                    <div class="font-serif text-xl font-bold text-ink-dark" id="flow-today">—</div>
+                    <div class="font-sans text-[10.5px] tracking-[0.16em] text-ink-light mt-1">今日专注</div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-2 mb-8">
+                <span class="font-sans text-[10.5px] tracking-[0.22em] text-ink-light mr-1">点香</span>
+                <button type="button" class="flow-incense font-serif text-xs px-3 py-1.5 border border-paper-border text-ink-light hover:border-ink-pale hover:text-ink-dark transition-colors" data-minutes="25">一刻 · 25</button>
+                <button type="button" class="flow-incense font-serif text-xs px-3 py-1.5 border border-seal text-seal bg-paper transition-colors" data-minutes="50">半时 · 50</button>
+                <button type="button" class="flow-incense font-serif text-xs px-3 py-1.5 border border-paper-border text-ink-light hover:border-ink-pale hover:text-ink-dark transition-colors" data-minutes="90">大场 · 90</button>
+            </div>
+
+            <button id="enter-flow" class="ink-btn group relative px-12 py-3 overflow-hidden text-paper font-serif text-sm tracking-widest transition-colors duration-300">
+                <div class="ink-btn-bg" data-stroke="3"></div>
+                <span class="relative z-10 font-bold">入定 · 展卷</span>
+            </button>
         </div>
-        <button id="enter-flow" class="ink-btn group relative px-10 py-3 overflow-hidden text-paper font-serif text-sm tracking-widest transition-colors duration-300">
-            <div class="ink-btn-bg" data-stroke="3"></div>
-            <span class="relative z-10 font-bold">入定 · 开启今日修行</span>
-        </button>
     </div>
+
+    <button type="button" id="skip-flow" class="absolute left-1/2 -translate-x-1/2 bottom-8 font-sans text-xs tracking-[0.16em] text-ink-pale hover:text-ink-dark transition-colors">
+        今日已入定过 · 直接进书案 →
+    </button>
 </div>
 
 <!-- 幕二：书案 -->
@@ -200,33 +265,53 @@
             </div>
         </div>
 
-        <!-- 中央：随性写意音乐卡片 -->
-        <div class="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[60]">
-            <div class="flex items-center py-2 px-6 gap-6 mix-blend-multiply relative group">
-                <div class="hover-stroke-bg absolute inset-0 w-full h-full pointer-events-none" data-stroke="1"></div>
-                <button id="audio-play-btn" class="font-serif text-3xl font-black text-ink-dark hover:text-seal transition-colors scale-y-110 tracking-widest relative z-10 drop-shadow-sm">奏</button>
-                <button id="audio-next-btn" class="font-serif text-lg font-bold text-ink-base hover:text-ink-dark transition-colors relative z-10">转</button>
-                <div class="relative flex flex-col items-center justify-center min-w-[140px] px-2">
-                    <div id="audio-track-name" class="font-serif text-sm font-bold text-ink-dark tracking-[0.1em] z-10 ink-text overflow-hidden whitespace-nowrap text-ellipsis max-w-[140px] text-center">专注白噪 - 风过竹林</div>
-                    <div class="absolute top-1/2 mt-3 w-[120%] h-[12px] opacity-40 pointer-events-none hover-stroke-bg" data-stroke="2"><div class="absolute inset-0 bg-ink-light mix-blend-color"></div></div>
-                </div>
-                <div class="flex items-center gap-5 border-l border-ink-pale/50 pl-5 relative z-10 fei-bai">
-                    <span id="audio-mode-icon" class="font-serif text-base font-bold text-ink-base italic">散</span>
-                    <div class="flex items-center gap-3 font-serif font-black">
-                        <button id="btn-rate-like" class="text-ink-pale hover:text-seal transition-colors border border-current rounded-[2px] px-1 text-[13px] transform -rotate-3 shadow-sm leading-relaxed">赏</button>
-                        <button id="btn-rate-dislike" class="text-ink-pale hover:text-ink-dark transition-colors px-1 text-[13px] transform hover:rotate-6 opacity-70 hover:opacity-100">弃</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <div class="flex items-center gap-6 mt-1">
+            <a href="/drill" class="font-sans text-sm tracking-widest text-ink-light hover:text-seal transition-colors no-underline" title="专项对弈">对弈</a>
+            <a href="/tracker" class="font-sans text-sm tracking-widest text-ink-light hover:text-seal transition-colors no-underline" title="专注印迹">印迹</a>
             <button type="button" onclick="logout()" class="font-sans text-sm tracking-widest text-ink-base opacity-80 hover:opacity-100 transition-colors">掩卷</button>
         </div>
     </header>
 
-    <!-- 正中央：案头 -->
-    <div class="flex-1 flex flex-col items-center justify-center z-10 px-8 relative mt-12 transition-all duration-700" id="desk-center">
+    <!-- 听雨 · 一叶浮舟播放器（书案中央长条） -->
+    <div id="playerWrap" class="absolute left-1/2 top-0 -translate-x-1/2 w-[min(720px,86vw)]">
+        <div class="player-desk" id="playerDesk">
+            <div class="pd-top">
+                <div class="pd-title"><div class="pd-track" id="pdTrack">待奏</div></div>
+                <div class="pd-tools">
+                    <button class="pd-ic" id="pdPlay" aria-label="播放 / 暂停">
+                        <svg class="ic ic-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+                        <svg class="ic ic-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.6" height="14" rx="1" fill="currentColor"/><rect x="13.4" y="5" width="3.6" height="14" rx="1" fill="currentColor"/></svg>
+                    </button>
+                    <button class="pd-ic" id="pdNext" aria-label="下一首">
+                        <svg class="ic ic-next" viewBox="0 0 24 24"><path d="M6 5l10 7-10 7zM18 5h2v14h-2z" fill="currentColor"/></svg>
+                    </button>
+                    <button class="pd-ic pd-mode-btn" id="pdModeBtn" data-mode="0" aria-label="播放模式">
+                        <svg class="ic ic-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+                        <svg class="ic ic-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+                        <svg class="ic ic-repeat1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/><text x="12" y="15.2" text-anchor="middle" font-size="8.5" fill="currentColor" stroke="none" style="font-family:serif">1</text></svg>
+                    </button>
+                    <span class="pd-sep"></span>
+                    <span class="pd-time"><span id="pdNow">00:00</span> / <span id="pdDur">00:00</span></span>
+                </div>
+            </div>
+
+            <div class="boat-track" id="boatTrack" tabindex="0" role="slider"
+                 aria-label="播放进度" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+                <div class="water">
+                    <div class="water-line"></div>
+                    <div class="water-passed" id="waterPassed"></div>
+                </div>
+                <div class="boat" id="boat">
+                    <div class="rings"><i></i><i></i><i></i><i></i></div>
+                    <img class="boat-img" src="/static/images/tingyu/tingyu-boat-cutout.png" alt=""/>
+                    <i class="reflection"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 正中央：案头（整层不拦鼠标，方便点击四缘的悬浮书卷入口；案头文字自己接管） -->
+    <div class="flex-1 flex flex-col items-center justify-center z-10 px-8 relative mt-12 transition-all duration-700 pointer-events-none" id="desk-center">
         <div id="status-trial" class="flex flex-col items-center text-center max-w-lg transition-all duration-700 opacity-100 translate-y-0 pointer-events-auto">
             <div class="w-1.5 h-1.5 bg-seal rounded-full mb-8 opacity-80 animate-pulse"></div>
             <h2 class="font-serif text-3xl font-bold text-ink-dark mb-6 leading-relaxed">
@@ -265,9 +350,12 @@
                     <h2 class="font-serif text-xl font-bold text-ink-dark flex items-center gap-3">
                         <svg class="w-6 h-6 text-seal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>游园阅卷
                     </h2>
-                    <a href="/import" class="text-sm font-sans text-ink-base bg-paper border border-paper-border px-5 py-2 hover:border-seal hover:text-seal transition-colors flex items-center gap-2">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 10h6"/><path d="M12 7v6"/></svg> 研墨添书
-                    </a>
+                    <div class="flex items-center gap-4">
+                        <button type="button" class="trash-trigger font-sans text-sm text-ink-light hover:text-seal transition-colors tracking-widest">废纸篓 · 0</button>
+                        <a href="/import" class="text-sm font-sans text-ink-base bg-paper border border-paper-border px-5 py-2 hover:border-seal hover:text-seal transition-colors flex items-center gap-2">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M9 10h6"/><path d="M12 7v6"/></svg> 研墨添书
+                        </a>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 stagger-in" id="library-grid">
